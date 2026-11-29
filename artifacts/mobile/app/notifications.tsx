@@ -11,7 +11,8 @@ import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AppUpdateAction } from "@/components/AppUpdateAction";
 import { AccountHeader, useL } from "@/components/account/ui";
-import { nextDesign as colors } from "@/constants/nextDesign";
+import { accountColors as colors } from "@/components/account/accountTheme";
+import { SettingsNavigation } from "@/components/account/SettingsNavigation";
 import { getAreaById } from "@/constants/kuwait-areas";
 import {
   useCircleNotifications,
@@ -163,12 +164,21 @@ export default function NotificationsScreen() {
             .filter(Boolean)
             .join(" · ")
         : L("مطابقة عقار", "Property match");
-      subtitle = [person?.name, date].filter(Boolean).join(" · ");
+      subtitle = person?.name ?? "";
     } else {
       title = circleLabels[entry.item.kind][isRTL ? 0 : 1];
-      subtitle = [entry.item.member_name, date].filter(Boolean).join(" · ");
+      subtitle = entry.item.member_name ?? "";
     }
 
+    const icon =
+      entry.source === "local" || entry.item.kind === "match"
+        ? "link"
+        : entry.item.kind === "listing"
+          ? "home"
+          : entry.item.kind === "cooperation"
+            ? "check-circle"
+            : "users";
+    const matched = entry.source === "local" || entry.item.kind === "match";
     return (
       <Pressable
         accessibilityRole="button"
@@ -179,6 +189,7 @@ export default function NotificationsScreen() {
         ]
           .filter(Boolean)
           .join("، ")}
+        accessibilityState={{ disabled: busy }}
         disabled={busy}
         onPress={() =>
           entry.source === "local"
@@ -189,7 +200,11 @@ export default function NotificationsScreen() {
           styles.notice,
           {
             flexDirection: row,
-            backgroundColor: pressed ? colors.soft : colors.white,
+            backgroundColor: pressed
+              ? colors.soft
+              : matched
+                ? "#F2EDF7"
+                : colors.white,
           },
         ]}
         testID={
@@ -198,18 +213,19 @@ export default function NotificationsScreen() {
             : "circle-notification-row"
         }
       >
-        {!entry.read && <View style={styles.dot} />}
+        <View
+          style={[
+            styles.icon,
+            { backgroundColor: matched ? "#ECE6F4" : colors.soft },
+          ]}
+        >
+          <Feather
+            name={icon}
+            size={22}
+            color={matched ? "#705781" : colors.blue}
+          />
+        </View>
         <View style={styles.noticeText}>
-          {entry.source === "local" && (
-            <Text
-              style={[
-                styles.kind,
-                { fontFamily: fonts.semiBold, textAlign: align },
-              ]}
-            >
-              {L("مطابقة عقار", "Property match")}
-            </Text>
-          )}
           <Text
             style={[
               styles.title,
@@ -221,20 +237,26 @@ export default function NotificationsScreen() {
           >
             {title}
           </Text>
+          {!!subtitle && (
+            <Text
+              style={[
+                styles.muted,
+                { fontFamily: fonts.regular, textAlign: align },
+              ]}
+            >
+              {subtitle}
+            </Text>
+          )}
           <Text
             style={[
-              styles.muted,
+              styles.time,
               { fontFamily: fonts.regular, textAlign: align },
             ]}
           >
-            {subtitle}
+            {date}
           </Text>
         </View>
-        <Feather
-          name={isRTL ? "chevron-left" : "chevron-right"}
-          size={19}
-          color={colors.muted}
-        />
+        {!entry.read && <View style={styles.dot} />}
       </Pressable>
     );
   }
@@ -243,7 +265,7 @@ export default function NotificationsScreen() {
   return (
     <View style={styles.screen}>
       <AccountHeader
-        title={L("الإشعارات", "Notifications")}
+        title={L("إشعارات", "Notifications")}
         onBack={() =>
           router.canGoBack() ? router.back() : router.replace("/")
         }
@@ -299,11 +321,11 @@ export default function NotificationsScreen() {
                 >
                   <Text
                     style={{
-                      color: unreadOnly === value ? colors.blue : colors.ink,
+                      color: unreadOnly === value ? colors.white : colors.ink,
                       fontFamily: fonts.semiBold,
                     }}
                   >
-                    {value ? L("غير مقروءة", "Unread") : L("الكل", "All")}
+                    {value ? L("جديد", "Unread") : L("الكل", "All")}
                   </Text>
                 </Pressable>
               ))}
@@ -341,6 +363,7 @@ export default function NotificationsScreen() {
           ) : null
         }
       />
+      <SettingsNavigation />
     </View>
   );
 }
@@ -367,32 +390,46 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: 3,
     borderRadius: 12,
-    backgroundColor: colors.white,
+    backgroundColor: colors.background,
+    gap: 8,
+    alignSelf: "flex-start",
   },
   filter: {
-    flex: 1,
+    minWidth: 100,
+    paddingHorizontal: 16,
     minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.white,
   },
-  filterSelected: { backgroundColor: colors.soft },
-  section: { fontSize: 18, color: colors.ink, marginTop: 13, marginBottom: 9 },
+  filterSelected: { backgroundColor: colors.blue, borderColor: colors.blue },
+  section: { fontSize: 15, color: colors.ink, marginTop: 13, marginBottom: 9 },
   notice: {
     direction: "ltr",
     alignItems: "center",
     gap: 10,
-    minHeight: 74,
+    minHeight: 88,
     padding: 12,
     marginBottom: 8,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: "transparent",
   },
+  icon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  time: { fontSize: 12, lineHeight: 20, color: colors.muted },
   noticeText: { minWidth: 0, flex: 1, gap: 2 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.blue },
   kind: { fontSize: 12, color: colors.blue },
-  title: { fontSize: 16, color: colors.ink },
+  title: { fontSize: 15, lineHeight: 24, color: colors.ink },
   muted: { fontSize: 13, color: colors.muted },
   empty: { padding: 32, textAlign: "center", color: colors.muted },
   error: { color: colors.red },

@@ -6,10 +6,19 @@ export interface ScreenInsets {
 }
 
 /** Insets plus breathing room for custom headers and fixed actions. Never replace a larger device inset. */
-export function screenInsets(insets: ScreenInsets, platform: string, width: number, statusBarHeight = 0): ScreenInsets {
-  const mobileWeb = platform === 'web' && width <= 600;
+export function screenInsets(
+  insets: ScreenInsets,
+  platform: string,
+  width: number,
+  statusBarHeight = 0,
+): ScreenInsets {
+  const mobileWeb = platform === "web" && width <= 600;
   // A narrow browser preview may report zero safe area despite showing phone chrome.
-  const topFallback = mobileWeb ? 48 : platform === 'android' ? statusBarHeight : 0;
+  const topFallback = mobileWeb
+    ? 48
+    : platform === "android"
+      ? statusBarHeight
+      : 0;
   return {
     ...insets,
     top: Math.max(insets.top, topFallback) + 8,
@@ -18,13 +27,26 @@ export function screenInsets(insets: ScreenInsets, platform: string, width: numb
 }
 
 export function isMissingPositiveAmount(value: unknown): boolean {
-  return value === undefined || value === null || String(value).trim() === ''
-    || !Number.isFinite(Number(value)) || Number(value) <= 0;
+  return (
+    value === undefined ||
+    value === null ||
+    String(value).trim() === "" ||
+    !Number.isFinite(Number(value)) ||
+    Number(value) <= 0
+  );
 }
 
 export function isRequirementEditorPath(pathname: string): boolean {
   return /^\/requirement\/[^/]+$/.test(pathname);
 }
 export function isCircleWorkspacePath(pathname: string): boolean {
-  return pathname === '/circle' || pathname === '/trust-circle' || pathname.startsWith('/circle-invite/');
+  return (
+    pathname === "/circle" ||
+    pathname === "/trust-circle" ||
+    pathname.startsWith("/circle-invite/")
+  );
+}
+
+export function isAccountWorkspacePath(pathname: string): boolean {
+  return pathname === "/account" || pathname.startsWith("/account/");
 }

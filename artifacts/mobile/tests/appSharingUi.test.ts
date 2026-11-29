@@ -28,6 +28,10 @@ const state = {
   }),
 };
 const stubs = new Map([
+  ["@/components/AppText", "export const Text='Text';"],
+  ["../AppText", "export const Text='Text';"],
+  ["./IdentityBrand", "export const IdentityBrand='IdentityBrand';"],
+  ["./IdentityButton", "export const IdentityButton='IdentityButton';"],
   [
     "react",
     `
@@ -39,7 +43,7 @@ const stubs = new Map([
   ],
   [
     "react-native",
-    `export const View='View',Text='Text',Modal='Modal',Pressable='Pressable',FlatList='FlatList',KeyboardAvoidingView='KeyboardAvoidingView',ActivityIndicator='ActivityIndicator';export const Platform={get OS(){return globalThis.__inviteUI.platform}};export const Linking={openURL:async url=>{globalThis.__inviteUI.opened.push(url)},openSettings:async()=>{}};export const Share={share:async value=>{globalThis.__inviteUI.opened.push('share:'+value.message)}};`,
+    `export const StyleSheet={create:v=>v};export const View='View',Text='Text',Modal='Modal',Pressable='Pressable',FlatList='FlatList',KeyboardAvoidingView='KeyboardAvoidingView',ActivityIndicator='ActivityIndicator';export const Platform={get OS(){return globalThis.__inviteUI.platform}};export const Linking={openURL:async url=>{globalThis.__inviteUI.opened.push(url)},openSettings:async()=>{}};export const Share={share:async value=>{globalThis.__inviteUI.opened.push('share:'+value.message)}};`,
   ],
   ["expo-router", `export const useRouter=()=>({push:()=>{}});`],
   [
@@ -118,19 +122,21 @@ registerHooks({
 const elements = (value: any): any[] =>
   Array.isArray(value)
     ? value.flatMap(elements)
-    : value?.props
-      ? [
-          value,
-          ...elements(value.props.children),
-          ...elements(value.props.ListHeaderComponent),
-          ...elements(value.props.ListFooterComponent),
-          ...(value.type === "FlatList"
-            ? (value.props.data ?? []).flatMap((item: any, index: number) =>
-                elements(value.props.renderItem({ item, index })),
-              )
-            : []),
-        ]
-      : [];
+    : typeof value?.type === "function"
+      ? elements(value.type(value.props))
+      : value?.props
+        ? [
+            value,
+            ...elements(value.props.children),
+            ...elements(value.props.ListHeaderComponent),
+            ...elements(value.props.ListFooterComponent),
+            ...(value.type === "FlatList"
+              ? (value.props.data ?? []).flatMap((item: any, index: number) =>
+                  elements(value.props.renderItem({ item, index })),
+                )
+              : []),
+          ]
+        : [];
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 test("settings app invitations keep selections across sources and open only explicit WhatsApp or general shares", async () => {
@@ -157,6 +163,11 @@ test("settings app invitations keep selections across sources and open only expl
   render();
   await settle();
   assert.equal(state.contacts, 0);
+  assert.equal(
+    render().some((x) => x.props.testID?.startsWith("app-invite-select-")),
+    false,
+  );
+  find("app-invite-choose").props.onPress();
   find("app-invite-select-+96550001234").props.onPress();
   find("app-invite-source-phone").props.onPress();
   await settle();
