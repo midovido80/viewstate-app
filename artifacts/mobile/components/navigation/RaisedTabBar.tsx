@@ -22,7 +22,8 @@ const destinations: readonly NavigationDestination[] = [
   "people",
 ];
 export function RaisedTabBar({ state, descriptors, navigation }: Props) {
-  const pilotHome = usePathname() === "/";
+  const pathname = usePathname();
+  const pilotHome = pathname === "/" || pathname === "/properties";
   const { isRTL, fonts, language } = useI18n(),
     colors = useColors(),
     insets = useScreenInsets();
@@ -89,7 +90,10 @@ export function RaisedTabBar({ state, descriptors, navigation }: Props) {
                   minHeight: 54,
                   borderRadius: 0,
                 },
-                pressed && styles.pressed,
+                pressed &&
+                  (pilotHome
+                    ? { backgroundColor: theme.color.primarySoft }
+                    : styles.pressed),
               ]}
             >
               {pilotHome ? (

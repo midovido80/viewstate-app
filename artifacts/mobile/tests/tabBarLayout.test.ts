@@ -6,6 +6,7 @@ import {
   isMissingPositiveAmount,
   isAccountWorkspacePath,
   isHomeWorkspacePath,
+  isPropertyWorkspacePath,
 } from "../services/screenInsets";
 import palette from "../constants/colors";
 
@@ -160,4 +161,26 @@ test("home chrome is isolated without changing editor and catalog headers", () =
     "/account",
   ])
     assert.equal(isHomeWorkspacePath(path), false);
+});
+
+test("property theme scope includes capture and saved property screens without changing people or requirements", () => {
+  for (const path of [
+    "/properties",
+    "/capture",
+    "/capture/transaction",
+    "/capture/property-type",
+    "/property/p",
+    "/property/p/share",
+  ])
+    assert.equal(isPropertyWorkspacePath(path), true);
+  for (const path of [
+    "/people",
+    "/person/new",
+    "/requirement/r",
+    "/circle",
+    "/properties-archive",
+    "/capture-help",
+    "/",
+  ])
+    assert.equal(isPropertyWorkspacePath(path), false);
 });

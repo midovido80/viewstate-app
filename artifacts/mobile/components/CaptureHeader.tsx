@@ -1,17 +1,21 @@
+import { ViewStateMark } from "@/components/brand/ViewStateBrand";
 import { Text } from "@/components/AppText";
-import { useDraftBack } from '@/hooks/useDraftBack';
-import { ImportCancelActions } from '@/components/ImportCancelActions';
-import { CANCEL_ACTION_COLOR } from '@/constants/cancelAction';
-import { PropertyReviewProgress } from '@/components/PropertyReview';
-import { navigationButtonStyle, navigationButtonTextStyle } from '@/constants/navigation';
-import { useState } from 'react';
-import { View, TouchableOpacity, StyleSheet, Alert, Modal } from 'react-native';
-import { useScreenInsets } from '@/hooks/useScreenInsets';
-import { Feather } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useColors } from '@/hooks/useColors';
-import { useI18n } from '@/contexts/I18nContext';
-import { useCapture } from '@/contexts/CaptureContext';
+import { useDraftBack } from "@/hooks/useDraftBack";
+import { ImportCancelActions } from "@/components/ImportCancelActions";
+import { CANCEL_ACTION_COLOR } from "@/constants/cancelAction";
+import { PropertyReviewProgress } from "@/components/PropertyReview";
+import {
+  navigationButtonStyle,
+  navigationButtonTextStyle,
+} from "@/constants/navigation";
+import { useState } from "react";
+import { View, TouchableOpacity, StyleSheet, Alert, Modal } from "react-native";
+import { useScreenInsets } from "@/hooks/useScreenInsets";
+import { Feather } from "@expo/vector-icons";
+import { useRouter, useLocalSearchParams } from "expo-router";
+import { useColors } from "@/hooks/useColors";
+import { useI18n } from "@/contexts/I18nContext";
+import { useCapture } from "@/contexts/CaptureContext";
 
 interface CaptureHeaderProps {
   onBack?: () => void;
@@ -20,36 +24,57 @@ interface CaptureHeaderProps {
   step?: number;
   totalSteps?: number;
   review?: boolean;
-  importBusy?:boolean;
-  importPending?:boolean;
-  onImportEdit?:()=>void;
+  importBusy?: boolean;
+  importPending?: boolean;
+  onImportEdit?: () => void;
 }
 
 const CAPTURE_STEPS = [
-  'capture.progress.transaction',
-  'capture.progress.type',
-  'capture.progress.price',
-  'capture.progress.area',
-  'capture.progress.review',
+  "capture.progress.transaction",
+  "capture.progress.type",
+  "capture.progress.price",
+  "capture.progress.area",
+  "capture.progress.review",
 ] as const;
 
-export function CaptureHeader({ onBack, onCancel, title, step, totalSteps, review = false, importBusy=false,importPending=false,onImportEdit }: CaptureHeaderProps) {
+export function CaptureHeader({
+  onBack,
+  onCancel,
+  title,
+  step,
+  totalSteps,
+  review = false,
+  importBusy = false,
+  importPending = false,
+  onImportEdit,
+}: CaptureHeaderProps) {
   const insets = useScreenInsets();
   const colors = useColors();
   const router = useRouter();
-  const params=useLocalSearchParams<{importId?:string|string[]}>();
-  const importId=Array.isArray(params.importId)?params.importId[0]:params.importId;
+  const params = useLocalSearchParams<{ importId?: string | string[] }>();
+  const importId = Array.isArray(params.importId)
+    ? params.importId[0]
+    : params.importId;
   const { isRTL, t, fonts } = useI18n();
   const { resetDraft, persistCurrentCapture } = useCapture();
-  const { back: safeBack, exit: safeExit } = useDraftBack({ persist: persistCurrentCapture, fallback: '/' });
+  const { back: safeBack, exit: safeExit } = useDraftBack({
+    persist: persistCurrentCapture,
+    fallback: "/",
+  });
   const [cancelVisible, setCancelVisible] = useState(false);
   const [homeExit, setHomeExit] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const currentStep = step;
   const showProgress = currentStep !== undefined;
-  const progressSteps = totalSteps === 4
-    ? ['capture.progress.transaction', 'capture.progress.type', 'capture.progress.basics', 'capture.progress.review'] as const
-    : CAPTURE_STEPS;
+  const progressSteps =
+    totalSteps === 4
+      ? ([
+          "capture.progress.transaction",
+          "capture.progress.type",
+          "capture.progress.basics",
+          "capture.progress.review",
+        ] as const)
+      : CAPTURE_STEPS;
   const progressTotal = progressSteps.length;
   const showBack = Boolean(onBack || title || (currentStep && currentStep > 1));
 
@@ -69,7 +94,11 @@ export function CaptureHeader({ onBack, onCancel, title, step, totalSteps, revie
   };
 
   const handleKeepDraftAndExit = () => {
-    safeExit(() => { setCancelVisible(false); router.dismissAll(); if (homeExit) router.replace('/' as never); });
+    safeExit(() => {
+      setCancelVisible(false);
+      router.dismissAll();
+      if (homeExit) router.replace("/" as never);
+    });
   };
 
   const handleDiscard = async () => {
@@ -80,65 +109,148 @@ export function CaptureHeader({ onBack, onCancel, title, step, totalSteps, revie
       await resetDraft();
       setCancelVisible(false);
       router.dismissAll();
-      if (homeExit) router.replace('/' as never);
+      if (homeExit) router.replace("/" as never);
     } catch (error) {
-      console.error('Failed to discard draft:', error);
-      Alert.alert(t('errors.draft_read_title'), t('errors.draft_reset'));
+      console.error("Failed to discard draft:", error);
+      Alert.alert(t("errors.draft_read_title"), t("errors.draft_reset"));
     } finally {
       setDiscarding(false);
     }
   };
 
   return (
-    <View style={{ paddingTop: insets.top, backgroundColor: colors.background }}>
+    <View
+      style={{ paddingTop: insets.top, backgroundColor: colors.background }}
+    >
       <View style={[styles.container, { borderBottomColor: colors.border }]}>
-        <View style={[styles.controls, { direction: isRTL ? 'rtl' : 'ltr', flexDirection: 'row' }]}>
+        <View
+          style={[
+            styles.controls,
+            { direction: isRTL ? "rtl" : "ltr", flexDirection: "row" },
+          ]}
+        >
           <View style={styles.side}>
             {showBack && (
               <TouchableOpacity
                 onPress={handleBack}
-                style={[styles.iconButton, navigationButtonStyle, { alignSelf: isRTL ? 'flex-end' : 'flex-start' }]}
+                style={[
+                  styles.iconButton,
+                  navigationButtonStyle,
+                  colors.pilot2 && {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                  },
+                  { alignSelf: isRTL ? "flex-end" : "flex-start" },
+                ]}
                 testID="capture-back"
                 accessibilityRole="button"
-                accessibilityLabel={t('capture.back')}
+                accessibilityLabel={t("capture.back")}
               >
-                <Text style={[navigationButtonTextStyle, { fontFamily: fonts.semiBold }]}>{t('capture.back')}</Text>
+                <Text
+                  style={[
+                    navigationButtonTextStyle,
+                    { fontFamily: fonts.semiBold },
+                    colors.pilot2 && { color: colors.primary },
+                  ]}
+                >
+                  {t("capture.back")}
+                </Text>
               </TouchableOpacity>
             )}
           </View>
 
           <View style={styles.center}>
-            {showProgress && !review ? <TouchableOpacity onPress={() => safeExit(() => router.replace('/' as never))} style={navigationButtonStyle} accessibilityRole="button" accessibilityLabel={t('home.title')} testID="capture-home"><Text style={[navigationButtonTextStyle, { fontFamily: fonts.semiBold }]}>{t('home.title')}</Text></TouchableOpacity> : null}
+            {showProgress && !review ? (
+              <TouchableOpacity
+                onPress={() => safeExit(() => router.replace("/" as never))}
+                style={[
+                  navigationButtonStyle,
+                  colors.pilot2 && {
+                    backgroundColor: "transparent",
+                    borderWidth: 0,
+                    flexDirection: "row",
+                    direction: "ltr",
+                    gap: 4,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={t("home.title")}
+                testID="capture-home"
+              >
+                {colors.pilot2 && (
+                  <ViewStateMark size={21} color={colors.primary} />
+                )}
+                <Text
+                  style={[
+                    navigationButtonTextStyle,
+                    { fontFamily: fonts.semiBold },
+                    colors.pilot2 && {
+                      color: colors.primary,
+                      fontSize: 14,
+                      writingDirection: "ltr",
+                    },
+                  ]}
+                >
+                  {colors.pilot2 ? "ViewState" : t("home.title")}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
             {(review || !showProgress) && title ? (
               <Text
                 numberOfLines={1}
-                style={[styles.title, { color: colors.foreground, fontFamily: fonts.semiBold }]}
+                style={[
+                  styles.title,
+                  { color: colors.foreground, fontFamily: fonts.semiBold },
+                ]}
               >
                 {title}
               </Text>
             ) : null}
           </View>
 
-          <View style={[styles.side, { alignItems: isRTL ? 'flex-start' : 'flex-end' }]}>
-            {!importId&&<TouchableOpacity
-              onPress={handleCancel}
-              style={styles.cancelBtn}
-              testID="capture-cancel"
-              accessibilityRole="button"
-              accessibilityLabel={t('capture.cancel')}
-            >
-              <Text style={[styles.cancelText, { color: CANCEL_ACTION_COLOR, fontFamily: fonts.medium }]}>{t('capture.cancel')}</Text>
-            </TouchableOpacity>}
+          <View
+            style={[
+              styles.side,
+              { alignItems: isRTL ? "flex-start" : "flex-end" },
+            ]}
+          >
+            {!importId && (
+              <TouchableOpacity
+                onPress={handleCancel}
+                style={styles.cancelBtn}
+                testID="capture-cancel"
+                accessibilityRole="button"
+                accessibilityLabel={t("capture.cancel")}
+              >
+                <Text
+                  style={[
+                    styles.cancelText,
+                    { color: CANCEL_ACTION_COLOR, fontFamily: fonts.medium },
+                  ]}
+                >
+                  {t("capture.cancel")}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
-        {review && currentStep ? <PropertyReviewProgress step={currentStep} total={progressTotal} /> : null}
+        {review && currentStep ? (
+          <PropertyReviewProgress step={currentStep} total={progressTotal} />
+        ) : null}
         {showProgress && currentStep && !review ? (
           <View
-            style={[styles.progressContainer, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+            style={[
+              styles.progressContainer,
+              { flexDirection: isRTL ? "row-reverse" : "row" },
+            ]}
             accessible
             accessibilityRole="progressbar"
-            accessibilityValue={{ min: 1, max: progressTotal, now: currentStep }}
+            accessibilityValue={{
+              min: 1,
+              max: progressTotal,
+              now: currentStep,
+            }}
           >
             {progressSteps.map((translationKey, index) => {
               const chipStep = index + 1;
@@ -157,16 +269,27 @@ export function CaptureHeader({ onBack, onCancel, title, step, totalSteps, revie
                         : isCurrent
                           ? colors.secondary
                           : colors.muted,
-                      borderColor: isCurrent ? colors.turquoise : isCompleted ? colors.primary : colors.border,
+                      borderColor: isCurrent
+                        ? colors.turquoise
+                        : isCompleted
+                          ? colors.primary
+                          : colors.border,
                       opacity: isFuture ? 0.58 : 1,
                     },
                   ]}
                   accessible
                   accessibilityLabel={t(translationKey)}
-                  accessibilityState={{ disabled: isFuture, selected: isCurrent }}
+                  accessibilityState={{
+                    disabled: isFuture,
+                    selected: isCurrent,
+                  }}
                 >
                   {isCompleted ? (
-                    <Feather name="check" size={10} color={colors.primaryForeground} />
+                    <Feather
+                      name="check"
+                      size={10}
+                      color={colors.primaryForeground}
+                    />
                   ) : null}
                   <Text
                     numberOfLines={1}
@@ -180,7 +303,10 @@ export function CaptureHeader({ onBack, onCancel, title, step, totalSteps, revie
                           : isCurrent
                             ? colors.primary
                             : colors.mutedForeground,
-                        fontFamily: isCurrent || isCompleted ? fonts.semiBold : fonts.medium,
+                        fontFamily:
+                          isCurrent || isCompleted
+                            ? fonts.semiBold
+                            : fonts.medium,
                       },
                     ]}
                   >
@@ -193,7 +319,13 @@ export function CaptureHeader({ onBack, onCancel, title, step, totalSteps, revie
         ) : null}
       </View>
 
-      <ImportCancelActions importId={importId} busy={importBusy} pending={importPending} onEdit={onImportEdit} exit={safeExit}/>
+      <ImportCancelActions
+        importId={importId}
+        busy={importBusy}
+        pending={importPending}
+        onEdit={onImportEdit}
+        exit={safeExit}
+      />
       <Modal
         visible={cancelVisible}
         transparent
@@ -219,11 +351,11 @@ export function CaptureHeader({ onBack, onCancel, title, step, totalSteps, revie
                 {
                   color: colors.foreground,
                   fontFamily: fonts.bold,
-                  textAlign: isRTL ? 'right' : 'left',
+                  textAlign: isRTL ? "right" : "left",
                 },
               ]}
             >
-              {t('capture.discard_title')}
+              {t("capture.discard_title")}
             </Text>
             <Text
               style={[
@@ -231,11 +363,11 @@ export function CaptureHeader({ onBack, onCancel, title, step, totalSteps, revie
                 {
                   color: colors.mutedForeground,
                   fontFamily: fonts.regular,
-                  textAlign: isRTL ? 'right' : 'left',
+                  textAlign: isRTL ? "right" : "left",
                 },
               ]}
             >
-              {t('capture.discard_message')}
+              {t("capture.discard_message")}
             </Text>
 
             <TouchableOpacity
@@ -243,10 +375,15 @@ export function CaptureHeader({ onBack, onCancel, title, step, totalSteps, revie
               style={[styles.modalAction, { borderColor: colors.border }]}
               testID="capture-keep-editing"
               accessibilityRole="button"
-              accessibilityLabel={t('capture.keep_editing')}
+              accessibilityLabel={t("capture.keep_editing")}
             >
-              <Text style={[styles.modalActionText, { color: colors.foreground, fontFamily: fonts.semiBold }]}>
-                {t('capture.keep_editing')}
+              <Text
+                style={[
+                  styles.modalActionText,
+                  { color: colors.foreground, fontFamily: fonts.semiBold },
+                ]}
+              >
+                {t("capture.keep_editing")}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -254,23 +391,36 @@ export function CaptureHeader({ onBack, onCancel, title, step, totalSteps, revie
               style={[styles.modalAction, { borderColor: colors.border }]}
               testID="capture-keep-draft-exit"
               accessibilityRole="button"
-              accessibilityLabel={t('capture.keep_draft_exit')}
+              accessibilityLabel={t("capture.keep_draft_exit")}
             >
-              <Text style={[styles.modalActionText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
-                {t('capture.keep_draft_exit')}
+              <Text
+                style={[
+                  styles.modalActionText,
+                  { color: colors.primary, fontFamily: fonts.semiBold },
+                ]}
+              >
+                {t("capture.keep_draft_exit")}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleDiscard}
               disabled={discarding}
-              style={[styles.modalAction, { borderColor: colors.border, opacity: discarding ? 0.6 : 1 }]}
+              style={[
+                styles.modalAction,
+                { borderColor: colors.border, opacity: discarding ? 0.6 : 1 },
+              ]}
               testID="capture-discard-draft"
               accessibilityRole="button"
-              accessibilityLabel={t('capture.discard')}
+              accessibilityLabel={t("capture.discard")}
               accessibilityState={{ disabled: discarding, busy: discarding }}
             >
-              <Text style={[styles.modalActionText, { color: colors.destructive, fontFamily: fonts.semiBold }]}>
-                {t('capture.discard')}
+              <Text
+                style={[
+                  styles.modalActionText,
+                  { color: colors.destructive, fontFamily: fonts.semiBold },
+                ]}
+              >
+                {t("capture.discard")}
               </Text>
             </TouchableOpacity>
           </View>
@@ -288,23 +438,23 @@ const styles = StyleSheet.create({
   },
   controls: {
     minHeight: 56,
-    alignItems: 'center',
+    alignItems: "center",
   },
   side: {
     flex: 1,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   center: {
     flex: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   iconButton: {
     padding: 8,
     minWidth: 44,
     minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   iconButtonLTR: {
     marginLeft: -12,
@@ -320,17 +470,17 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
     minWidth: 44,
     minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   cancelText: {
     fontSize: 16,
   },
   progressContainer: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 5,
-    alignItems: 'center',
-    width: '100%',
+    alignItems: "center",
+    width: "100%",
   },
   progressChip: {
     flex: 1,
@@ -339,26 +489,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     borderWidth: 1,
     borderRadius: 7,
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   progressLabel: {
     flexShrink: 1,
     fontSize: 10,
     lineHeight: 13,
-    textAlign: 'center',
+    textAlign: "center",
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(10, 29, 31, 0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "rgba(10, 29, 31, 0.45)",
+    alignItems: "center",
+    justifyContent: "center",
     padding: 24,
   },
   modalCard: {
-    width: '100%',
+    width: "100%",
     maxWidth: 420,
     padding: 20,
     borderWidth: 1,
@@ -374,13 +524,13 @@ const styles = StyleSheet.create({
   },
   modalAction: {
     minHeight: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     borderTopWidth: 1,
     paddingHorizontal: 12,
   },
   modalActionText: {
     fontSize: 16,
-    textAlign: 'center',
+    textAlign: "center",
   },
 });

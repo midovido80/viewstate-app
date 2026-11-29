@@ -54,3 +54,12 @@ export function isAccountWorkspacePath(pathname: string): boolean {
 export function isHomeWorkspacePath(pathname: string): boolean {
   return pathname === "/" || pathname === "/search";
 }
+
+export function isPropertyWorkspacePath(pathname: string): boolean {
+  return (
+    pathname === "/properties" ||
+    pathname === "/capture" ||
+    pathname.startsWith("/capture/") ||
+    pathname.startsWith("/property/")
+  );
+}
