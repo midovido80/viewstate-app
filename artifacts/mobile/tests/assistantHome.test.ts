@@ -50,3 +50,21 @@ test('Home greeting uses Kuwait time rather than the device UTC date/hour', () =
   assert.equal(homeGreetingPeriod(new Date('2026-10-29T10:00:00Z')), 'afternoon');
   assert.equal(homeGreetingPeriod(new Date('2026-10-29T16:00:00Z')), 'evening');
 });
+
+import { homeFollowups } from '../services/homeFollowups';
+test('today follow-ups isolate scheduled Kuwait day and retain overdue work on the home shortlist', () => {
+  const inventory: AssistantInventory = { people: [], properties: [] };
+  const at = '2026-11-29T08:00:00Z';
+  let state = initialAssistant();
+  for (const [id, date, time] of [['late', '2026-11-28', '10:00'], ['noon', '2026-11-29', '12:00'], ['morning', '2026-11-29', '09:00'], ['future', '2026-11-30', '08:00'], ['done', '2026-11-29', '08:00'], ['cancelled', '2026-11-29', '07:00']] as const) {
+    state = createFollowup(state, { kind: 'call', title: id, date, time, duration: 45, personId: '', personName: '', propertyId: '', notes: '' }, inventory, id, at);
+  }
+  const tasks = state.tasks.map(task => task.id === 'done' ? { ...task, status: 'done' as const } : task.id === 'cancelled' ? { ...task, status: 'cancelled' as const } : task);
+  const before = JSON.stringify(tasks);
+  const view = homeFollowups(tasks, '2026-11-29');
+  assert.deepEqual(view.upcoming.map(task => task.id), ['late', 'morning', 'noon']);
+  assert.deepEqual(view.today.map(task => task.id), ['morning', 'noon']);
+  assert.deepEqual(view.completed.map(task => task.id), ['done']);
+  assert.equal(JSON.stringify(tasks), before);
+  assert.deepEqual(homeFollowups([], '2026-11-29'), { upcoming: [], today: [], completed: [] });
+});

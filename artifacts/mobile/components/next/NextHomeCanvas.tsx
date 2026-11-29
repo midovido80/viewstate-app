@@ -1,328 +1,452 @@
 import { Text } from "@/components/AppText";
-import { TrustCircleHero } from './TrustCircleHero';
-import { AppUpdateAction } from '@/components/AppUpdateAction';
-import { NextFirstUse } from './NextFirstUse';
-import { NextRecentWork } from './NextRecentWork';
-import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import type { Property, SeekerRequirement } from '@workspace/property-domain';
-import type { Person } from '@/services/people';
-import { useI18n } from '@/contexts/I18nContext';
-import { useScreenInsets } from '@/hooks/useScreenInsets';
-import { nextDesign as n } from '@/constants/nextDesign';
-import { formatPrice, formatRentalPrice } from '@/constants/market';
-import { matchingTarget } from '@/services/matchingScope';
-import type { HomeQuickAction } from '@/services/assistantHome';
+import { AppUpdateAction } from "@/components/AppUpdateAction";
+import React, { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  BackHandler,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { Feather } from "@expo/vector-icons";
+import { useFocusEffect, useRouter } from "expo-router";
+import type { Property } from "@workspace/property-domain";
+import { useI18n } from "@/contexts/I18nContext";
+import {
+  pilot2Theme as theme,
+  pilot2Typography,
+} from "@/constants/pilot2Theme";
+import { matchingTarget } from "@/services/matchingScope";
+import type { HomeQuickAction } from "@/services/assistantHome";
+import { WorkspaceHeader } from "./WorkspaceHeader";
 
-/** A new presentation surface over the original catalog, matching and task commands.
- * No sample records, alternate repositories, or demo scoring enter the real app.
- */
-export function NextHomeCanvas({
-  ready,
-  properties,
-  requirements,
-  people,
-  date,
-  matches,
-  matchStatus,
-  retryMatches,
-  tasks,
-  taskCount,
-  hasSavedTasks,
-  onQuickAction,
-  openTasks,
-  addTask,
-  openCalendar,
-  openRequests,
-  notice,
-}: {
+type Props = {
   ready: boolean;
   properties: readonly Property[];
-  requirements: readonly SeekerRequirement[];
-  people: readonly Person[];
   date: string;
+  greeting: string;
   matches: number;
-  matchStatus: 'loading' | 'ready' | 'error';
+  matchStatus: "loading" | "ready" | "error";
   retryMatches: () => void;
   tasks: React.ReactNode;
   taskCount: number;
-  hasSavedTasks: boolean;
+  todayTasks: React.ReactNode;
+  completedTasks: React.ReactNode;
+  todayCount: number;
+  completedCount: number;
   onQuickAction: (action: HomeQuickAction) => void;
   openTasks: () => void;
   addTask: () => void;
   openCalendar: () => void;
   openRequests: () => void;
   notice?: React.ReactNode;
-}) {
+};
+export function NextHomeCanvas({
+  ready,
+  properties,
+  date,
+  greeting,
+  matches,
+  matchStatus,
+  retryMatches,
+  tasks,
+  taskCount,
+  todayTasks,
+  completedTasks,
+  todayCount,
+  completedCount,
+  onQuickAction,
+  openTasks,
+  addTask,
+  openCalendar,
+  openRequests,
+  notice,
+}: Props) {
   const router = useRouter(),
-    { language, fonts, isRTL, t } = useI18n(),
-    insets = useScreenInsets();
-  const firstUse =
-    ready &&
-    !hasSavedTasks &&
-    !properties.length &&
-    !people.length &&
-    !requirements.length;
-  const ar = language === 'ar',
-    align = isRTL ? ('right' as const) : ('left' as const);
-  const row = isRTL ? ('row-reverse' as const) : ('row' as const);
-  const text = { color: n.ink, fontFamily: fonts.regular, textAlign: align };
-  const heading = {
-    ...text,
-    fontFamily: fonts.bold,
-    fontSize: 19,
-    lineHeight: 28,
-  };
-  const small = { ...text, color: n.muted, fontSize: 13, lineHeight: 21 };
-  const action = (label: string, onPress: () => void, id?: string) => (
-    <Pressable
-      testID={id}
-      accessibilityRole="button"
-      onPress={onPress}
-      style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 }}
-    >
-      <Text style={{ color: n.blue, fontFamily: fonts.semiBold, fontSize: 14 }}>
-        {label}
-      </Text>
-    </Pressable>
+    { language, fonts, isRTL } = useI18n();
+  const [page, setPage] = useState<"home" | "today">("home");
+  useFocusEffect(
+    useCallback(() => {
+      if (page !== "today") return;
+      const listener = BackHandler.addEventListener("hardwareBackPress", () => {
+        setPage("home");
+        return true;
+      });
+      return () => listener.remove();
+    }, [page]),
   );
-  return (
-    <ScrollView
-      testID="assistant-page-scroll"
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      style={{ flex: 1, backgroundColor: n.background }}
-      contentContainerStyle={{
-        padding: 18,
-        paddingTop: 8,
-        paddingBottom: insets.bottom + 28,
-        gap: 14,
-        width: '100%',
-        maxWidth: 760,
-        alignSelf: 'center',
-      }}
-    >
-      <AppUpdateAction mode="banner" />
-      <View
-        style={{
-          direction: 'ltr',
-          flexDirection: row,
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-        }}
+  const ar = language === "ar",
+    row = isRTL ? "row-reverse" : "row";
+  const type = pilot2Typography(fonts);
+  const text = {
+    color: theme.color.text,
+    textAlign: isRTL ? ("right" as const) : ("left" as const),
+  };
+  function action(
+    label: string,
+    icon: React.ComponentProps<typeof Feather>["name"],
+    onPress: () => void,
+    primary = false,
+  ) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        onPress={onPress}
+        style={({ pressed }) => [
+          s.action,
+          { flexDirection: row },
+          primary && s.primary,
+          pressed && { opacity: 0.7 },
+        ]}
       >
+        <Feather
+          name={icon}
+          size={19}
+          color={primary ? theme.color.onPrimary : theme.color.primary}
+        />
         <Text
-          style={{ ...text, flex: 1, fontFamily: fonts.semiBold, fontSize: 14 }}
+          style={[
+            type.label,
+            { color: primary ? theme.color.onPrimary : theme.color.text },
+          ]}
         >
-          {date}
+          {label}
         </Text>
-        {action(
-          ar ? 'المساعدة' : 'Help',
-          () => router.push('/next-guide' as never),
-          'home-help',
-        )}
-      </View>
-      <TrustCircleHero />
-      <View
-        testID="home-best-matches"
-        style={{
-          padding: 18,
-          backgroundColor: n.white,
-          borderWidth: 1,
-          borderColor: n.border,
-          borderRadius: 16,
-          gap: 10,
-        }}
+      </Pressable>
+    );
+  }
+  return (
+    <View style={s.root}>
+      <WorkspaceHeader
+        onBack={page === "today" ? () => setPage("home") : undefined}
+      />
+      <ScrollView
+        testID="assistant-page-scroll"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={s.content}
       >
-        <Text accessibilityRole="header" style={heading}>
-          {ar
-            ? 'مطابقة عقاراتك وطلبات عملائك'
-            : 'Opportunities worth following up'}
-        </Text>
-        <Text style={small}>
-          {ar
-            ? 'نتائج سجلاتك الخاصة. فرص زملائك تلقاها داخل دائرة الثقة.'
-            : 'Top results from your saved offers and client requests.'}
-        </Text>
-        {matchStatus === 'loading' ? (
-          <ActivityIndicator color={n.blue} />
-        ) : matchStatus === 'error' ? (
+        <AppUpdateAction mode="banner" />
+        <View style={s.intro}>
+          <Text accessibilityRole="header" style={[type.title, text]}>
+            {page === "today"
+              ? ar
+                ? "متابعة اليوم"
+                : "Today’s follow-ups"
+              : greeting}
+          </Text>
+          <Text style={[type.body, text, { color: theme.color.muted }]}>
+            {page === "today"
+              ? ar
+                ? "مواعيدك ومهامك لهذا اليوم"
+                : "Your appointments and tasks for today"
+              : ar
+                ? "نظرة سريعة على أعمالك وفرصك اليوم"
+                : "A quick look at your work and opportunities"}
+          </Text>
+        </View>
+        {notice}
+        {page === "home" ? (
           <>
-            <Text accessibilityRole="alert" style={small}>
-              {ar
-                ? 'تعذر تحميل المطابقات. بياناتك ما زالت محفوظة.'
-                : 'Matches could not load. Your records remain saved.'}
+            <View style={[s.shortcuts, { flexDirection: row }]}>
+              {(
+                [
+                  [
+                    ar ? "فرص" : "Opportunities",
+                    "star",
+                    () =>
+                      router.push(matchingTarget({ kind: "best" }) as never),
+                  ],
+                  [
+                    ar ? "عقارات" : "Properties",
+                    "grid",
+                    () => router.push("/properties"),
+                  ],
+                  [ar ? "طلبات" : "Requests", "file-text", openRequests],
+                  [
+                    ar ? "أعضاء" : "Members",
+                    "users",
+                    () => router.push("/circle"),
+                  ],
+                ] as const
+              ).map(([label, icon, onPress]) => (
+                <Pressable
+                  key={label}
+                  accessibilityRole="button"
+                  onPress={onPress}
+                  style={s.shortcut}
+                >
+                  <View style={s.circle}>
+                    <Feather
+                      name={icon}
+                      size={25}
+                      color={theme.color.primary}
+                    />
+                  </View>
+                  <Text style={[type.label, text, { textAlign: "center" }]}>
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable
+              testID="next-global-search"
+              accessibilityRole="button"
+              accessibilityLabel={
+                ar
+                  ? "ابحث عن عقار أو شخص أو طلب"
+                  : "Search properties, people or requests"
+              }
+              onPress={() => router.push("/search")}
+              style={[s.search, { flexDirection: row }]}
+            >
+              <Feather name="search" size={20} color={theme.color.muted} />
+              <Text
+                style={[type.body, text, { flex: 1, color: theme.color.muted }]}
+              >
+                {ar ? "ابحث عن عقار أو شخص" : "Search properties or people"}
+              </Text>
+            </Pressable>
+            <View style={[s.stats, { flexDirection: row }]}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push("/properties")}
+                style={[
+                  s.stat,
+                  {
+                    flexDirection: row,
+                    backgroundColor: theme.color.primarySoft,
+                  },
+                ]}
+              >
+                <Feather name="grid" size={25} color={theme.color.primary} />
+                <Text style={[type.heading, { color: theme.color.primary }]}>
+                  {ready ? properties.length : "—"} {ar ? "عقار" : "properties"}
+                </Text>
+              </Pressable>
+              <Pressable
+                testID="next-home-open-matches"
+                accessibilityRole="button"
+                onPress={() =>
+                  router.push(matchingTarget({ kind: "best" }) as never)
+                }
+                style={[
+                  s.stat,
+                  { flexDirection: row, backgroundColor: theme.color.match },
+                ]}
+              >
+                <Feather name="star" size={25} color={theme.color.onMatch} />
+                {matchStatus === "loading" ? (
+                  <ActivityIndicator color={theme.color.onMatch} />
+                ) : (
+                  <Text style={[type.heading, { color: theme.color.onMatch }]}>
+                    {matchStatus === "error" ? "—" : matches}{" "}
+                    {ar ? "فرص" : "opportunities"}
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+            {matchStatus === "error" && (
+              <View>
+                <Text accessibilityRole="alert" style={[type.caption, text]}>
+                  {ar
+                    ? "تعذر تحميل فرصك. بياناتك محفوظة."
+                    : "Could not load opportunities. Your records are saved."}
+                </Text>
+                {action(
+                  ar ? "إعادة محاولة" : "Retry",
+                  "refresh-cw",
+                  retryMatches,
+                )}
+              </View>
+            )}
+            <View style={[s.stats, { flexDirection: row }]}>
+              {action(
+                ar ? "+ عقار" : "+ Property",
+                "grid",
+                () => onQuickAction("property"),
+                true,
+              )}
+              {action(ar ? "+ طلب" : "+ Request", "file-text", () =>
+                router.push("/capture/transaction?mode=wanted" as never),
+              )}
+              {action(ar ? "استيراد" : "Import", "download", () =>
+                onQuickAction("import"),
+              )}
+            </View>
+            <View style={[s.sectionTitle, { flexDirection: row }]}>
+              <Text accessibilityRole="header" style={[type.heading, text]}>
+                {ar ? "يحتاج متابعتك" : "Needs your follow-up"}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setPage("today")}
+                style={s.link}
+              >
+                <Text style={[type.label, { color: theme.color.primary }]}>
+                  {ar ? "متابعة اليوم" : "Today"}
+                </Text>
+              </Pressable>
+            </View>
+            <View testID="assistant-task-list" style={s.taskList}>
+              {!ready ? (
+                <ActivityIndicator color={theme.color.primary} />
+              ) : taskCount ? (
+                tasks
+              ) : (
+                <Text style={[type.body, text, s.empty]}>
+                  {ar
+                    ? "ما عندك متابعات قادمة. أضف موعدًا أو متابعة."
+                    : "No upcoming follow-ups. Add an appointment or follow-up."}
+                </Text>
+              )}
+            </View>
+            <View style={[s.stats, { flexDirection: row }]}>
+              {action(ar ? "+ متابعة" : "+ Follow-up", "plus", addTask)}
+              {action(ar ? "متابعات" : "Follow-ups", "calendar", () =>
+                setPage("today"),
+              )}
+            </View>
+            <Text style={[type.caption, text, { color: theme.color.muted }]}>
+              {date}
             </Text>
-            {action(ar ? 'إعادة المحاولة' : 'Retry', retryMatches)}
           </>
         ) : (
-          <View
-            style={{
-              direction: 'ltr',
-              flexDirection: row,
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <Text
-              style={{ fontFamily: fonts.bold, color: n.blue, fontSize: 30 }}
-            >
-              {matches}
-            </Text>
-            {action(
-              ar ? 'شوف المناسب ولماذا' : 'See what fits and why',
-              () => router.push(matchingTarget({ kind: 'best' }) as never),
-              'next-home-open-matches',
-            )}
-          </View>
-        )}
-      </View>
-      {notice}
-      {firstUse && <NextFirstUse onAction={onQuickAction} />}
-      <View style={{ gap: 8 }}>
-        <View
-          style={{
-            direction: 'ltr',
-            flexDirection: row,
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <Text accessibilityRole="header" style={heading}>
-            {firstUse
-              ? ar
-                ? 'اليوم'
-                : 'Today'
-              : ar
-                ? 'متابعاتك القادمة'
-                : 'Upcoming follow-ups'}
-          </Text>
-          {action(
-            ar ? 'التقويم' : 'Calendar',
-            openCalendar,
-            'home-compact-calendar',
-          )}
-        </View>
-        <View
-          testID="assistant-task-list"
-          style={{
-            backgroundColor: n.white,
-            borderWidth: 1,
-            borderColor: n.border,
-            borderRadius: 16,
-            overflow: 'hidden',
-          }}
-        >
-          {!ready ? (
-            <ActivityIndicator style={{ padding: 22 }} color={n.blue} />
-          ) : taskCount ? (
-            tasks
-          ) : (
-            <Text style={{ ...small, padding: 18 }}>
-              {ar
-                ? 'ستظهر مواعيدك ومتابعاتك هنا.'
-                : 'Your appointments and follow-ups will appear here.'}
-            </Text>
-          )}
-          {!firstUse && (
-            <View
-              style={{
-                direction: 'ltr',
-                flexDirection: row,
-                justifyContent: 'space-between',
-                paddingHorizontal: 10,
-              }}
-            >
-              {action(ar ? 'إضافة متابعة' : 'Add follow-up', addTask)}
-              {action(ar ? 'عرض الكل' : 'View all', openTasks)}
+          <>
+            <View style={[s.sectionTitle, { flexDirection: row }]}>
+              <Text style={[type.heading, text]}>{date}</Text>
+              <Pressable
+                testID="home-compact-calendar"
+                accessibilityRole="button"
+                accessibilityLabel={ar ? "تقويم" : "Calendar"}
+                onPress={openCalendar}
+                style={s.link}
+              >
+                <Feather
+                  name="calendar"
+                  size={20}
+                  color={theme.color.primary}
+                />
+              </Pressable>
             </View>
-          )}
-        </View>
-      </View>
-      <Pressable
-        testID="next-paste-message"
-        accessibilityRole="button"
-        onPress={() => router.push('/intake' as never)}
-        style={{
-          direction: 'ltr',
-          flexDirection: row,
-          alignItems: 'center',
-          gap: 10,
-          borderWidth: 1,
-          borderColor: '#25D36644',
-          backgroundColor: '#25D3661A',
-          borderRadius: 12,
-          padding: 14,
-          minHeight: 48,
-        }}
-      >
-        <Feather name="message-circle" size={19} color="#17643B" />
-        <View style={{ flex: 1 }}>
-          <Text
-            style={{
-              ...text,
-              color: '#17643B',
-              fontFamily: fonts.bold,
-              fontSize: 14,
-            }}
-          >
-            {ar ? 'استيراد رسالة أو إعلان' : 'Import a message or listing'}
-          </Text>
-          <Text style={small}>
-            {ar ? 'من واتساب أو أي تطبيق آخر' : 'From WhatsApp or another app'}
-          </Text>
-        </View>
-      </Pressable>
-      <NextRecentWork
-        loading={!ready}
-        properties={properties}
-        people={people}
-        requirements={requirements}
-      />
-      <View style={{ direction: 'ltr', flexDirection: row, gap: 6 }}>
-        {[
-          [
-            properties.length,
-            ar ? 'عقارات' : 'Properties',
-            () => router.push('/properties' as never),
-          ],
-          [
-            people.length,
-            ar ? 'أشخاص' : 'People',
-            () => router.push('/people' as never),
-          ],
-          [
-            requirements.length,
-            ar ? 'طلبات عملاء' : 'Client requests',
-            openRequests,
-          ],
-        ].map(([count, label, onPress]) => (
-          <Pressable
-            key={String(label)}
-            accessibilityRole="button"
-            onPress={onPress as () => void}
-            style={{
-              flex: 1,
-              minHeight: 70,
-              gap: 3,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Text
-              style={{ color: n.ink, fontFamily: fonts.bold, fontSize: 22 }}
-            >
-              {ready ? String(count) : '—'}
+            <View testID="today-pending-list" style={s.timeline}>
+              {!ready ? (
+                <ActivityIndicator color={theme.color.primary} />
+              ) : todayCount ? (
+                todayTasks
+              ) : (
+                <Text style={[type.body, text, s.empty]}>
+                  {ar
+                    ? "ما عندك مواعيد معلّقة اليوم."
+                    : "No pending appointments today."}
+                </Text>
+              )}
+            </View>
+            <Text accessibilityRole="header" style={[type.heading, text]}>
+              {ar ? "مكتمل اليوم" : "Completed today"}
             </Text>
-            <Text style={{ ...small, textAlign: 'center' }}>
-              {String(label)}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-    </ScrollView>
+            <View testID="today-completed-list" style={s.timeline}>
+              {!ready ? (
+                <ActivityIndicator color={theme.color.primary} />
+              ) : completedCount ? (
+                completedTasks
+              ) : (
+                <Text style={[type.caption, text, s.empty]}>
+                  {ar
+                    ? "لا توجد متابعات مكتملة لهذا اليوم."
+                    : "No completed follow-ups for today."}
+                </Text>
+              )}
+            </View>
+            <View style={[s.stats, { flexDirection: row }]}>
+              {action(ar ? "+ متابعة" : "+ Follow-up", "plus", addTask, true)}
+              {action(ar ? "كل متابعاتك" : "All follow-ups", "list", openTasks)}
+            </View>
+          </>
+        )}
+      </ScrollView>
+    </View>
   );
 }
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: theme.color.background },
+  content: {
+    padding: 16,
+    paddingBottom: 24,
+    gap: 16,
+    width: "100%",
+    maxWidth: 640,
+    alignSelf: "center",
+  },
+  intro: { gap: 4 },
+  shortcuts: { direction: "ltr", justifyContent: "space-between", gap: 8 },
+  shortcut: { flex: 1, minWidth: 0, alignItems: "center", gap: 6 },
+  circle: {
+    width: 58,
+    height: 58,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: theme.radius.pill,
+    borderWidth: 1,
+    borderColor: theme.color.border,
+    backgroundColor: theme.color.surface,
+  },
+  search: {
+    direction: "ltr",
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: theme.color.controlBorder,
+    borderRadius: theme.radius.control,
+    paddingHorizontal: 12,
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: theme.color.surface,
+  },
+  stats: { direction: "ltr", gap: 10 },
+  stat: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 60,
+    padding: 12,
+    borderRadius: theme.radius.control,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  action: {
+    direction: "ltr",
+    flex: 1,
+    minWidth: 0,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: theme.color.border,
+    borderRadius: theme.radius.control,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 8,
+    gap: 6,
+  },
+  primary: {
+    backgroundColor: theme.color.primary,
+    borderColor: theme.color.primary,
+  },
+  sectionTitle: {
+    direction: "ltr",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  link: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  taskList: { gap: 2 },
+  timeline: { gap: 12 },
+  empty: {
+    padding: 16,
+    backgroundColor: theme.color.surface,
+    borderRadius: theme.radius.control,
+  },
+});
