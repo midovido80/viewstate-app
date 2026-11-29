@@ -3,6 +3,7 @@ import {
   isRequirementEditorPath,
   isCircleWorkspacePath,
   isAccountWorkspacePath,
+  isHomeWorkspacePath,
 } from "@/services/screenInsets";
 import { HomeQuickAdd } from "@/components/assistant/HomeQuickAdd";
 import { homeQuickRoute } from "@/services/assistantHome";
@@ -37,6 +38,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     notices = useMatchNotifications();
   const { inbox } = useCircleNotifications();
   const standalone =
+    isHomeWorkspacePath(pathname) ||
     isAccountWorkspacePath(pathname) ||
     isNotificationScreen(pathname) ||
     isRequirementEditorPath(pathname) ||

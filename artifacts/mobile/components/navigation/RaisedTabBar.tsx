@@ -1,25 +1,29 @@
+import { usePathname } from "expo-router";
+import { Feather } from "@expo/vector-icons";
+import { pilot2Theme as theme } from "@/constants/pilot2Theme";
 import { Text } from "@/components/AppText";
-import React from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import type { Tabs } from 'expo-router';
-import { useI18n } from '@/contexts/I18nContext';
-import { useColors } from '@/hooks/useColors';
-import { useScreenInsets } from '@/hooks/useScreenInsets';
-import { nextDesign as n } from '@/constants/nextDesign';
-import { NavigationIcon, type NavigationDestination } from './NavigationIcon';
+import React from "react";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
+import type { Tabs } from "expo-router";
+import { useI18n } from "@/contexts/I18nContext";
+import { useColors } from "@/hooks/useColors";
+import { useScreenInsets } from "@/hooks/useScreenInsets";
+import { nextDesign as n } from "@/constants/nextDesign";
+import { NavigationIcon, type NavigationDestination } from "./NavigationIcon";
 
 type Props = Parameters<
-  NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>
+  NonNullable<React.ComponentProps<typeof Tabs>["tabBar"]>
 >[0];
 const destinations: readonly NavigationDestination[] = [
-  'index',
-  'properties',
-  'circle',
-  'matching',
-  'people',
+  "index",
+  "properties",
+  "circle",
+  "matching",
+  "people",
 ];
 export function RaisedTabBar({ state, descriptors, navigation }: Props) {
-  const { isRTL, fonts } = useI18n(),
+  const pilotHome = usePathname() === "/";
+  const { isRTL, fonts, language } = useI18n(),
     colors = useColors(),
     insets = useScreenInsets();
   return (
@@ -29,7 +33,7 @@ export function RaisedTabBar({ state, descriptors, navigation }: Props) {
       style={[
         styles.bar,
         {
-          backgroundColor: colors.card,
+          backgroundColor: pilotHome ? theme.color.surface : colors.card,
           paddingBottom: insets.bottom,
           paddingLeft: Math.max(insets.left, 8),
           paddingRight: Math.max(insets.right, 8),
@@ -37,15 +41,25 @@ export function RaisedTabBar({ state, descriptors, navigation }: Props) {
       ]}
     >
       <View
-        {...(Platform.OS === 'web' ? { dir: 'ltr' as const } : {})}
-        style={[styles.row, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+        {...(Platform.OS === "web" ? { dir: "ltr" as const } : {})}
+        style={[styles.row, { flexDirection: isRTL ? "row-reverse" : "row" }]}
       >
         {destinations.map((destination) => {
           const route = state.routes.find((item) => item.name === destination);
           if (!route) return null;
           const { options } = descriptors[route.key];
           const selected = state.routes[state.index].key === route.key;
-          const title = options.title ?? destination;
+          const compactTitles = {
+            index: "رئيسية",
+            properties: "عقارات",
+            circle: "دائرة",
+            matching: "مطابقة",
+            people: "أشخاص",
+          };
+          const title =
+            pilotHome && language === "ar"
+              ? compactTitles[destination]
+              : (options.title ?? destination);
           return (
             <Pressable
               key={route.key}
@@ -56,7 +70,7 @@ export function RaisedTabBar({ state, descriptors, navigation }: Props) {
               accessibilityLabel={options.tabBarAccessibilityLabel ?? title}
               onPress={() => {
                 const event = navigation.emit({
-                  type: 'tabPress',
+                  type: "tabPress",
                   target: route.key,
                   canPreventDefault: true,
                 });
@@ -64,19 +78,43 @@ export function RaisedTabBar({ state, descriptors, navigation }: Props) {
                   navigation.navigate(route.name, route.params);
               }}
               onLongPress={() =>
-                navigation.emit({ type: 'tabLongPress', target: route.key })
+                navigation.emit({ type: "tabLongPress", target: route.key })
               }
               style={({ pressed }) => [
                 styles.button,
                 selected && styles.selected,
+                pilotHome && {
+                  backgroundColor: "transparent",
+                  borderWidth: 0,
+                  minHeight: 54,
+                  borderRadius: 0,
+                },
                 pressed && styles.pressed,
               ]}
             >
-              <NavigationIcon
-                destination={destination}
-                selected={selected}
-                size={30}
-              />
+              {pilotHome ? (
+                <Feather
+                  name={
+                    (
+                      {
+                        index: "home",
+                        properties: "grid",
+                        circle: "users",
+                        matching: "layers",
+                        people: "user",
+                      } as const
+                    )[destination]
+                  }
+                  size={22}
+                  color={selected ? theme.color.primary : theme.color.muted}
+                />
+              ) : (
+                <NavigationIcon
+                  destination={destination}
+                  selected={selected}
+                  size={30}
+                />
+              )}
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -86,8 +124,14 @@ export function RaisedTabBar({ state, descriptors, navigation }: Props) {
                   styles.label,
                   {
                     fontFamily: selected ? fonts.bold : fonts.medium,
-                    color: selected ? n.blue : n.muted,
-                    writingDirection: isRTL ? 'rtl' : 'ltr',
+                    color: pilotHome
+                      ? selected
+                        ? theme.color.primary
+                        : theme.color.muted
+                      : selected
+                        ? n.blue
+                        : n.muted,
+                    writingDirection: isRTL ? "rtl" : "ltr",
                   },
                 ]}
               >
@@ -102,13 +146,13 @@ export function RaisedTabBar({ state, descriptors, navigation }: Props) {
 }
 const styles = StyleSheet.create({
   bar: {
-    position: 'relative',
+    position: "relative",
     zIndex: 100,
     paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: n.border,
   },
-  row: { direction: 'ltr', gap: 6, alignItems: 'stretch' },
+  row: { direction: "ltr", gap: 6, alignItems: "stretch" },
   button: {
     flex: 1,
     minWidth: 0,
@@ -116,14 +160,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
     paddingVertical: 7,
     gap: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     borderRadius: 14,
     borderWidth: 1,
     borderColor: n.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
   },
   selected: { backgroundColor: n.soft, borderColor: n.blue },
-  pressed: { backgroundColor: '#DFEAFA' },
-  label: { fontSize: 12, lineHeight: 18, textAlign: 'center', flexShrink: 1 },
+  pressed: { backgroundColor: "#DFEAFA" },
+  label: { fontSize: 12, lineHeight: 18, textAlign: "center", flexShrink: 1 },
 });

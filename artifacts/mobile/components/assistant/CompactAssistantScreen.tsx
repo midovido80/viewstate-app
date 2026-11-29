@@ -1,4 +1,8 @@
 import { Text } from "@/components/AppText";
+import { FollowupCard } from '@/components/next/FollowupCard';
+import { homeFollowups } from '@/services/homeFollowups';
+import { useGuestAccount } from '@/contexts/GuestAccountContext';
+import { useRealAccount } from '@/contexts/RealAccountContext';
 import { NextHomeCanvas } from '@/components/next/NextHomeCanvas';
 import { useAppChrome } from '@/components/AppChrome';
 import { useLocalFormDraft } from '@/hooks/useDraftBack';
@@ -45,6 +49,7 @@ function blankDraft(date: string, kind: TaskKind = 'call'): FollowupDraft {
 function id() { return Crypto.randomUUID(); }
 export default function CompactAssistantScreen() {
   const chrome=useAppChrome();
+  const realAccount = useRealAccount(), guest = useGuestAccount();
   const { store } = useUserData();
   const h = useDailyAssistant(), { language, setLanguage, t, isRTL } = useI18n();
   const { state: account } = useAccountFoundation(), { row, align, fonts } = useAssistantUI();
@@ -312,14 +317,22 @@ export default function CompactAssistantScreen() {
     modalFooter = <View style={s.grow}><Action label={C('allMatches')} tone="primary" onPress={() => { close(); router.push(matchingTarget({ kind: 'all' }) as never); }} /></View>;
 
   }
-  const upcoming = sortFollowups(h.state.tasks.filter(task => task.status === 'pending')).slice(0, 3);
+  const accountName = realAccount?.profile.display_name || guest?.identity.name || account.profile.name.trim();
+  const period = homeGreetingPeriod(h.now);
+  const salutation = language === 'ar' ? (period === 'morning' ? 'صباح الخير' : 'مساء الخير') : (period === 'morning' ? 'Good morning' : period === 'afternoon' ? 'Good afternoon' : 'Good evening');
+  const greeting = accountName ? salutation + (language === 'ar' ? '، ' : ', ') + accountName : salutation;
+  const { upcoming, today: todayPending, completed: todayDone } = homeFollowups(h.state.tasks, today);
+  function homeTask(task: Followup, timeline = false) {
+    const subtitle = [personName(task), task.propertyId ? propertyTitle(task.propertyId) : ''].filter(Boolean).join(' · ');
+    return <FollowupCard key={task.id} task={task} property={h.catalog.properties.find(property => property.core.id === task.propertyId)} subtitle={subtitle} time={timeLabel(task.time)} date={dateLabel(task.date, { day: 'numeric', month: 'short' })} timeline={timeline} onPress={() => openDetail(task)} />;
+  }
   return <View style={s.root}>
-    <NextHomeCanvas ready={h.ready} properties={h.catalog.properties} requirements={h.catalog.requirements} people={h.catalog.people}
-      date={dateLabel(today)} matches={matches.items.length} matchStatus={matches.status} retryMatches={matches.retry}
-      tasks={upcoming.map(taskRow)} taskCount={upcoming.length}
-      hasSavedTasks={h.state.tasks.length > 0} onQuickAction={quickAction}
+    <NextHomeCanvas ready={h.ready} properties={h.catalog.properties}
+      date={dateLabel(today)} greeting={greeting} todayTasks={todayPending.map(task => homeTask(task, true))} completedTasks={todayDone.map(task => homeTask(task, true))} todayCount={todayPending.length} completedCount={todayDone.length} matches={matches.items.length} matchStatus={matches.status} retryMatches={matches.retry}
+      tasks={upcoming.map(task => homeTask(task))} taskCount={upcoming.length}
+      onQuickAction={quickAction}
       openTasks={() => { setQuery(''); setMode('allTasks'); }}
-      addTask={() => openEditor()} openCalendar={() => openCalendar()}
+      addTask={() => openEditor('call', undefined, { date: today })} openCalendar={() => openCalendar()}
       openRequests={() => setMode('requirements')}
       notice={<>{h.error && !mode ? <AlertNote onRetry={() => void h.reload()} retryLabel={C('retry')}>{h.error}</AlertNote> : null}
         {h.notice ? <View accessibilityLiveRegion="polite" style={[s.alert, { backgroundColor: h.notice.tone === 'success' ? c.greenBg : c.neutral, flexDirection: row, alignItems: 'center', gap: 8 }]}>

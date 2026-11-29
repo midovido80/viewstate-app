@@ -5,6 +5,7 @@ import {
   screenInsets,
   isMissingPositiveAmount,
   isAccountWorkspacePath,
+  isHomeWorkspacePath,
 } from "../services/screenInsets";
 import palette from "../constants/colors";
 
@@ -145,4 +146,18 @@ test("account chrome is isolated only for account routes", () => {
     assert.equal(isAccountWorkspacePath(path), true);
   for (const path of ["/", "/accounting", "/people", "/property/account"])
     assert.equal(isAccountWorkspacePath(path), false);
+});
+
+test("home chrome is isolated without changing editor and catalog headers", () => {
+  for (const path of ["/", "/search"])
+    assert.equal(isHomeWorkspacePath(path), true);
+  for (const path of [
+    "/searching",
+    "/properties",
+    "/capture/transaction",
+    "/person/new",
+    "/requirement/r",
+    "/account",
+  ])
+    assert.equal(isHomeWorkspacePath(path), false);
 });
