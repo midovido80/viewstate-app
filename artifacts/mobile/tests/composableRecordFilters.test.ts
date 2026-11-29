@@ -143,7 +143,7 @@ test("Inventory tabs and People expose combinable, accessible filters", async ()
   }
   sourceMatch(
     properties,
-    /filterPropertyInventoryRows\(rows, inventoryTab, filter, '', sector\)/,
+    /filterPropertyInventoryRows\(rows, inventoryTab, filter, query, sector\)/,
   );
   sourceMatch(people, /filterPersonActivityLines/);
   sourceMatch(people, /!hasActivePeopleFilters \|\|/);
@@ -564,4 +564,73 @@ test("People and Properties use the same contextual transaction-filter label", a
     properties,
     /getRecordTransactionFilterLabel\(option\.key, transactionFilter, language\)/,
   );
+});
+
+import { propertyMatchesInventoryFilters } from "../services/propertyInventoryFilters";
+test("property inventory filters combine areas, price bounds and known room minimums without mutating records", () => {
+  const property = {
+    core: {
+      id: "p",
+      propertyType: "apartment",
+      locationArea: { id: "salmiya" },
+    },
+    activeOffer: {
+      id: "offer",
+      propertyCoreId: "p",
+      transaction: "rent",
+      rentalPrice: { amount: 650, currencyCode: "KWD" },
+      rentalPeriodId: "monthly",
+    },
+    typeDetails: {
+      propertyType: "apartment",
+      bedroomCount: 3,
+      bathroomCount: 2,
+    },
+  } as import("@workspace/property-domain").Property;
+  const before = JSON.stringify(property);
+  assert.equal(
+    propertyMatchesInventoryFilters(property, {
+      areas: ["salmiya", "hawally"],
+      minimumPrice: 650,
+      maximumPrice: 650,
+      bedrooms: 3,
+      bathrooms: 2,
+    }),
+    true,
+  );
+  for (const filter of [
+    { areas: ["hawally"] },
+    { areas: [], minimumPrice: 651 },
+    { areas: [], maximumPrice: 649 },
+    { areas: [], bedrooms: 4 },
+    { areas: [], bathrooms: 3 },
+  ])
+    assert.equal(propertyMatchesInventoryFilters(property, filter), false);
+  const unknown = { ...property, typeDetails: undefined };
+  assert.equal(propertyMatchesInventoryFilters(unknown, { areas: [] }), true);
+  assert.equal(
+    propertyMatchesInventoryFilters(unknown, { areas: [], bedrooms: 1 }),
+    false,
+  );
+  const otherCurrency = {
+    ...property,
+    activeOffer: {
+      ...property.activeOffer,
+      transaction: "rent" as const,
+      rentalPeriodId: "monthly",
+      rentalPrice: { amount: 650, currencyCode: "USD" },
+    },
+  };
+  assert.equal(
+    propertyMatchesInventoryFilters(otherCurrency, { areas: [] }),
+    true,
+  );
+  assert.equal(
+    propertyMatchesInventoryFilters(otherCurrency, {
+      areas: [],
+      minimumPrice: 600,
+    }),
+    false,
+  );
+  assert.equal(JSON.stringify(property), before);
 });

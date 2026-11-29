@@ -1,3 +1,4 @@
+import { sourceMatch } from './sourceAssertions';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -538,7 +539,7 @@ test('Properties list distinguishes loading, empty inventory, and filtered no-ma
     screen,
     /loadResult\.errors\.properties[\s\S]*?loadResult\.errors\.requirements[\s\S]*?loadResult\.errors\.people[\s\S]*?loadResult\.errors\.sources[\s\S]*?loadResult\.errors\.links[\s\S]*?properties\.no_matches/,
   );
-  assert.match(screen, /inventoryRows\.length === 0 \? 'properties\.empty_all' : 'properties\.no_matches'/);
+  sourceMatch(screen, /inventoryRows\.length === 0 \? 'properties\.empty_all' : 'properties\.no_matches'/);
   assert.match(messages, /'properties\.empty_all': 'No offered properties saved yet\.'/);
   assert.match(messages, /'properties\.no_matches': 'No offered properties match this search or filter\.'/);
   assert.match(messages, /'properties\.empty_all': 'لم يتم حفظ عقارات معروضة بعد\.'/);

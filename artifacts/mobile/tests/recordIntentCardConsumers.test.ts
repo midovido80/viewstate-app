@@ -1,3 +1,4 @@
+import { sourceMatch } from './sourceAssertions';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -222,13 +223,13 @@ test('Property cards render semantic badge order in explicit LTR and RTL contain
     readFile('app/(tabs)/people.tsx', 'utf8'),
     readFile('app/person/[personId].tsx', 'utf8'),
   ]);
-  assert.match(properties, /projectRecordCardBadges\(intent, typeLabel, subtypeLabel\)/);
-  assert.match(properties, /direction: isRTL \? 'rtl' : 'ltr'/);
-  assert.match(properties, /badges\.map\(badge => \(\s*<View[\s\S]*?styles\.badge,[\s\S]*?testID=\{badge\.key === 'intent'[\s\S]*?badge\.key === 'type'/);
-  assert.match(properties, /styles\.badgeText, \{ color: colors\.primary, fontFamily: fonts\.medium \}/);
+  sourceMatch(properties, /projectRecordCardBadges\(intent, typeLabel, subtypeLabel\)/);
+  sourceMatch(properties, /direction: isRTL \? 'rtl' : 'ltr'/);
+  sourceMatch(properties, /badges\.map\(badge => \(\s*<View[\s\S]*?styles\.badge,[\s\S]*?testID=\{badge\.key === 'intent'[\s\S]*?badge\.key === 'type'/);
+  sourceMatch(properties, /styles\.badgeText, \{ color: colors\.primary, fontFamily: fonts\.medium \}/);
   assert.doesNotMatch(properties, /styles\.propertyType/);
-  assert.match(properties, /record-intent-badge-\$\{item\.kind\}-\$\{item\.id\}/);
-  assert.match(properties, /record-type-badge-\$\{item\.kind\}-\$\{item\.id\}/);
+  sourceMatch(properties, /record-intent-badge-\$\{item\.kind\}-\$\{item\.id\}/);
+  sourceMatch(properties, /record-type-badge-\$\{item\.kind\}-\$\{item\.id\}/);
   assert.doesNotMatch(properties, /getOfferedWantedTransactionLabelKey/);
   assert.doesNotMatch(properties, /properties\.badge\.(?:offered|wanted)/);
   assert.doesNotMatch(properties, /summary\.transactionLabel/);

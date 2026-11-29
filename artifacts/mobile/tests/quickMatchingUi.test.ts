@@ -8,7 +8,7 @@ const state={ar:true,values:[] as any[],cursor:0};(globalThis as any).__quickUI=
 const stubs=new Map([
  ['@/components/PropertyCover',`export const PropertyCover='PropertyCover';`],
  ['@/components/MatchScoreRing',`export const MatchScoreRing='MatchScoreRing';`],
- ['react',`export const useState=initial=>{const s=globalThis.__quickUI,i=s.cursor++;if(!(i in s.values))s.values[i]=typeof initial==='function'?initial():initial;return [s.values[i],v=>s.values[i]=typeof v==='function'?v(s.values[i]):v];};`],
+ ['react',`export const createContext=defaultValue=>({defaultValue});export const useContext=context=>context.defaultValue;export const useState=initial=>{const s=globalThis.__quickUI,i=s.cursor++;if(!(i in s.values))s.values[i]=typeof initial==='function'?initial():initial;return [s.values[i],v=>s.values[i]=typeof v==='function'?v(s.values[i]):v];};`],
  ['react-native',`export const Text='Text',View='View',TouchableOpacity='TouchableOpacity',Modal='Modal',ScrollView='ScrollView';`],
  ['@expo/vector-icons',`export const Feather='Feather';`],
  ['./FormField',`export const FieldSelect='FieldSelect',TextInput='TextInput';`],

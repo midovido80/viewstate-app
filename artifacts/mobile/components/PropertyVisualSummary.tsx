@@ -16,7 +16,7 @@ import { nextDesign as n } from "@/constants/nextDesign";
 import { useRouter } from "expo-router";
 import { matchingTarget } from "@/services/matchingScope";
 import { PropertyCover } from "@/components/PropertyCover";
-import { Action } from "@/components/assistant/ui";
+import { pilot2Theme as theme } from "@/constants/pilot2Theme";
 export function PropertyStatus({ property }: { property: Property }) {
   const { language, fonts, isRTL } = useI18n(),
     s = propertyOfferStatus(property, language);
@@ -156,18 +156,21 @@ export function PropertyVisualCard({
         accessibilityRole="button"
         accessibilityLabel={`${heading}, ${area}, ${price}`}
         onPress={onPress}
-        style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+        style={({ pressed }) => ({
+          opacity: pressed ? 0.85 : 1,
+          direction: "ltr",
+          flexDirection: isRTL ? "row-reverse" : "row",
+          alignItems: "stretch",
+          gap: 12,
+          padding: 12,
+        })}
       >
-        {property.attachments?.some(
-          (attachment) => attachment.kind === "image",
-        ) ? (
-          <PropertyCover
-            property={property}
-            label={heading}
-            style={{ width: "100%", aspectRatio: 2 }}
-          />
-        ) : null}
-        <View style={{ padding: colors.spacing * 2 }}>
+        <PropertyCover
+          property={property}
+          label={heading}
+          style={{ width: 96, minHeight: 128, borderRadius: 12 }}
+        />
+        <View style={{ flex: 1, minWidth: 0 }}>
           <PropertyCardContent
             property={property}
             title={title}
@@ -176,51 +179,87 @@ export function PropertyVisualCard({
           />
         </View>
       </Pressable>
-      {onShareToCircles && (
-        <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}>
-          <Action
-            label={
-              language === "ar"
-                ? "مشاركة في دائرة الثقة"
-                : "Share to Trust Circles"
-            }
-            icon="users"
-            tone="primary"
-            onPress={onShareToCircles}
-            testID={`property-circle-share-${property.core.id}`}
-          />
-        </View>
-      )}
-      <Pressable
-        accessibilityRole="button"
-        testID={`${testID}-match`}
-        onPress={() =>
-          router.push(
-            matchingTarget({ kind: "property", id: property.core.id }) as never,
-          )
-        }
+      <View
         style={{
-          paddingHorizontal: 16,
-          minHeight: 48,
           direction: "ltr",
           flexDirection: isRTL ? "row-reverse" : "row",
-          alignItems: "center",
-          justifyContent: "space-between",
+          gap: 8,
+          padding: 12,
           borderTopWidth: 1,
-          borderColor: n.border,
+          borderColor: colors.border,
         }}
       >
-        <Text
-          style={{ color: n.blue, fontFamily: fonts.semiBold, fontSize: 14 }}
+        {onShareToCircles && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              language === "ar" ? "شارك في دائرة" : "Share to circles"
+            }
+            onPress={onShareToCircles}
+            testID={`property-circle-share-${property.core.id}`}
+            style={({ pressed }) => ({
+              flex: 1,
+              minWidth: 0,
+              minHeight: 44,
+              borderRadius: 10,
+              direction: "ltr",
+              flexDirection: isRTL ? "row-reverse" : "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              backgroundColor: theme.color.primarySoft,
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Feather name="users" size={18} color={theme.color.primary} />
+            <Text
+              style={{
+                color: theme.color.primary,
+                fontFamily: fonts.medium,
+                fontSize: 14,
+              }}
+            >
+              {language === "ar" ? "شارك" : "Share"}
+            </Text>
+          </Pressable>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          testID={`${testID}-match`}
+          onPress={() =>
+            router.push(
+              matchingTarget({
+                kind: "property",
+                id: property.core.id,
+              }) as never,
+            )
+          }
+          style={({ pressed }) => ({
+            flex: 1,
+            minWidth: 0,
+            minHeight: 44,
+            borderRadius: 10,
+            direction: "ltr",
+            flexDirection: isRTL ? "row-reverse" : "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
+            backgroundColor: theme.color.match,
+            opacity: pressed ? 0.7 : 1,
+          })}
         >
-          {language === "ar" ? "مطابقة العقار" : "Match property"}
-        </Text>
-        <Feather
-          name={isRTL ? "chevron-left" : "chevron-right"}
-          color={n.blue}
-          size={18}
-        />
-      </Pressable>
+          <Feather name="layers" size={18} color={theme.color.onMatch} />
+          <Text
+            style={{
+              color: theme.color.onMatch,
+              fontFamily: fonts.medium,
+              fontSize: 14,
+            }}
+          >
+            {language === "ar" ? "طابق" : "Match"}
+          </Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -260,8 +299,8 @@ export function PropertyCardContent({
           text,
           {
             fontFamily: fonts.bold,
-            fontSize: 18,
-            lineHeight: 27,
+            fontSize: 17,
+            lineHeight: 26,
             color: colors.cardForeground,
           },
         ]}
@@ -275,8 +314,8 @@ export function PropertyCardContent({
             text,
             {
               fontFamily: fonts.medium,
-              fontSize: 15,
-              lineHeight: 23,
+              fontSize: 14,
+              lineHeight: 22,
               color: colors.foreground,
             },
           ]}
