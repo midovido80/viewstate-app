@@ -3,7 +3,7 @@ import { useRealAccount } from "@/contexts/RealAccountContext";
 import React, { useCallback, useEffect, useState } from "react";
 import { Platform, View, Switch } from "react-native";
 import { useRouter } from "expo-router";
-import { useColors } from "@/hooks/useColors";
+import { useAccountColors as useColors } from "./accountTheme";
 import { useAccountFoundation } from "@/contexts/AccountFoundationContext";
 import {
   fictionalSharePreview,
@@ -159,30 +159,13 @@ export function PrivacySection() {
   const { L } = useL();
   const [preview, setPreview] = useState(false);
   return (
-    <AccountScreen
-      title={L("الخصوصية والمشاركة", "Privacy & sharing")}
-      subtitle={L(
-        "ما تحفظه يبقى على هذا الجهاز. تختار ما تشاركه.",
-        "What you save stays on this device. You choose what to share.",
-      )}
-    >
-      <Note>
-        {account
-          ? L(
-              "يستخدم الدخول Google وSupabase. سجلاتك محفوظة على الجهاز بمساحة منفصلة لكل حساب، مع نسخة خاصة على Supabase تُحدّث عند اكتمال المزامنة. مشاركة العقار أو طلب العميل في دائرة الثقة تُظهر اسمك ومكتبك ورقم تواصلك لأعضائها النشطين، وتبقى بيانات العميل ومصدر العقار الخاصة محجوبة.",
-              "Sign-in uses Google and Supabase. Records use separate device storage for each account, with a private Supabase copy updated after successful synchronization. Sharing a listing or client request in a Trust Circle shows your name, company and contact number to its active members. Private client and property-source details remain hidden.",
-            )
-          : L(
-              "لا يوجد حساب سحابي أو تشفير حساب حاليًا. البيانات محفوظة على الجهاز ومتاحة لأي شخص يستخدمه.",
-              "There is no cloud account or account encryption today. Data stays on the device and is visible to anyone using it.",
-            )}
-      </Note>
+    <AccountScreen title={L("خصوصية", "Privacy")}>
       <Card>
         <Row
           first
           icon="share-2"
           title={L("اختيارات المشاركة الافتراضية", "Default sharing choices")}
-          sub={L("تفضيلات محفوظة للعرض", "Saved presentation preferences")}
+          sub={L("للمعاينة فقط", "Preview only")}
           onPress={() => router.push("/account/sharing" as never)}
         />
         <Row
@@ -199,7 +182,7 @@ export function PrivacySection() {
         />
         <Row
           icon="file-text"
-          title={L("سياسة الخصوصية", "Privacy policy")}
+          title={L("الخصوصية والشروط", "Privacy & terms")}
           sub={L("مسودة للمراجعة", "Draft for review")}
           onPress={() => router.push("/account/legal" as never)}
         />
