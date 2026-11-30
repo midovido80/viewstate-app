@@ -51,11 +51,11 @@ export function WorkspaceHeader({ onBack }: { onBack?: () => void }) {
       )}
       <View style={s.brand}>
         <View style={s.wordmark}>
-          <ViewStateMark size={28} color={theme.color.primary} />
+          <ViewStateMark size={24} color={theme.color.primary} />
           <Text
             style={{
               fontFamily: fonts.bold,
-              fontSize: 22,
+              fontSize: 20,
               color: theme.color.text,
               writingDirection: "ltr",
             }}
@@ -109,7 +109,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 4,
     paddingHorizontal: 12,
-    paddingBottom: 12,
+    paddingBottom: 4,
     backgroundColor: theme.color.background,
   },
   brand: { flex: 1, gap: 1, paddingHorizontal: 8 },

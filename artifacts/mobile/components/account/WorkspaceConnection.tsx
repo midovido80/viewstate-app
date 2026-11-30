@@ -328,7 +328,17 @@ export function WorkspaceConnection({
               status === "conflict" ? "#FEF3C7" : colors.secondary,
           }}
         >
-          <Text style={[text, { fontSize: 12, lineHeight: 19 }]}>{copy}</Text>
+          <Text
+            accessibilityLabel={copy}
+            numberOfLines={1}
+            style={[text, { fontSize: 12, lineHeight: 20 }]}
+          >
+            {status === "error"
+              ? ar
+                ? "نسخة الحساب تحتاج مراجعة · التفاصيل"
+                : "Account copy needs attention · Details"
+              : copy}
+          </Text>
           {status === "conflict" && (
             <Text style={[text, { fontFamily: fonts.bold }]}>
               {ar ? "مراجعة التعارضات" : "Review conflicts"}

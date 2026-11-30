@@ -593,7 +593,7 @@ export default function PropertiesScreen() {
           justifyContent: "space-between",
           gap: 12,
           paddingHorizontal: 18,
-          paddingVertical: 10,
+          paddingVertical: 4,
         }}
       >
         <Text
@@ -647,7 +647,7 @@ export default function PropertiesScreen() {
         </TouchableOpacity>
       </View>
 
-      <View style={{ paddingHorizontal: 18, paddingBottom: 12 }}>
+      <View style={{ paddingHorizontal: 18, paddingBottom: 4 }}>
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -828,6 +828,26 @@ export default function PropertiesScreen() {
         ]}
         testID="properties-composable-filters"
       >
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={isRTL ? "تصفية العقارات" : "Filter properties"}
+          accessibilityState={{ expanded: filtersOpen }}
+          testID="properties-toggle-filters"
+          onPress={() => {
+            filterSnapshot.current = { filter, sector, extraFilters };
+            setFiltersOpen(true);
+          }}
+          style={{
+            minHeight: 44,
+            width: 44,
+            justifyContent: "center",
+            flexDirection: isRTL ? "row-reverse" : "row",
+            alignItems: "center",
+            gap: 7,
+          }}
+        >
+          <Feather name="sliders" size={16} color={colors.primary} />
+        </TouchableOpacity>
         {PROPERTY_FILTER_OPTIONS.map((option) => {
           const selected =
             option.key === "all"
@@ -850,7 +870,7 @@ export default function PropertiesScreen() {
                 }
               }}
               selected={selected}
-              style={{ width: intentFilterWidth }}
+              style={{ width: Math.max(64, intentFilterWidth + 12) }}
               testID={`properties-filter-${option.key}`}
               accessibilityRole={option.key === "all" ? "button" : "checkbox"}
               aria-checked={option.key === "all" ? undefined : selected}
@@ -879,44 +899,7 @@ export default function PropertiesScreen() {
           );
         })}
       </ScrollView>
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityState={{ expanded: filtersOpen }}
-        testID="properties-toggle-filters"
-        onPress={() => {
-          filterSnapshot.current = { filter, sector, extraFilters };
-          setFiltersOpen(true);
-        }}
-        style={{
-          minHeight: 44,
-          paddingHorizontal: 18,
-          flexDirection: isRTL ? "row-reverse" : "row",
-          alignItems: "center",
-          gap: 7,
-        }}
-      >
-        <Feather name="sliders" size={16} color={colors.primary} />
-        <Text
-          style={{
-            color: colors.primary,
-            fontFamily: fonts.medium,
-            fontSize: 13,
-          }}
-        >
-          {hasActiveRecordFilters(filter) || sector !== "all" || extraActive
-            ? isRTL
-              ? "فلاتر مفعّلة"
-              : "Filters applied"
-            : isRTL
-              ? "تصفية"
-              : "Filters"}
-        </Text>
-        <Feather
-          name={filtersOpen ? "chevron-up" : "chevron-down"}
-          size={15}
-          color={colors.primary}
-        />
-      </TouchableOpacity>
+
       {filtersOpen && (
         <PropertyFiltersSheet
           value={extraFilters}
