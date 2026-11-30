@@ -1,8 +1,11 @@
 import { Text } from "@/components/AppText";
+import { VisualThemeContext } from "@/contexts/VisualThemeContext";
 import {
   isRequirementEditorPath,
   isCircleWorkspacePath,
   isAccountWorkspacePath,
+  isHomeWorkspacePath,
+  isPropertyWorkspacePath,
 } from "@/services/screenInsets";
 import { HomeQuickAdd } from "@/components/assistant/HomeQuickAdd";
 import { homeQuickRoute } from "@/services/assistantHome";
@@ -37,6 +40,8 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     notices = useMatchNotifications();
   const { inbox } = useCircleNotifications();
   const standalone =
+    isHomeWorkspacePath(pathname) ||
+    isPropertyWorkspacePath(pathname) ||
     isAccountWorkspacePath(pathname) ||
     isNotificationScreen(pathname) ||
     isRequirementEditorPath(pathname) ||
@@ -201,7 +206,11 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
         <SafeAreaInsetsContext.Provider
           value={{ ...insets, top: standalone ? insets.top : 0 }}
         >
-          {children}
+          <VisualThemeContext.Provider
+            value={isPropertyWorkspacePath(pathname) ? "pilot2" : "classic"}
+          >
+            {children}
+          </VisualThemeContext.Provider>
         </SafeAreaInsetsContext.Provider>
         <Modal
           visible={sheet && !standalone}

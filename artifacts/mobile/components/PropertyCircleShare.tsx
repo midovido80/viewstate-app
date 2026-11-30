@@ -23,6 +23,7 @@ import {
   type TrustCircle,
 } from "@/services/circleMatchingApi";
 import { getSavedPropertyTypeLabel } from "@/services/savedPropertyClassification";
+import { PropertyCover } from "@/components/PropertyCover";
 
 type Result = "shared" | "unconfirmed";
 
@@ -173,24 +174,33 @@ export function PropertyCircleShare({
           backgroundColor: colors.primary + "12",
           borderRadius: 14,
           padding: 12,
-          gap: 2,
+          gap: 12,
+          direction: "ltr",
+          flexDirection: language === "ar" ? "row-reverse" : "row",
+          alignItems: "center",
         }}
         testID="circle-share-property"
       >
-        <AssistantText muted size={12}>
-          {L("العقار المحدد", "Selected property")}
-        </AssistantText>
-        <AssistantText bold>
-          {property.listingTitle?.trim() || type}
-        </AssistantText>
-        <AssistantText muted>
-          {[
-            property.listingTitle?.trim() ? type : "",
-            area && (language === "ar" ? area.ar : area.en),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </AssistantText>
+        <PropertyCover
+          property={property}
+          style={{ width: 76, height: 88, borderRadius: 10 }}
+        />
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <AssistantText muted size={12}>
+            {L("العقار المحدد", "Selected property")}
+          </AssistantText>
+          <AssistantText bold>
+            {property.listingTitle?.trim() || type}
+          </AssistantText>
+          <AssistantText muted>
+            {[
+              property.listingTitle?.trim() ? type : "",
+              area && (language === "ar" ? area.ar : area.en),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </AssistantText>
+        </View>
       </View>
       <AssistantText muted size={13}>
         {L(

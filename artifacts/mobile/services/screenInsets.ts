@@ -50,3 +50,16 @@ export function isCircleWorkspacePath(pathname: string): boolean {
 export function isAccountWorkspacePath(pathname: string): boolean {
   return pathname === "/account" || pathname.startsWith("/account/");
 }
+
+export function isHomeWorkspacePath(pathname: string): boolean {
+  return pathname === "/" || pathname === "/search";
+}
+
+export function isPropertyWorkspacePath(pathname: string): boolean {
+  return (
+    pathname === "/properties" ||
+    pathname === "/capture" ||
+    pathname.startsWith("/capture/") ||
+    pathname.startsWith("/property/")
+  );
+}

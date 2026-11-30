@@ -1,3 +1,5 @@
+import { WorkspaceHeader } from '@/components/next/WorkspaceHeader';
+import { pilot2Theme as theme } from '@/constants/pilot2Theme';
 import { Text } from "@/components/AppText";
 import { changeListingStatus, listingStatus, type ListingStatus } from '@/services/propertyLifecycle';
 import { PropertyCircleShare } from '@/components/PropertyCircleShare';
@@ -1174,7 +1176,7 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
       ? t('edit.loading')
       : status === 'missing' ? t('edit.not_found') : t('edit.unreadable');
     return (
-      <View style={[styles.center, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+      <View style={[styles.center, { backgroundColor: colors.background, paddingTop: mode === 'detail' ? 0 : insets.top }]}>
         <Text style={{ color: colors.foreground, fontFamily: fonts.medium, textAlign: 'center' }}>{message}</Text>
         <Button
           title={t('capture.back')}
@@ -1395,13 +1397,14 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+      {mode === 'detail' && <WorkspaceHeader />}
       {mode === 'detail' ? (
         <View testID="property-approved-header" style={{ backgroundColor: colors.background, paddingHorizontal: 12, paddingVertical: 8, direction: 'ltr', flexDirection: isRTL ? 'row' : 'row-reverse', alignItems: 'center', gap: 8 }}>
           <TouchableOpacity onPress={handleEdit} accessibilityRole="button" accessibilityLabel={t('detail.edit')} testID="property-edit-action" style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'}}><Feather name="edit-2" size={20} color={colors.primary}/></TouchableOpacity>
           <Text numberOfLines={2} style={{ flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 17, color: colors.foreground, textAlign: 'center' }}>{detailsTitle}</Text>
-          <TouchableOpacity onPress={backToOrigin} style={[approvedNavigationStyle, { flexDirection: 'row', gap: 4 }]} testID="property-detail-back" accessibilityRole="button">
-            <Text style={[navigationButtonTextStyle, { fontFamily: fonts.semiBold }]}>{t('capture.back')}</Text>
-            <Feather name={isRTL ? 'chevron-right' : 'chevron-left'} size={18} color="#FFFFFF" />
+          <TouchableOpacity onPress={backToOrigin} style={[approvedNavigationStyle, { backgroundColor: colors.card, borderColor: colors.border, flexDirection: 'row', gap: 4 }]} testID="property-detail-back" accessibilityRole="button">
+            <Text style={[navigationButtonTextStyle, { fontFamily: fonts.semiBold, color: colors.primary }]}>{t('capture.back')}</Text>
+            <Feather name={isRTL ? 'chevron-right' : 'chevron-left'} size={18} color={colors.primary} />
           </TouchableOpacity>
         </View>
       ) : (
@@ -1529,14 +1532,14 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
                     <Text style={{ color: '#64748B', fontFamily: fonts.regular, fontSize: 11, textAlign: isRTL ? 'right' : 'left' }}>{t(`source.role.${source?.role}` as any)}</Text>
                   </> : <Text style={{ color: '#64748B', fontFamily: fonts.regular, fontSize: 13, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'غير مرتبط' : 'Not linked'}</Text>}
                 </View>
-                <TouchableOpacity onPress={() => void openSource()} accessibilityRole="button" accessibilityLabel={sourcePerson ? t('source.change') : t('source.choose')} testID="property-source-change" style={{ minHeight: 40, minWidth: 48, paddingHorizontal: 8, borderWidth: 1, borderColor: '#2854F4', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: '#2854F4', fontFamily: fonts.semiBold, fontSize: 13 }}>{sourcePerson ? (language === 'ar' ? 'تغيير' : 'Change') : (language === 'ar' ? 'ربط' : 'Link')}</Text>
+                <TouchableOpacity onPress={() => void openSource()} accessibilityRole="button" accessibilityLabel={sourcePerson ? t('source.change') : t('source.choose')} testID="property-source-change" style={{ minHeight: 40, minWidth: 48, paddingHorizontal: 8, borderWidth: 1, borderColor: colors.primary, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: colors.primary, fontFamily: fonts.semiBold, fontSize: 13 }}>{sourcePerson ? (language === 'ar' ? 'تغيير' : 'Change') : (language === 'ar' ? 'ربط' : 'Link')}</Text>
                 </TouchableOpacity>
                 {sourcePerson && <TouchableOpacity onPress={() => setSourceConfirmVisible(true)} accessibilityRole="button" accessibilityLabel={t('source.unlink')} testID="property-source-unlink" style={{ minHeight: 44, minWidth: 32, alignItems: 'center', justifyContent: 'center' }}><Feather name="link-2" size={18} color={colors.destructive} /></TouchableOpacity>}
               </View>
 
               {(detailMapsHref || property.locationEnrichment?.coordinates) ? (
-              <View style={{ backgroundColor: '#FFFFFF', borderRadius: 10, padding: 0, borderWidth: 1, borderColor: '#2854F4' }}>
+              <View style={{ backgroundColor: '#FFFFFF', borderRadius: 10, padding: 0, borderWidth: 1, borderColor: colors.primary }}>
                 {Platform.OS === 'web' ? detailMapsHref ? (
                   <a
                     href={detailMapsHref}
@@ -1544,10 +1547,10 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
                     rel="noopener noreferrer"
                     data-testid="property-maps-action"
                     aria-label={language === 'ar' ? 'عرض على الخريطة' : 'View on map'}
-                    style={{ backgroundColor: '#FFFFFF', borderRadius: 10, minHeight: 40, padding: 8, display: 'flex', flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 10, color: '#2854F4', textDecoration: 'none' }}
+                    style={{ backgroundColor: '#FFFFFF', borderRadius: 10, minHeight: 40, padding: 8, display: 'flex', flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 10, color: colors.primary, textDecoration: 'none' }}
                   >
-                    <Feather name="map" size={20} color="#2854F4" />
-                    <Text style={{ color: '#2854F4', fontFamily: fonts.bold, fontSize: 14 }}>
+                    <Feather name="map" size={20} color={colors.primary} />
+                    <Text style={{ color: colors.primary, fontFamily: fonts.bold, fontSize: 14 }}>
                       {language === 'ar' ? 'عرض على الخريطة' : 'View on map'}
                     </Text>
                   </a>
@@ -1558,14 +1561,14 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
                     accessibilityState={{ disabled: true }}
                     style={{ backgroundColor: '#FFFFFF', borderRadius: 10, minHeight: 40, padding: 8, flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 10, opacity: 0.55 }}
                   >
-                    <Feather name="map" size={20} color="#2854F4" />
-                    <Text style={{ color: '#2854F4', fontFamily: fonts.bold, fontSize: 14 }}>
+                    <Feather name="map" size={20} color={colors.primary} />
+                    <Text style={{ color: colors.primary, fontFamily: fonts.bold, fontSize: 14 }}>
                       {language === 'ar' ? 'عرض على الخريطة' : 'View on map'}
                     </Text>
                   </View>
                 ) : (
                   <TouchableOpacity onPress={openDetailMapsLink} accessibilityRole="button" testID="property-maps-action" style={{ minHeight: 40, direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}>
-                    <Feather name="map" size={20} color="#2854F4" /><Text style={{ color: '#2854F4', fontFamily: fonts.semiBold, fontSize: 14 }}>{language === 'ar' ? 'عرض على الخريطة' : 'View on map'}</Text>
+                    <Feather name="map" size={20} color={colors.primary} /><Text style={{ color: colors.primary, fontFamily: fonts.semiBold, fontSize: 14 }}>{language === 'ar' ? 'عرض على الخريطة' : 'View on map'}</Text>
                   </TouchableOpacity>
                 )}
                 {mapsActionError ? (
@@ -2225,14 +2228,9 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
         </View>
       </Modal>
 
-      {mode === 'detail' && <View style={{ paddingHorizontal: 12, paddingVertical: 6, gap: 6, backgroundColor: colors.card }}>
-        <Button title={language === 'ar' ? 'مشاركة في دائرة الثقة' : 'Share to Trust Circles'} onPress={() => setCircleShareOpen(true)} testID="property-detail-circle-share" />
-        <Button title={language === 'ar' ? 'طابق العقار' : 'Match property'} variant="outline"
-          onPress={() => router.push(matchingTarget({ kind: 'property', id: property.core.id }) as never)} testID="property-detail-match-now" />
-      </View>}
-      {circleShareOpen && <PropertyCircleShare key={property.core.id} property={property} onClose={() => setCircleShareOpen(false)} />}
-      {mode === 'detail' && (
-        <View style={{ flexShrink: 0, paddingHorizontal: 12, paddingBottom: Math.max(insets.bottom, 10), paddingTop: 8, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: colors.border, direction: 'ltr', flexDirection: isRTL ? 'row' : 'row-reverse', gap: 10 }}>
+      {mode === 'detail' && <View style={{ paddingHorizontal: 12, paddingVertical: 6, gap: 8, backgroundColor: colors.card, direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row' }}>
+        <View style={{ flex: 1 }}><Button title={language === 'ar' ? 'شارك بدائرة' : 'Share to circles'} variant="outline" onPress={() => setCircleShareOpen(true)} testID="property-detail-circle-share" /></View>
+        <View style={{ flex: 1 }}>
           {Platform.OS === 'web' ? (
             <Link
               href={getPropertyDetailActionHref(property.core.id, 'share') as never}
@@ -2253,7 +2251,13 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
               </Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel={language==='ar'?'اتصال بمصدر العقار':'Call property contact'} disabled={!sourcePerson?.normalizedPhone} onPress={()=>{if(sourcePerson?.normalizedPhone)void Linking.openURL(`tel:${sourcePerson.normalizedPhone}`);}} testID="property-call-action" style={{...approvedActionStyle,backgroundColor:colors.success,opacity:sourcePerson?.normalizedPhone?1:.5,flexDirection:isRTL?'row-reverse':'row',alignItems:'center',justifyContent:'center',gap:8}}><Feather name="phone" size={20} color="white"/><Text style={{fontFamily:fonts.bold,color:'white',fontSize:16}}>{language==='ar'?'اتصال':'Call'}</Text></TouchableOpacity>
+</View>
+      </View>}
+      {circleShareOpen && <PropertyCircleShare key={property.core.id} property={property} onClose={() => setCircleShareOpen(false)} />}
+      {mode === 'detail' && (
+        <View style={{ flexShrink: 0, paddingHorizontal: 12, paddingBottom: Math.max(insets.bottom, 10), paddingTop: 8, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: colors.border, direction: 'ltr', flexDirection: isRTL ? 'row' : 'row-reverse', gap: 10 }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={language === 'ar' ? 'طابق' : 'Match'} testID="property-detail-match-now" onPress={() => router.push(matchingTarget({ kind: 'property', id: property.core.id }) as never)} style={{ ...approvedActionStyle, backgroundColor: theme.color.match, borderColor: theme.color.match, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Feather name="layers" size={20} color={theme.color.onMatch} /><Text style={{ fontFamily: fonts.medium, color: theme.color.onMatch, fontSize: 14 }}>{language === 'ar' ? 'طابق' : 'Match'}</Text></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={language==='ar'?'اتصال بمصدر العقار':'Call property contact'} disabled={!sourcePerson?.normalizedPhone} onPress={()=>{if(sourcePerson?.normalizedPhone)void Linking.openURL(`tel:${sourcePerson.normalizedPhone}`);}} testID="property-call-action" style={{...approvedActionStyle,backgroundColor:colors.whatsapp,opacity:sourcePerson?.normalizedPhone?1:.5,flexDirection:isRTL?'row-reverse':'row',alignItems:'center',justifyContent:'center',gap:8}}><Feather name="phone" size={20} color={colors.whatsappForeground}/><Text style={{fontFamily:fonts.medium,color:colors.whatsappForeground,fontSize:14}}>{language==='ar'?'اتصال':'Call'}</Text></TouchableOpacity>
         </View>
       )}
     </View>
