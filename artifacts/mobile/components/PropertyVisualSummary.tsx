@@ -28,7 +28,7 @@ export function PropertyStatus({ property }: { property: Property }) {
         borderRadius: 6,
         backgroundColor: s.background,
         paddingHorizontal: 8,
-        paddingVertical: 4,
+        paddingVertical: 2,
       }}
     >
       <Text
@@ -78,9 +78,9 @@ export function PropertyFactStrip({
           key={f.id}
           style={{
             flex: compact ? 1 : undefined,
-            width: compact ? undefined : "33.333%",
+            width: compact ? undefined : "50%",
             minWidth: 0,
-            minHeight: compact ? undefined : 90,
+            minHeight: compact ? undefined : 68,
             padding: compact ? 0 : 10,
             borderWidth: compact ? 0 : 0.5,
             borderColor: n.border,
@@ -168,7 +168,7 @@ export function PropertyVisualCard({
         <PropertyCover
           property={property}
           label={heading}
-          style={{ width: 96, minHeight: 128, borderRadius: 12 }}
+          style={{ width: 96, height: 112, borderRadius: 12 }}
         />
         <View style={{ flex: 1, minWidth: 0 }}>
           <PropertyCardContent
@@ -184,7 +184,8 @@ export function PropertyVisualCard({
           direction: "ltr",
           flexDirection: isRTL ? "row-reverse" : "row",
           gap: 8,
-          padding: 12,
+          paddingHorizontal: 12,
+          paddingBottom: 6,
           borderTopWidth: 1,
           borderColor: colors.border,
         }}
@@ -286,27 +287,33 @@ export function PropertyCardContent({
     textAlign: isRTL ? ("right" as const) : ("left" as const),
   };
   return (
-    <View
-      testID="property-card-content"
-      style={{ direction: "ltr", gap: colors.spacing }}
-    >
-      <View style={{ alignSelf: isRTL ? "flex-end" : "flex-start" }}>
+    <View testID="property-card-content" style={{ direction: "ltr", gap: 3 }}>
+      <View
+        style={{
+          direction: "ltr",
+          flexDirection: isRTL ? "row-reverse" : "row",
+          alignItems: "flex-start",
+          gap: 6,
+        }}
+      >
+        <Text
+          testID="property-card-title"
+          numberOfLines={2}
+          style={[
+            text,
+            {
+              flex: 1,
+              fontFamily: fonts.bold,
+              fontSize: 16,
+              lineHeight: 23,
+              color: colors.cardForeground,
+            },
+          ]}
+        >
+          {heading}
+        </Text>
         <PropertyStatus property={property} />
       </View>
-      <Text
-        testID="property-card-title"
-        style={[
-          text,
-          {
-            fontFamily: fonts.bold,
-            fontSize: 17,
-            lineHeight: 26,
-            color: colors.cardForeground,
-          },
-        ]}
-      >
-        {heading}
-      </Text>
       {specifications ? (
         <Text
           testID="property-card-specifications"
@@ -354,8 +361,8 @@ export function PropertyCardContent({
           text,
           {
             fontFamily: fonts.bold,
-            fontSize: 18,
-            lineHeight: 27,
+            fontSize: 17,
+            lineHeight: 24,
             color: colors.primary,
           },
         ]}

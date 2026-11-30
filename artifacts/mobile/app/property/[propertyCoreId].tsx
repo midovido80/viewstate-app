@@ -1396,7 +1396,7 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
 
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: mode === 'detail' ? 0 : insets.top }]}>
       {mode === 'detail' && <WorkspaceHeader />}
       {mode === 'detail' ? (
         <View testID="property-approved-header" style={{ backgroundColor: colors.background, paddingHorizontal: 12, paddingVertical: 8, direction: 'ltr', flexDirection: isRTL ? 'row' : 'row-reverse', alignItems: 'center', gap: 8 }}>
@@ -1521,7 +1521,32 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
               {shownPrice!==undefined && <View style={{flexDirection:isRTL?'row-reverse':'row',alignItems:'baseline',gap:8,paddingVertical:8}}><Text testID="property-compact-price" style={{fontFamily:fonts.bold,fontSize:26,color:colors.primary}}>{formatPrice(shownPrice,'KWD',language)}</Text>{propertyIntent.id==='offered_rent'&&<Text testID="property-compact-cadence" style={{fontFamily:fonts.regular,color:colors.mutedForeground}}>{formatRentalCadence(shownRentalPeriodId,t)}</Text>}</View>}
               <PropertyFactStrip property={property}/>
               {descriptionText && <View style={{gap:8,paddingVertical:8}}><Text style={{fontFamily:fonts.bold,color:colors.foreground,fontSize:17,textAlign:isRTL?'right':'left'}}>{language==='ar'?'عن العقار':'About the property'}</Text><Text style={{fontFamily:fonts.regular,color:colors.mutedForeground,fontSize:14,lineHeight:23,textAlign:isRTL?'right':'left'}}>{descriptionText}</Text></View>}
-              {galleryImages.length>0 && <View style={{gap:8}}><Text style={{fontFamily:fonts.bold,color:colors.foreground,fontSize:17,textAlign:isRTL?'right':'left'}}>{language==='ar'?'معرض الصور':'Photo gallery'}</Text><View style={{flexDirection:isRTL?'row-reverse':'row',gap:8}}>{galleryImages.slice(0,3).map(img=><TouchableOpacity key={img.id} onPress={()=>void openPropertyAttachment(img)} accessibilityRole="button" accessibilityLabel={language==='ar'?'فتح الصورة':'Open photo'} style={{flex:1,height:80,borderRadius:10,overflow:'hidden'}}>{(Platform.OS!=='web'||galleryImageSources[img.id])&&<Image source={{uri:Platform.OS==='web'?galleryImageSources[img.id]:img.managedUri}} style={{width:'100%',height:'100%',resizeMode:'cover'}}/>}</TouchableOpacity>)}</View></View>}
+
+      {mode === 'detail' && <View style={{ paddingHorizontal: 12, paddingVertical: 6, gap: 8, backgroundColor: colors.card, direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row' }}>
+        <View style={{ flex: 1 }}><Button title={language === 'ar' ? 'شارك بدائرة' : 'Share to circles'} variant="outline" onPress={() => setCircleShareOpen(true)} testID="property-detail-circle-share" /></View>
+        <View style={{ flex: 1 }}>
+          {Platform.OS === 'web' ? (
+            <Link
+              href={getPropertyDetailActionHref(property.core.id, 'share') as never}
+              testID="property-share-action"
+              accessibilityRole="link"
+              style={{ ...approvedActionStyle, backgroundColor: colors.primary, borderColor: colors.primary, display: 'flex', flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 10, textDecorationLine: 'none' }}
+            >
+              <Feather name="share-2" size={20} color="#fff" />
+              <Text style={{ color: '#fff', fontFamily: fonts.bold, fontSize: 16 }}>
+                {t('detail.share')}
+              </Text>
+            </Link>
+          ) : (
+            <TouchableOpacity onPress={handleShare} testID="property-share-action" style={{ ...approvedActionStyle, backgroundColor: colors.primary, borderColor: colors.primary, flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 10 }}>
+              <Feather name="share-2" size={20} color="#fff" />
+              <Text style={{ color: '#fff', fontFamily: fonts.bold, fontSize: 16 }}>
+                {t('detail.share')}
+              </Text>
+            </TouchableOpacity>
+          )}
+</View>
+      </View>}
               <Text style={{fontFamily:fonts.bold,color:colors.foreground,fontSize:17,textAlign:isRTL?'right':'left'}}>{language==='ar'?'مصدر العرض':'Offer source'}</Text>
               <View testID="property-compact-source" style={{ backgroundColor: '#FFFFFF', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: '#E2E8F0', direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
                 <Feather name="user" size={19} color="#203568" />
@@ -2228,31 +2253,7 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
         </View>
       </Modal>
 
-      {mode === 'detail' && <View style={{ paddingHorizontal: 12, paddingVertical: 6, gap: 8, backgroundColor: colors.card, direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row' }}>
-        <View style={{ flex: 1 }}><Button title={language === 'ar' ? 'شارك بدائرة' : 'Share to circles'} variant="outline" onPress={() => setCircleShareOpen(true)} testID="property-detail-circle-share" /></View>
-        <View style={{ flex: 1 }}>
-          {Platform.OS === 'web' ? (
-            <Link
-              href={getPropertyDetailActionHref(property.core.id, 'share') as never}
-              testID="property-share-action"
-              accessibilityRole="link"
-              style={{ ...approvedActionStyle, backgroundColor: colors.primary, borderColor: colors.primary, display: 'flex', flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 10, textDecorationLine: 'none' }}
-            >
-              <Feather name="share-2" size={20} color="#fff" />
-              <Text style={{ color: '#fff', fontFamily: fonts.bold, fontSize: 16 }}>
-                {t('detail.share')}
-              </Text>
-            </Link>
-          ) : (
-            <TouchableOpacity onPress={handleShare} testID="property-share-action" style={{ ...approvedActionStyle, backgroundColor: colors.primary, borderColor: colors.primary, flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 10 }}>
-              <Feather name="share-2" size={20} color="#fff" />
-              <Text style={{ color: '#fff', fontFamily: fonts.bold, fontSize: 16 }}>
-                {t('detail.share')}
-              </Text>
-            </TouchableOpacity>
-          )}
-</View>
-      </View>}
+
       {circleShareOpen && <PropertyCircleShare key={property.core.id} property={property} onClose={() => setCircleShareOpen(false)} />}
       {mode === 'detail' && (
         <View style={{ flexShrink: 0, paddingHorizontal: 12, paddingBottom: Math.max(insets.bottom, 10), paddingTop: 8, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: colors.border, direction: 'ltr', flexDirection: isRTL ? 'row' : 'row-reverse', gap: 10 }}>

@@ -184,3 +184,25 @@ test("property theme scope includes capture and saved property screens without c
   ])
     assert.equal(isPropertyWorkspacePath(path), false);
 });
+
+test("an account banner consumes the top cutout once without losing bottom or side protection", () => {
+  const device = { top: 42, bottom: 24, left: 5, right: 3 };
+  for (const platform of ["android", "ios", "web"]) {
+    assert.deepEqual(screenInsets(device, platform, 390, 28, true), {
+      ...device,
+      top: 0,
+      bottom: 36,
+    });
+    assert.ok(screenInsets(device, platform, 390, 28, false).top >= 50);
+  }
+  assert.equal(
+    screenInsets(
+      { top: 0, bottom: 0, left: 0, right: 0 },
+      "android",
+      390,
+      28,
+      true,
+    ).top,
+    0,
+  );
+});
