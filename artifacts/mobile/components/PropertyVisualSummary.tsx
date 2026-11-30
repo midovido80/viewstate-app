@@ -148,6 +148,8 @@ export function PropertyVisualCard({
         direction: "ltr",
         backgroundColor: colors.card,
         borderRadius: colors.cardRadius,
+        borderWidth: 1.5,
+        borderColor: theme.color.primary,
         overflow: "hidden",
       }}
     >

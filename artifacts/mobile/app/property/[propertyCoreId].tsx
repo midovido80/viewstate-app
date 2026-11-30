@@ -17,7 +17,7 @@ import { useUserData } from '@/contexts/UserDataContext';
 import { RequiredField, RequiredFormProvider, RequiredFormHint, useRequiredForm } from '@/components/RequiredForm';
 import { propertyCompletionFields } from '@/services/requiredMatchingFields';
 import { matchingBackRoute, withMatchingReturn } from '@/services/matchingReturnSession';
-import { availableAmenityDetailGroups, orderPropertyAmenities } from '@/services/propertyAmenityOrder';
+import { availableAmenityDetailGroups, orderPropertyAmenities, propertyServiceLabel } from '@/services/propertyAmenityOrder';
 import { CANCEL_ACTION_COLOR } from '@/constants/cancelAction';
 import { getPropertyFormProfile, isPropertyProfileFieldVisible, projectPropertyProfileDetails } from '@workspace/property-domain';
 import { PropertyFormCard, PropertyAreaBlockRow, propertyFormInputStyle } from '@/components/PropertyFormCard';
@@ -1333,8 +1333,8 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
     ...propertyDetailDisplayDefinitions
       .filter(definition => !featuredDetailFields.has(definition.field) && (!commercialFloorSale || isCommercialFloorSaleFieldVisible(definition.field)) && property.core.propertyType !== 'warehouse' && definition.group === 'amenity' && detailValues[definition.field] === true)
       .map(definition => ({ field: definition.field as string, label: commercialFloorSale ? commercialFloorSaleLabel(definition.field, language, definition.label[language === 'ar' ? 1 : 0]) : definition.label[language === 'ar' ? 1 : 0] })),
-    ...featureDetailGroups.filter(group => typeof featureValues[group[0]] === 'boolean').map(group => ({
-      field: group[0], label: featureLabel([group[0]]),
+    ...featureDetailGroups.filter(group => featureValues[group[0]] === true).map(group => ({
+      field: group[0], label: propertyServiceLabel(group[0], propertyDetailLabels[group[0] as PropertyDetailField][language === 'ar' ? 1 : 0], language),
     })),
     ...(property.core.propertyType === 'warehouse' || activeProfile ? [] : property.demoCapture?.selectedFeatures ?? [])
       .filter(id => !isDemoFeatureSuppressed(id, property.core.propertyType, detailValues, detailValues.floorUse as string | undefined))
@@ -1610,7 +1610,7 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
 
               {(availableFeatures.length > 0 || featureSummaryDetails.length > 0) && <View style={{ backgroundColor: '#FFFFFF', borderRadius: 14, padding: 9, borderWidth: 1, borderColor: '#E2E8F0', gap: 7 }}>
                 <Text style={{ color: '#203568', fontFamily: fonts.bold, fontSize: 15, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'خدمات العقار' : 'Property services'}</Text>
-                <NextReadChips values={availableFeatures.map(label => ({ label }))} />
+                <NextReadChips fillRows values={availableFeatures.map(label => ({ label }))} />
                 {featureSummaryDetails.length > 0 && <View testID="property-feature-details" style={{ gap: 6 }}>
                   {featureSummaryDetails.map(item => <Text key={item.field} style={{ color: '#334155', fontFamily: fonts.medium, fontSize: 12, textAlign: isRTL ? 'right' : 'left' }}>{item.label}</Text>)}
                 </View>}
@@ -1618,7 +1618,7 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
 
               {property.core.propertyType !== 'warehouse' && nearbyServicesTextList.length > 0 && <View style={{ backgroundColor: '#FFFFFF', borderRadius: 14, padding: 9, borderWidth: 1, borderColor: '#E2E8F0', gap: 7 }}>
                 <Text style={{ color: '#203568', fontFamily: fonts.bold, fontSize: 15, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'الخدمات القريبة' : 'Nearby services'}</Text>
-                <NextReadChips values={nearbyServicesTextList.map(label => ({ label }))} />
+                <NextReadChips fillRows values={nearbyServicesTextList.map(label => ({ label }))} />
               </View>}
 
               <CompactPropertySpecs specs={compactSpecs} propertyType={property.core.propertyType} />
