@@ -141,8 +141,10 @@ export function NextSurface({
 }
 export function NextReadChips({
   values,
+  fillRows = false,
 }: {
   values: readonly { label: string; testID?: string }[];
+  fillRows?: boolean;
 }) {
   const { isRTL, fonts } = useI18n();
   return (
@@ -159,6 +161,9 @@ export function NextReadChips({
           key={i}
           testID={v.testID}
           style={{
+            flexGrow: fillRows ? 1 : 0,
+            flexShrink: fillRows ? 1 : 0,
+            justifyContent: "center",
             paddingHorizontal: 11,
             paddingVertical: 7,
             backgroundColor: n.soft,
@@ -173,7 +178,7 @@ export function NextReadChips({
               fontFamily: fonts.medium,
               fontSize: 13,
               lineHeight: 20,
-              textAlign: isRTL ? "right" : "left",
+              textAlign: fillRows ? "center" : isRTL ? "right" : "left",
             }}
           >
             {v.label}

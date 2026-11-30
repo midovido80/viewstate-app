@@ -1,42 +1,146 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
-import { readFile } from 'node:fs/promises';
-import { resolveSourcePath } from './sourcePath.ts';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { readFile } from "node:fs/promises";
+import { resolveSourcePath } from "./sourcePath.ts";
 
 const stubs = new Map([
-  ['react', `const createElement = (type, props, ...children) => ({ type, props: { ...props, children } }); const React = { createElement }; globalThis.React = React; export { createElement }; export default React;`],
-  ['react/jsx-runtime', `export const jsx = (type, props) => ({ type, props }); export const jsxs = jsx;`],
-  ['react-native-svg', `export default 'Svg'; export const Path = 'Path';`],
+  [
+    "react-native",
+    `export const View='View';export const StyleSheet={create:x=>x,hairlineWidth:0.33};`,
+  ],
+  ["@/components/AppText", `export const Text='Text';`],
+  [
+    "@/components/PropertySpecIcon",
+    `export const PropertySpecIcon='PropertySpecIcon';`,
+  ],
+  [
+    "@/contexts/I18nContext",
+    `export const useI18n=()=>({language:'ar',isRTL:true,fonts:{bold:'bold',medium:'medium'}});`,
+  ],
+  [
+    "react",
+    `const createElement = (type, props, ...children) => ({ type, props: { ...props, children } }); const React = { createElement }; globalThis.React = React; export { createElement }; export default React;`,
+  ],
+  [
+    "react/jsx-runtime",
+    `export const jsx = (type, props) => ({ type, props }); export const jsxs = jsx;`,
+  ],
+  ["react-native-svg", `export default 'Svg'; export const Path = 'Path';`],
 ]);
 registerHooks({
   resolve(specifier, context, next) {
-    if (specifier === 'expo-font' || specifier === '@expo/vector-icons') throw new Error('Icon fonts unavailable: simulate blocked font downloads');
-    return stubs.has(specifier) ? { url: `spec-icon-test:${encodeURIComponent(specifier)}`, shortCircuit: true } : next(specifier, context);
+    if (specifier === "expo-font" || specifier === "@expo/vector-icons")
+      throw new Error(
+        "Icon fonts unavailable: simulate blocked font downloads",
+      );
+    return stubs.has(specifier)
+      ? {
+          url: `spec-icon-test:${encodeURIComponent(specifier)}`,
+          shortCircuit: true,
+        }
+      : next(specifier, context);
   },
   load(url, context, next) {
-    return url.startsWith('spec-icon-test:') ? { format: 'module', source: stubs.get(decodeURIComponent(url.slice('spec-icon-test:'.length)))!, shortCircuit: true } : next(url, context);
+    return url.startsWith("spec-icon-test:")
+      ? {
+          format: "module",
+          source: stubs.get(
+            decodeURIComponent(url.slice("spec-icon-test:".length)),
+          )!,
+          shortCircuit: true,
+        }
+      : next(url, context);
   },
 });
 
-test('Every numeric Property icon renders with font loading unavailable', async () => {
-  const { PropertySpecIcon } = await import('../components/PropertySpecIcon.tsx');
-  for (const name of ['bed-outline', 'shower', 'sofa-outline', 'car', 'stairs', 'set-square', 'percent', 'master-bedroom', 'users', 'calendar', 'money', 'building'] as const) {
-    const icon = PropertySpecIcon({ name, color: '#173F78', size: 24 });
-    assert.equal(icon.type, 'Svg');
+test("Every numeric Property icon renders with font loading unavailable", async () => {
+  const { PropertySpecIcon } =
+    await import("../components/PropertySpecIcon.tsx");
+  for (const name of [
+    "bed-outline",
+    "shower",
+    "sofa-outline",
+    "car",
+    "stairs",
+    "set-square",
+    "percent",
+    "master-bedroom",
+    "users",
+    "calendar",
+    "money",
+    "building",
+  ] as const) {
+    const icon = PropertySpecIcon({ name, color: "#173F78", size: 24 });
+    assert.equal(icon.type, "Svg");
     assert.equal(icon.props.width, 24);
-    assert.equal(icon.props.stroke, '#173F78');
+    assert.equal(icon.props.stroke, "#173F78");
     assert.equal(icon.props.accessible, false);
-    const child = Array.isArray(icon.props.children) ? icon.props.children[0] : icon.props.children;
-    assert.equal(child.type, 'Path');
+    const child = Array.isArray(icon.props.children)
+      ? icon.props.children[0]
+      : icon.props.children;
+    assert.equal(child.type, "Path");
     assert.ok(child.props.d.length > 0, name);
   }
 });
 
-test('Saved Property specifications never mount the additional icon-font family', async () => {
-  const source = await readFile(resolveSourcePath('../app/property/[propertyCoreId].tsx', import.meta.url), 'utf8');
+test("Saved Property specifications never mount the additional icon-font family", async () => {
+  const source = await readFile(
+    resolveSourcePath("../app/property/[propertyCoreId].tsx", import.meta.url),
+    "utf8",
+  );
   assert.doesNotMatch(source, /MaterialCommunityIcons/);
   assert.match(source, /<CompactPropertySpecs specs=\{compactSpecs\}/);
-  const compact = await readFile(resolveSourcePath('../components/CompactPropertySpecs.tsx', import.meta.url), 'utf8');
-  assert.match(compact, /<PropertySpecIcon name=\{spec.icon\}/);
+  const compact = await readFile(
+    resolveSourcePath(
+      "../components/CompactPropertySpecs.tsx",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert.match(compact, /<PropertySpecIcon\s+name=\{spec.icon\}/);
+});
+
+test("building specifications keep two cells in each non-wrapping RTL row, including an odd final row", async () => {
+  const { CompactPropertySpecs } =
+    await import("../components/CompactPropertySpecs");
+  const specs = Array.from({ length: 5 }, (_, i) => ({
+    fieldId: "field" + i,
+    label: "وصف",
+    value: String(i),
+    icon: "building" as const,
+  }));
+  const tree = CompactPropertySpecs({
+    specs,
+    propertyType: "whole_building",
+  }) as any;
+  const nodes: any[] = [];
+  function walk(node: any) {
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
+    if (!node || typeof node !== "object") return;
+    nodes.push(node);
+    walk(node.props?.children);
+  }
+  walk(tree);
+  const rows = nodes.filter((n) =>
+    n.props?.testID?.startsWith("property-spec-row-"),
+  );
+  assert.equal(rows.length, 3);
+  for (const row of rows) {
+    assert.equal(row.props.style.flexDirection, "row-reverse");
+    assert.equal(row.props.style.flexWrap, undefined);
+  }
+  const cells = nodes.filter((n) =>
+    n.props?.testID?.startsWith("property-spec-field"),
+  );
+  assert.equal(cells.length, 5);
+  for (const cell of cells) {
+    const style = Object.assign({}, ...cell.props.style);
+    assert.equal(style.flexGrow, 1);
+    assert.equal(style.flexBasis, 0);
+    assert.equal(style.width, undefined);
+  }
 });
