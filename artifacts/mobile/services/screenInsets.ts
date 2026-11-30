@@ -11,6 +11,7 @@ export function screenInsets(
   platform: string,
   width: number,
   statusBarHeight = 0,
+  topConsumed = false,
 ): ScreenInsets {
   const mobileWeb = platform === "web" && width <= 600;
   // A narrow browser preview may report zero safe area despite showing phone chrome.
@@ -21,7 +22,7 @@ export function screenInsets(
       : 0;
   return {
     ...insets,
-    top: Math.max(insets.top, topFallback) + 8,
+    top: topConsumed ? 0 : Math.max(insets.top, topFallback) + 8,
     bottom: Math.max(insets.bottom, mobileWeb ? 20 : 0) + 12,
   };
 }
