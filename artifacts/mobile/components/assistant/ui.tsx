@@ -139,10 +139,11 @@ export function AssistantText({
   center?: boolean;
 }) {
   const { fonts, align } = useAssistantUI();
+  const colors = useColors();
   return (
     <Text
       style={{
-        color: color ?? (muted ? c.muted : c.ink),
+        color: color ?? (muted ? colors.mutedForeground : colors.foreground),
         fontFamily: bold ? fonts.semiBold : fonts.regular,
         fontSize: size,
         lineHeight: size * 1.55,

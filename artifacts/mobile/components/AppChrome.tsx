@@ -6,6 +6,7 @@ import {
   isAccountWorkspacePath,
   isHomeWorkspacePath,
   isPropertyWorkspacePath,
+  isCollaborationWorkspacePath,
 } from "@/services/screenInsets";
 import { HomeQuickAdd } from "@/components/assistant/HomeQuickAdd";
 import { homeQuickRoute } from "@/services/assistantHome";
@@ -40,6 +41,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     notices = useMatchNotifications();
   const { inbox } = useCircleNotifications();
   const standalone =
+    isCollaborationWorkspacePath(pathname) ||
     isHomeWorkspacePath(pathname) ||
     isPropertyWorkspacePath(pathname) ||
     isAccountWorkspacePath(pathname) ||
@@ -207,7 +209,12 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
           value={{ ...insets, top: standalone ? insets.top : 0 }}
         >
           <VisualThemeContext.Provider
-            value={isPropertyWorkspacePath(pathname) ? "pilot2" : "classic"}
+            value={
+              isPropertyWorkspacePath(pathname) ||
+              isCollaborationWorkspacePath(pathname)
+                ? "pilot2"
+                : "classic"
+            }
           >
             {children}
           </VisualThemeContext.Provider>

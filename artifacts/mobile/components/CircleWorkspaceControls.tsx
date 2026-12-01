@@ -27,10 +27,10 @@ export function CircleSectionTabs({
   const [focused, setFocused] = useState<CircleSection | null>(null);
   const columns = width ? circleControlColumns(width, fontScale, "tabs") : 2;
   const labels: Record<CircleSection, readonly [string, string]> = {
-    opportunities: ["الفرص", "Opportunities"],
-    properties: ["العقارات", "Properties"],
-    requests: ["الطلبات", "Requests"],
-    members: ["الأعضاء", "Members"],
+    opportunities: ["فرص", "Opportunities"],
+    properties: ["عقارات", "Properties"],
+    requests: ["طلبات", "Requests"],
+    members: ["أعضاء", "Members"],
   };
   return (
     <View
@@ -61,13 +61,13 @@ export function CircleSectionTabs({
           onBlur={() => setFocused(null)}
           style={({ pressed }) => ({
             flexBasis: width
-              ? (width - d.space.tight * (columns - 1)) / columns
+              ? Math.floor((width - d.space.tight * (columns - 1)) / columns)
               : "45%",
             flexGrow: 1,
             minWidth: 0,
             minHeight: d.target,
             paddingHorizontal: d.space.tight,
-            paddingVertical: d.space.control,
+            paddingVertical: 4,
             justifyContent: "center",
             borderRadius: d.radius.control,
             backgroundColor:
@@ -290,7 +290,7 @@ export function CircleWorkspaceActions({
     >
       <Button
         testID="circle-share-fixed"
-        title={language === "ar" ? "شارك عقار" : "Share listing"}
+        title={language === "ar" ? "+ عقار" : "Share listing"}
         disabled={busy}
         onPress={onShare}
         style={{
@@ -302,7 +302,7 @@ export function CircleWorkspaceActions({
       />
       <Button
         testID="circle-invite-fixed"
-        title={language === "ar" ? "دعوة زميل" : "Invite colleague"}
+        title={language === "ar" ? "دعوة" : "Invite colleague"}
         variant="outline"
         disabled={busy}
         onPress={onInvite}

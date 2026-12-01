@@ -1,9 +1,7 @@
-import { WorkspaceBannerContext } from "@/contexts/WorkspaceBannerContext";
-import { circleHeaderTopInset } from "@/services/circleWorkspaceLayout";
+import { WorkspaceHeader } from "@/components/next/WorkspaceHeader";
 import { Text } from "@/components/AppText";
-import { Feather } from "@expo/vector-icons";
-import { useCallback, useContext, useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import type { Property, SeekerRequirement } from "@workspace/property-domain";
 import { CircleMatchingPanel } from "@/components/CircleMatchingPanel";
@@ -12,7 +10,6 @@ import { useI18n } from "@/contexts/I18nContext";
 import { useRealAccount } from "@/contexts/RealAccountContext";
 import { useUserData } from "@/contexts/UserDataContext";
 import { useColors } from "@/hooks/useColors";
-import { useScreenInsets } from "@/hooks/useScreenInsets";
 
 export default function TrustCircleScreen() {
   const { language, fonts, isRTL } = useI18n();
@@ -40,8 +37,6 @@ export default function TrustCircleScreen() {
       : typeof propertyId === "string"
         ? { kind: "property" as const, id: propertyId }
         : undefined;
-  const insets = useScreenInsets();
-  const banner = useContext(WorkspaceBannerContext);
   const account = useRealAccount();
   const { store } = useUserData();
   const [data, setData] = useState<{
@@ -71,49 +66,24 @@ export default function TrustCircleScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View
+      <WorkspaceHeader
+        onBack={() =>
+          router.canGoBack() ? router.back() : router.replace("/")
+        }
+      />
+      <Text
+        accessibilityRole="header"
         style={{
-          paddingTop: circleHeaderTopInset(insets.top, banner),
+          fontFamily: fonts.bold,
+          fontSize: 21,
+          color: colors.foreground,
           paddingHorizontal: 16,
-          paddingBottom: 8,
-          direction: "ltr",
-          flexDirection: isRTL ? "row-reverse" : "row",
-          alignItems: "center",
-          gap: 12,
+          paddingVertical: 8,
+          textAlign: isRTL ? "right" : "left",
         }}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={L("رجوع", "Back")}
-          onPress={() =>
-            router.canGoBack() ? router.back() : router.replace("/")
-          }
-          style={{
-            width: 48,
-            height: 48,
-            justifyContent: "center",
-            alignItems: "center",
-          }}
-        >
-          <Feather
-            name={isRTL ? "arrow-right" : "arrow-left"}
-            size={23}
-            color={colors.foreground}
-          />
-        </Pressable>
-        <Text
-          accessibilityRole="header"
-          style={{
-            color: colors.foreground,
-            fontFamily: fonts.bold,
-            fontSize: 23,
-            flex: 1,
-            textAlign: isRTL ? "right" : "left",
-          }}
-        >
-          {L("دائرة الثقة", "Trust Circle")}
-        </Text>
-      </View>
+        {L("دائرة الثقة", "Trust Circle")}
+      </Text>
       <View style={{ flex: 1 }}>
         {!account ? (
           <>

@@ -8,15 +8,15 @@ import {
 
 test("circle controls preserve readable widths at phone sizes and scale into one column for large text", () => {
   for (const screen of [320, 360, 390, 430])
-    assert.equal(circleControlColumns(screen - 32, 1, "tabs"), 2);
+    assert.equal(circleControlColumns(screen - 32, 1, "tabs"), 4);
   assert.equal(circleControlColumns(768 - 32, 1, "tabs"), 4);
   for (const kind of ["tabs", "actions"] as const)
     assert.equal(circleControlColumns(328, 2, kind), 1);
   for (const [width, expected] of [
-    [263, 1],
-    [264, 2],
-    [535, 2],
-    [536, 4],
+    [135, 1],
+    [136, 2],
+    [279, 2],
+    [280, 4],
   ] as const)
     assert.equal(circleControlColumns(width, 1, "tabs"), expected);
   assert.equal(circleControlColumns(263, 1, "actions"), 1);
@@ -101,10 +101,10 @@ test("real circle controls render Arabic and English labels, matching states, ac
     const choices = nodes(tabs).filter((n) => n.type === "Pressable");
     assert.deepEqual(
       choices.map((n) => n.props.accessibilityLabel),
-      ["الفرص", "العقارات", "الطلبات", "الأعضاء"],
+      ["فرص", "عقارات", "طلبات", "أعضاء"],
     );
     assert.ok(
-      choices.every((n) => n.props.style({ pressed: false }).flexBasis === 160),
+      choices.every((n) => n.props.style({ pressed: false }).flexBasis === 76),
     );
     assert.ok(
       choices.every((n) => n.props.style({ pressed: false }).minHeight >= 48),
