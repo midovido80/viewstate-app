@@ -1,10 +1,18 @@
+import { useColors } from "@/hooks/useColors";
+import { WorkspaceHeader } from "@/components/next/WorkspaceHeader";
 import { Text } from "@/components/AppText";
-import React, { useEffect, useRef } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
-import { useI18n } from '@/contexts/I18nContext';
-import { useScreenInsets } from '@/hooks/useScreenInsets';
-import { nextDesign as n } from '@/constants/nextDesign';
+import React, { useEffect, useRef } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+} from "react-native";
+import { Feather } from "@expo/vector-icons";
+import { useI18n } from "@/contexts/I18nContext";
+import { useScreenInsets } from "@/hooks/useScreenInsets";
+import { nextDesign as n } from "@/constants/nextDesign";
 
 export function ImportWizardPage({
   title,
@@ -23,20 +31,26 @@ export function ImportWizardPage({
 }) {
   const { isRTL, fonts, language } = useI18n(),
     insets = useScreenInsets();
+  const colors = useColors();
   const scroll = useRef<ScrollView>(null);
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
   }, [pageKey]);
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: n.background, paddingTop: insets.top }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={{
+        flex: 1,
+        backgroundColor: colors.pilot2 ? colors.background : n.background,
+        paddingTop: colors.pilot2 ? 0 : insets.top,
+      }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
+      {colors.pilot2 && <WorkspaceHeader />}
       <View
         style={{
-          direction: 'ltr',
-          flexDirection: isRTL ? 'row-reverse' : 'row',
-          alignItems: 'center',
+          direction: "ltr",
+          flexDirection: isRTL ? "row-reverse" : "row",
+          alignItems: "center",
           gap: 12,
           paddingHorizontal: 18,
           paddingBottom: 12,
@@ -44,29 +58,29 @@ export function ImportWizardPage({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={language === 'ar' ? 'رجوع' : 'Back'}
+          accessibilityLabel={language === "ar" ? "رجوع" : "Back"}
           onPress={back}
           style={{
             minWidth: 48,
             minHeight: 48,
-            alignItems: 'center',
-            justifyContent: 'center',
+            alignItems: "center",
+            justifyContent: "center",
           }}
         >
           <Feather
-            name={isRTL ? 'arrow-right' : 'arrow-left'}
+            name={isRTL ? "arrow-right" : "arrow-left"}
             size={23}
-            color={n.navy}
+            color={colors.pilot2 ? colors.primary : n.navy}
           />
         </Pressable>
         <View style={{ flex: 1, gap: 4 }}>
           <Text
             accessibilityRole="header"
             style={{
-              color: n.ink,
+              color: colors.pilot2 ? colors.foreground : n.ink,
               fontFamily: fonts.bold,
-              fontSize: 23,
-              textAlign: isRTL ? 'right' : 'left',
+              fontSize: 21,
+              textAlign: isRTL ? "right" : "left",
             }}
           >
             {title}
@@ -74,9 +88,9 @@ export function ImportWizardPage({
           {subtitle ? (
             <Text
               style={{
-                color: n.muted,
+                color: colors.pilot2 ? colors.mutedForeground : n.muted,
                 fontFamily: fonts.regular,
-                textAlign: isRTL ? 'right' : 'left',
+                textAlign: isRTL ? "right" : "left",
               }}
             >
               {subtitle}
@@ -90,9 +104,9 @@ export function ImportWizardPage({
         contentInsetAdjustmentBehavior="automatic"
         style={{ flex: 1 }}
         contentContainerStyle={{
-          width: '100%',
+          width: "100%",
           maxWidth: 760,
-          alignSelf: 'center',
+          alignSelf: "center",
           padding: 18,
           gap: 16,
           paddingBottom: 24,
@@ -109,7 +123,7 @@ export function ImportWizardPage({
             gap: 8,
             borderTopWidth: 1,
             borderColor: n.border,
-            backgroundColor: n.white,
+            backgroundColor: colors.pilot2 ? colors.card : n.white,
           }}
         >
           {footer}

@@ -9,6 +9,10 @@ import { registerHooks } from "node:module";
   }),
 };
 const stubs = new Map([
+  [
+    "@/hooks/useColors",
+    `export const useColors=()=>({primary:"#155E63",card:"#fff"});`,
+  ],
   ["react-native", "export const View='View',Text='Text';"],
   ["@/contexts/I18nContext", "export const useI18n=()=>({language:'ar'});"],
   [

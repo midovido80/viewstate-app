@@ -1,3 +1,4 @@
+import { isCollaborationWorkspacePath } from "@/services/screenInsets";
 import { usePathname } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { pilot2Theme as theme } from "@/constants/pilot2Theme";
@@ -23,7 +24,10 @@ const destinations: readonly NavigationDestination[] = [
 ];
 export function RaisedTabBar({ state, descriptors, navigation }: Props) {
   const pathname = usePathname();
-  const pilotHome = pathname === "/" || pathname === "/properties";
+  const pilotHome =
+    pathname === "/" ||
+    pathname === "/properties" ||
+    isCollaborationWorkspacePath(pathname);
   const { isRTL, fonts, language } = useI18n(),
     colors = useColors(),
     insets = useScreenInsets();

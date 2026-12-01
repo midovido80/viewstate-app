@@ -140,15 +140,17 @@ export function CircleSharedDetails({
             style={{
               backgroundColor: colors.card,
               borderRadius: 12,
-              paddingHorizontal: 14,
+              paddingHorizontal: 12,
+              borderWidth: 1.5,
+              borderColor: colors.primary,
             }}
           >
             {rows.map((row) => (
               <View
                 key={`${row.section}:${row.field}`}
                 style={{
-                  paddingVertical: 12,
-                  gap: 12,
+                  paddingVertical: 8,
+                  gap: 8,
                   direction: "ltr",
                   flexDirection: isRTL ? "row-reverse" : "row",
                   borderBottomWidth: 1,

@@ -9,6 +9,7 @@ export function circleControlColumns(
   fontScale: number,
   kind: "tabs" | "actions",
 ) {
+  if (fontScale >= 1.8 && width < 600) return 1;
   const minimum =
     (kind === "tabs"
       ? circleDesign.minimumTabWidth

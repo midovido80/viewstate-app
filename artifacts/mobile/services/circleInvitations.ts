@@ -30,8 +30,8 @@ export function circleInviteMessage(
   language: string,
 ): string {
   return language === "ar"
-    ? `${name} يدعوك للانضمام إلى دائرة «${circle}» في ViewState. شارك عقاراتك وطابقها مع طلبات العملاء.\n${link}\nافتح الرابط وراجع الدعوة قبل القبول. إذا ما فتح، افتح دائرة الثقة ← قبول دعوة، والصق الرابط. صالح 7 أيام ويستخدمه أول شخص يقبل الدعوة، حتى لو تم تحويله له. لا تحوّل الرابط لشخص آخر.`
-    : `${name} invites you to “${circle}” on ViewState.\n${link}\nReview before accepting. If the link does not open, paste it in Trust Circle → Accept invitation. Valid for 7 days; the first person who accepts can join, including anyone it is forwarded to. Do not forward this link.`;
+    ? `${name} يدعوك للانضمام إلى دائرة «${circle}» في ViewState. شارك عقاراتك وطابقها مع طلبات العملاء.\n${link}\nافتح الرابط وراجع الدعوة قبل القبول. إذا ما فتح، افتح دائرة الثقة ← قبول دعوة، والصق الرابط. صالح 7 أيام ويرتبط بأول حساب يقبل الدعوة؛ العضوية تحتاج موافقة مسؤول الدائرة على حساب جوجل. لا تحوّل الرابط لشخص آخر.`
+    : `${name} invites you to “${circle}” on ViewState.\n${link}\nReview before accepting. If the link does not open, paste it in Trust Circle → Accept invitation. Valid for 7 days; the first accepting Google account must be approved by the circle owner before joining. Do not forward this link.`;
 }
 export function canInvitePerson(roles: readonly string[]): boolean {
   return roles.some((role) =>

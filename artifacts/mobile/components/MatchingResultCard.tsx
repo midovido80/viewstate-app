@@ -1,8 +1,9 @@
 import { Text } from "@/components/AppText";
-import { nextDesign as n } from '@/constants/nextDesign';
+import { nextDesign as n } from "@/constants/nextDesign";
 import { PropertyCover } from "@/components/PropertyCover";
 import { MatchScoreRing } from "@/components/MatchScoreRing";
 import { useState } from "react";
+import { pilot2Theme as theme } from "@/constants/pilot2Theme";
 import { TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import type {
@@ -124,15 +125,18 @@ export function MatchingResultCard({
   const [fullComparison, setFullComparison] = useState(false);
   const { language, isRTL, fonts, t } = useI18n();
   const ar = language === "ar";
-  const review = matchingReviewRows(matchingComparisonRows(result, requirement, property, language));
+  const review = matchingReviewRows(
+    matchingComparisonRows(result, requirement, property, language),
+  );
   const rows = review.visible;
   const issues = review.discussions;
   const unknowns = review.confirmations;
-  const summaryStatus = issues.length || result.category === "negotiation"
-    ? "not_met"
-    : unknowns.length || result.category === "needs_confirmation"
-      ? "unknown"
-      : "matched";
+  const summaryStatus =
+    issues.length || result.category === "negotiation"
+      ? "not_met"
+      : unknowns.length || result.category === "needs_confirmation"
+        ? "unknown"
+        : "matched";
   const summaryLabel = issues.length
     ? ar
       ? `${issues.length === 1 ? "اختلاف واحد" : `${issues.length} اختلافات`} للمناقشة`
@@ -148,7 +152,7 @@ export function MatchingResultCard({
     ? getAreaById(property.core.locationArea.id)
     : undefined;
   const text = {
-    color: "#334155",
+    color: theme.color.text,
     fontFamily: fonts.regular,
     textAlign: isRTL ? ("right" as const) : ("left" as const),
   };
@@ -161,7 +165,7 @@ export function MatchingResultCard({
       testID={`matching-result-${result.propertyId}`}
       style={{
         borderWidth: 1,
-        borderColor: n.border,
+        borderColor: theme.color.primary,
         borderRadius: 16,
         shadowColor: "#172C4D",
         shadowOffset: { width: 0, height: 3 },
@@ -189,11 +193,39 @@ export function MatchingResultCard({
           backgroundColor: n.white,
         }}
       >
-        <View style={{ direction: 'ltr', flexDirection: rowDirection, gap: 12, alignItems: 'center' }}>
+        <View
+          style={{
+            direction: "ltr",
+            flexDirection: rowDirection,
+            gap: 12,
+            alignItems: "center",
+          }}
+        >
           <MatchScoreRing score={result.score} />
           <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
-            <Text style={{ ...text, fontFamily: fonts.semiBold, color: '#B45309', fontSize: 13 }} numberOfLines={2}>{personName || (ar ? 'طلب مطابقة' : 'Matching request')}</Text>
-            <View style={{ flexDirection: rowDirection, gap: 5, alignItems: 'center' }}><Feather name="link" size={14} color="#235AF3" /><Text style={{ ...text, fontSize: 12, color: '#62738D' }}>{ar ? 'العقار والطلب' : 'Property & request'}</Text></View>
+            <Text
+              style={{
+                ...text,
+                fontFamily: fonts.semiBold,
+                color: "#B45309",
+                fontSize: 13,
+              }}
+              numberOfLines={2}
+            >
+              {personName || (ar ? "طلب مطابقة" : "Matching request")}
+            </Text>
+            <View
+              style={{
+                flexDirection: rowDirection,
+                gap: 5,
+                alignItems: "center",
+              }}
+            >
+              <Feather name="link" size={14} color="#235AF3" />
+              <Text style={{ ...text, fontSize: 12, color: "#62738D" }}>
+                {ar ? "العقار والطلب" : "Property & request"}
+              </Text>
+            </View>
           </View>
         </View>
         <View
@@ -250,18 +282,80 @@ export function MatchingResultCard({
             </Text>
           )}
         </View>
-        {expanded && property && <View testID="matching-property-client-pair" style={{ direction: 'ltr', flexDirection: rowDirection, borderWidth: 1, borderColor: '#E3EAF5', borderRadius: 13, overflow: 'hidden' }}>
-          <View style={{ flex: 1, minWidth: 0, padding: 10, gap: 7 }}>
-            <PropertyCover property={property} style={{ height: 70, borderRadius: 10 }} />
-            <Text style={{ ...text, color: '#172C4D', fontFamily: fonts.semiBold, fontSize: 13 }} numberOfLines={2}>{getSavedPropertyTypeLabel(property, language, t(`propertyType.${property.core.propertyType}`))}</Text>
-            <Text style={{ ...text, color: '#62738D', fontSize: 12 }}>{area?.[language] ?? '—'}</Text>
+        {expanded && property && (
+          <View
+            testID="matching-property-client-pair"
+            style={{
+              direction: "ltr",
+              flexDirection: rowDirection,
+              borderWidth: 1,
+              borderColor: "#E3EAF5",
+              borderRadius: 13,
+              overflow: "hidden",
+            }}
+          >
+            <View style={{ flex: 1, minWidth: 0, padding: 10, gap: 7 }}>
+              <PropertyCover
+                property={property}
+                style={{ height: 70, borderRadius: 10 }}
+              />
+              <Text
+                style={{
+                  ...text,
+                  color: "#172C4D",
+                  fontFamily: fonts.semiBold,
+                  fontSize: 13,
+                }}
+                numberOfLines={2}
+              >
+                {getSavedPropertyTypeLabel(
+                  property,
+                  language,
+                  t(`propertyType.${property.core.propertyType}`),
+                )}
+              </Text>
+              <Text style={{ ...text, color: "#62738D", fontSize: 12 }}>
+                {area?.[language] ?? "—"}
+              </Text>
+            </View>
+            <View
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: 10,
+                gap: 7,
+                borderStartWidth: 1,
+                borderColor: "#E3EAF5",
+              }}
+            >
+              <View
+                style={{
+                  height: 48,
+                  borderRadius: 10,
+                  backgroundColor: theme.color.primarySoft,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Feather name="user" size={22} color={n.blue} />
+              </View>
+              <Text
+                style={{
+                  ...text,
+                  color: "#B45309",
+                  fontFamily: fonts.semiBold,
+                  fontSize: 13,
+                }}
+                numberOfLines={2}
+              >
+                {personName || (ar ? "طلب مطابقة" : "Matching request")}
+              </Text>
+              <Text style={{ ...text, color: "#62738D", fontSize: 12 }}>
+                {formatMatchingBudget(requirement, language)}
+              </Text>
+            </View>
           </View>
-          <View style={{ flex: 1, minWidth: 0, padding: 10, gap: 7, borderStartWidth: 1, borderColor: '#E3EAF5' }}>
-            <View style={{ height: 48, borderRadius: 10, backgroundColor: n.soft, alignItems: 'center', justifyContent: 'center' }}><Feather name="user" size={22} color={n.blue} /></View>
-            <Text style={{ ...text, color: '#B45309', fontFamily: fonts.semiBold, fontSize: 13 }} numberOfLines={2}>{personName || (ar ? 'طلب مطابقة' : 'Matching request')}</Text>
-            <Text style={{ ...text, color: '#62738D', fontSize: 12 }}>{formatMatchingBudget(requirement, language)}</Text>
-          </View>
-        </View>}
+        )}
         {perspective === "people" && property && (
           <Text
             style={{
@@ -322,7 +416,18 @@ export function MatchingResultCard({
       </TouchableOpacity>
       {expanded && (
         <View style={{ paddingHorizontal: 12, paddingBottom: 12, gap: 10 }}>
-          {result.category === 'needs_confirmation' && !issues.length && !unknowns.length && <Text accessibilityRole="alert" style={{ ...text, color: '#946200', fontSize: 13 }}>{ar ? 'بيانات مؤثرة تحتاج مراجعة قبل اعتماد الترشيح. افتح الطلب للتفاصيل.' : 'Important recorded conditions need review before this is a ready suggestion. Open the request for details.'}</Text>}
+          {result.category === "needs_confirmation" &&
+            !issues.length &&
+            !unknowns.length && (
+              <Text
+                accessibilityRole="alert"
+                style={{ ...text, color: "#946200", fontSize: 13 }}
+              >
+                {ar
+                  ? "بيانات مؤثرة تحتاج مراجعة قبل اعتماد الترشيح. افتح الطلب للتفاصيل."
+                  : "Important recorded conditions need review before this is a ready suggestion. Open the request for details."}
+              </Text>
+            )}
           {(issues.length > 0 || unknowns.length > 0) && (
             <View
               testID="matching-attention"
@@ -461,22 +566,23 @@ export function MatchingResultCard({
               </View>
             ))}
           </View>
-          {requirement.budget.minimum !== undefined && result.priceAmount < requirement.budget.minimum && (
-            <Text
-              testID="matching-below-budget"
-              style={{ ...text, fontSize: 12 }}
-            >
-              {ar
-                ? "السعر أقل من بداية النطاق المسجل بـ"
-                : "Price is below the recorded range by "}
-              {formatPrice(
-                requirement.budget.minimum - result.priceAmount,
-                requirement.budget.currencyCode,
-                language,
-              )}
-              .
-            </Text>
-          )}
+          {requirement.budget.minimum !== undefined &&
+            result.priceAmount < requirement.budget.minimum && (
+              <Text
+                testID="matching-below-budget"
+                style={{ ...text, fontSize: 12 }}
+              >
+                {ar
+                  ? "السعر أقل من بداية النطاق المسجل بـ"
+                  : "Price is below the recorded range by "}
+                {formatPrice(
+                  requirement.budget.minimum - result.priceAmount,
+                  requirement.budget.currencyCode,
+                  language,
+                )}
+                .
+              </Text>
+            )}
           {rows.length > compactRows.length && (
             <Button
               title={
@@ -529,10 +635,37 @@ export function MatchingResultCard({
               />
             )}
           </View>
-          {(onShare || onFollowup) && <View style={{ direction: 'ltr', flexDirection: rowDirection, flexWrap: 'wrap', gap: 10 }}>
-            {onShare ? <Button title={ar ? 'مشاركة العقار' : 'Share property'} onPress={onShare} disabled={busy} variant="outline" style={{ flexGrow: 1, minHeight: 48 }} testID={`matching-share-${requirement.id}-${result.propertyId}`} /> : null}
-            {onFollowup ? <Button title={ar ? 'إضافة متابعة' : 'Add follow-up'} onPress={onFollowup} disabled={busy} variant="outline" style={{ flexGrow: 1, minHeight: 48 }} testID={`matching-followup-${requirement.id}-${result.propertyId}`} /> : null}
-          </View>}
+          {(onShare || onFollowup) && (
+            <View
+              style={{
+                direction: "ltr",
+                flexDirection: rowDirection,
+                flexWrap: "wrap",
+                gap: 10,
+              }}
+            >
+              {onShare ? (
+                <Button
+                  title={ar ? "مشاركة العقار" : "Share property"}
+                  onPress={onShare}
+                  disabled={busy}
+                  variant="outline"
+                  style={{ flexGrow: 1, minHeight: 48 }}
+                  testID={`matching-share-${requirement.id}-${result.propertyId}`}
+                />
+              ) : null}
+              {onFollowup ? (
+                <Button
+                  title={ar ? "إضافة متابعة" : "Add follow-up"}
+                  onPress={onFollowup}
+                  disabled={busy}
+                  variant="outline"
+                  style={{ flexGrow: 1, minHeight: 48 }}
+                  testID={`matching-followup-${requirement.id}-${result.propertyId}`}
+                />
+              ) : null}
+            </View>
+          )}
           {onReplace && (
             <Button
               title={ar ? "اقتراح عقار آخر" : "Suggest another property"}

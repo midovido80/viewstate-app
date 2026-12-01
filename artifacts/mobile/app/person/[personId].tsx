@@ -1,3 +1,4 @@
+import { WorkspaceHeader } from "@/components/next/WorkspaceHeader";
 import { Text } from "@/components/AppText";
 import { PhoneNumberText } from '@/components/PhoneNumberText';
 import { CircleInviteComposer } from '@/components/CircleInviteComposer';
@@ -363,7 +364,7 @@ export default function PersonDetailScreen() {
         ? t('people.not_found')
         : (error || t('people.load_failed'));
     return (
-      <View style={[styles.center, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+      <View style={[styles.center, { backgroundColor: colors.background, paddingTop: mode === "detail" ? 0 : insets.top }]}>
         <Text testID={`person-detail-${loadState}`} style={{ color: colors.foreground, fontFamily: fonts.medium }}>{message}</Text>
         {loadState !== 'loading' ? (
           <Button title={t('capture.back')} onPress={() => router.replace('/people' as never)} variant="outline" />
@@ -388,7 +389,7 @@ export default function PersonDetailScreen() {
   const inputStyle = [styles.input, {
     color: colors.foreground,
     backgroundColor: colors.card,
-    borderColor: colors.border,
+    borderColor: colors.primary,
     textAlign: isRTL ? 'right' as const : 'left' as const,
     fontFamily: fonts.regular,
   }];
@@ -437,7 +438,8 @@ export default function PersonDetailScreen() {
     !linked.some(linkedProperty => linkedProperty.core.id === property.core.id));
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: mode === 'detail' ? 0 : insets.top }]}>
+      {mode === 'detail' && <WorkspaceHeader />}
       <View style={[styles.header, { flexDirection: isRTL ? 'row-reverse' : 'row', gap: 12 }]}>
         <TouchableOpacity onPress={navigateBack} testID="person-detail-back" accessibilityRole="button" style={[approvedNavigationStyle, mode === 'edit' && { backgroundColor: colors.card }, { flexDirection: isRTL ? 'row-reverse' : 'row', gap: 4 }]}>
           <Feather name={isRTL ? 'chevron-right' : 'chevron-left'} size={18} color={mode === 'edit' ? CANCEL_ACTION_COLOR : '#FFFFFF'} />
@@ -463,7 +465,7 @@ export default function PersonDetailScreen() {
                 onPress={() => setCountryOpen(true)}
                 accessibilityRole="button"
                 accessibilityLabel={t(selectedCountry.translationKey)}
-                style={[styles.countryButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+                style={[styles.countryButton, { backgroundColor: colors.card, borderColor: colors.primary }]}
                 testID="person-edit-phone-country"
               >
                 <Text style={{ color: colors.foreground, fontFamily: fonts.semiBold, writingDirection: 'ltr', direction: 'ltr', textAlign: isRTL ? 'right' : 'left' }}>
@@ -496,7 +498,7 @@ export default function PersonDetailScreen() {
           </>
         ) : (
           <>
-            <View style={[styles.requirementCard, { backgroundColor: colors.card, borderColor: colors.border, padding: 16, borderRadius: 20, gap: 16 }]}>
+            <View style={[styles.requirementCard, { backgroundColor: colors.card, borderColor: colors.primary, padding: 16, borderRadius: 20, gap: 16 }]}>
               <View style={{ direction: 'ltr', flexDirection: isRTL ? 'row' : 'row-reverse', gap: 12, alignItems: 'center' }}>
                 <View style={{ width: 54, height: 54, borderRadius: 14, backgroundColor: '#EDF2FF', alignItems: 'center', justifyContent: 'center' }}><Feather name="user" size={26} color="#2454ED" /></View>
                 <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
@@ -524,7 +526,7 @@ export default function PersonDetailScreen() {
               </View>
             ) : null}
             {params.requirementSavedId && requirements.some(requirement=>requirement.id===params.requirementSavedId) && <Button title={language==='ar'?'مطابقة الآن':'Match now'} testID="person-saved-requirement-match" onPress={()=>router.push(matchingTarget({ kind: 'requirement', id: String(params.requirementSavedId) }) as never)} />}
-            <View style={{ backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 }}>
+            <View style={{ backgroundColor: colors.card, borderColor: colors.primary, borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 }}>
             <View style={[styles.sectionHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
               <Text style={[styles.sectionTitle, { color: '#173F78', fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' }]}>{t('requirements.property_requirements')}</Text>
             </View>
@@ -532,7 +534,7 @@ export default function PersonDetailScreen() {
             {requirements.length === 0 ? <Text style={{ color: colors.mutedForeground, textAlign: isRTL ? 'right' : 'left' }}>{t('requirements.none')}</Text> : requirements.map(requirement => {
               const intent = projectRequirementIntent(requirement, language);
               return (
-              <View key={requirement.id} style={[styles.requirementCard, { backgroundColor: colors.card, borderColor: colors.border }]} testID={`person-requirement-${requirement.id}`}>
+              <View key={requirement.id} style={[styles.requirementCard, { backgroundColor: colors.card, borderColor: colors.primary }]} testID={`person-requirement-${requirement.id}`}>
               <Text style={[styles.requirementTitle, { color: colors.foreground, fontFamily: fonts.semiBold, textAlign: isRTL ? 'right' : 'left' }]}>{intent.label} · {(requirement.propertyType === 'floor' ? getFloorTypeLabel(requirement.floorUse, language, t('propertyType.floor')) : t(`propertyType.${requirement.propertyType}`))}{getWantedApartmentSubtypeLabel(requirement, language) ? ` · ${getWantedApartmentSubtypeLabel(requirement, language)}` : ''}</Text>
               <Text style={{ color: colors.mutedForeground, textAlign: isRTL ? 'right' : 'left' }}>
                 {requirement.preferredAreaMode === 'all_kuwait'
@@ -553,7 +555,7 @@ export default function PersonDetailScreen() {
             })}
             </View>
             {person.notes ? <Text style={[styles.note, { color: colors.foreground, backgroundColor: colors.card, fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' }]}>{person.notes}</Text> : null}
-            <View style={{ backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 }}>
+            <View style={{ backgroundColor: colors.card, borderColor: colors.primary, borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 }}>
             <View style={[styles.sectionHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
               <Text style={[styles.sectionTitle, { color: '#173F78', fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' }]}>{t('people.linked_properties')}</Text>
             </View>
@@ -565,7 +567,7 @@ export default function PersonDetailScreen() {
               const summary = getPropertyCardSummary(property, cardSummaryFormatters);
               const source = sourced.find(item => item.property.core.id === property.core.id)?.source;
               return (
-              <View key={property.core.id} style={[styles.property, { borderColor: colors.border, backgroundColor: colors.card }]}>
+              <View key={property.core.id} style={[styles.property, { borderColor: colors.primary, backgroundColor: colors.card }]}>
                 <TouchableOpacity onPress={() => router.push(`/property/${encodeURIComponent(property.core.id)}` as never)} testID={`linked-property-${property.core.id}`} accessibilityRole="button">
                   <Text style={{ color: colors.foreground, fontFamily: fonts.semiBold, textAlign: isRTL ? 'right' : 'left' }}>{projectPropertyIntent(property, language).label} · {summary.typeLabel}{summary.subtypeLabel ? ` · ${summary.subtypeLabel}` : ''} · {summary.areaLabel}</Text>
                   {summary.studioAreaLabel ? <Text style={{ color: colors.mutedForeground, fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' }}>{summary.studioAreaLabel}</Text> : null}
@@ -591,7 +593,7 @@ export default function PersonDetailScreen() {
                 {sourcedOnly.map(({ source, property }) => {
                   const summary = getPropertyCardSummary(property, cardSummaryFormatters);
                   return (
-                  <View key={property.core.id} style={[styles.property, { borderColor: colors.border, backgroundColor: colors.card }]}>
+                  <View key={property.core.id} style={[styles.property, { borderColor: colors.primary, backgroundColor: colors.card }]}>
                     <TouchableOpacity
                       onPress={() => router.push(`/property/${encodeURIComponent(property.core.id)}` as never)}
                       testID={`source-property-${property.core.id}`}
@@ -651,7 +653,7 @@ export default function PersonDetailScreen() {
                 </View>
               </TouchableOpacity>;
             }} />
-          <View testID="link-property-fixed-footer" style={{ padding: 16, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.border, gap: 12, flexShrink: 0 }}>
+          <View testID="link-property-fixed-footer" style={{ padding: 16, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.primary, gap: 12, flexShrink: 0 }}>
             {selectedProperty ? (
               <View testID="link-property-confirmation" style={{ gap: 5 }}>
                 <Text style={{ color: colors.mutedForeground, fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'العقار المختار' : 'Selected property'}</Text>
@@ -678,7 +680,7 @@ export default function PersonDetailScreen() {
 
       <Modal visible={classificationChooserOpen} transparent animationType="fade" onRequestClose={() => setClassificationChooserOpen(false)}>
         <View style={styles.overlay}>
-          <View style={[styles.dialog, { backgroundColor: colors.card, borderColor: colors.border }]} testID="person-classification-action-chooser">
+          <View style={[styles.dialog, { backgroundColor: colors.card, borderColor: colors.primary }]} testID="person-classification-action-chooser">
             <Text style={[styles.sectionTitle, { color: colors.accent, fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' }]}>{language === 'ar' ? 'اختر الإجراء' : 'Choose an action'}</Text>
             {person.classifications.map(classification => (
               <Button key={classification} title={`${t(`people.classification.${classification}` as keyof Translations)} · ${primaryActionTitle(classification)}`} onPress={() => { setClassificationChooserOpen(false); actionForClassification(classification); }} variant="outline" testID={`person-classification-action-${classification}`} />
@@ -690,7 +692,7 @@ export default function PersonDetailScreen() {
 
       <Modal visible={propertyActionChooserOpen} transparent animationType="fade" onRequestClose={() => setPropertyActionChooserOpen(false)}>
         <View style={styles.overlay}>
-          <View style={[styles.dialog, { backgroundColor: colors.card, borderColor: colors.border }]} testID="person-property-action-chooser">
+          <View style={[styles.dialog, { backgroundColor: colors.card, borderColor: colors.primary }]} testID="person-property-action-chooser">
             <Text style={[styles.sectionTitle, { color: colors.accent, fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' }]}>{language === 'ar' ? 'إضافة أو ربط عقار' : 'Add or link property'}</Text>
             <Button title={language === 'ar' ? 'إضافة عقار' : 'Add property'} onPress={() => { const role = selectedSourceRole; setPropertyActionChooserOpen(false); if (role && person.classifications.includes(role)) router.push({ pathname: '/capture/transaction', params: { mode: 'offered', linkPersonId: person.id, sourceRole: role } } as never); }} testID="person-add-property" />
             <Button title={t('people.link')} onPress={() => { const role = selectedSourceRole; setPropertyActionChooserOpen(false); void openLink(role); }} variant="outline" testID="person-link-existing-property" />
@@ -730,7 +732,7 @@ export default function PersonDetailScreen() {
 
       <Modal visible={deleteOpen} transparent animationType="fade" onRequestClose={() => !busy && setDeleteOpen(false)}>
         <View style={styles.overlay}>
-          <View style={[styles.dialog, { backgroundColor: colors.card, borderColor: colors.border }]} accessibilityRole="alert" testID="person-remove-dialog">
+          <View style={[styles.dialog, { backgroundColor: colors.card, borderColor: colors.primary }]} accessibilityRole="alert" testID="person-remove-dialog">
             <Text style={[styles.sectionTitle, { color: colors.accent, fontFamily: fonts.bold }]}>{t('people.remove_title')}</Text>
             <Text style={{ color: colors.mutedForeground, fontFamily: fonts.regular }}>{t('people.remove_message')}</Text>
             <Button title={t('capture.cancel')} onPress={() => setDeleteOpen(false)} variant="outline" disabled={busy} testID="person-remove-cancel" />
@@ -741,7 +743,7 @@ export default function PersonDetailScreen() {
 
       <Modal visible={sourceUnlinkId !== null} transparent animationType="fade" onRequestClose={() => setSourceUnlinkId(null)}>
         <View style={styles.overlay}>
-          <View style={[styles.dialog, { backgroundColor: colors.card, borderColor: colors.border }]} accessibilityRole="alert" testID="person-source-unlink-dialog">
+          <View style={[styles.dialog, { backgroundColor: colors.card, borderColor: colors.primary }]} accessibilityRole="alert" testID="person-source-unlink-dialog">
             <Text style={[styles.sectionTitle, { color: colors.accent, fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' }]}>{t('source.unlink_title')}</Text>
             <Text style={{ color: colors.mutedForeground, fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' }}>{t('source.unlink_message')}</Text>
             <Button title={t('source.unlink_cancel')} onPress={() => setSourceUnlinkId(null)} variant="outline" testID="person-source-unlink-cancel" />

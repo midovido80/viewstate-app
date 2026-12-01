@@ -395,3 +395,46 @@ test("owner rejection remains possible after Google unlink", async () => {
     await db.close();
   }
 });
+
+test("link acceptance requires Google consent and owner approval before content access", async () => {
+  const { db, rpc } = await fixture();
+  const token = "ad".repeat(32);
+  try {
+    await rpc(1, "vs_circle_invite_link", [id(100), token]);
+    await assert.rejects(
+      rpc(3, "vs_circle_invite_accept", [token]),
+      /CIRCLE_GOOGLE_IDENTITY_REQUIRED/,
+    );
+    await rpc(2, "vs_circle_invite_accept", [token]);
+    await rpc(2, "vs_circle_invite_accept", [token]);
+    await assert.rejects(
+      rpc(2, "vs_circle_accept", [id(100)]),
+      /CIRCLE_JOIN_REVIEW_REQUIRED/,
+    );
+    await assert.rejects(
+      rpc(2, "vs_circle_matching_workspace", [id(100)]),
+      /CIRCLE_MEMBERSHIP_REQUIRED/,
+    );
+    await assert.rejects(
+      rpc(3, "vs_circle_invite_accept", [token]),
+      /CIRCLE_INVITE_UNAVAILABLE/,
+    );
+    const reviews = await rpc(1, "vs_circle_join_reviews", [id(100)]);
+    assert.equal(reviews.length, 1);
+    assert.equal(reviews[0].google_email, "recipient@example.com");
+    await assert.rejects(
+      rpc(3, "vs_circle_review_join", [id(100), reviews[0].id, true]),
+      /CIRCLE_OWNER_REQUIRED/,
+    );
+    await rpc(1, "vs_circle_review_join", [id(100), reviews[0].id, true]);
+    await rpc(2, "vs_circle_matching_workspace", [id(100)]);
+    await rpc(2, "vs_circle_invite_accept", [token]);
+    await rpc(1, "vs_circle_member", [id(100), id(2), "revoke"]);
+    await assert.rejects(
+      rpc(2, "vs_circle_invite_accept", [token]),
+      /CIRCLE_INVITATION_REQUIRED/,
+    );
+  } finally {
+    await db.close();
+  }
+});

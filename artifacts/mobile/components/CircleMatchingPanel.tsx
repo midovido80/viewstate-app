@@ -4,6 +4,7 @@ import {
   CircleWorkspaceActions,
   type CircleSection,
 } from "./CircleWorkspaceControls";
+import { MatchScoreRing } from "./MatchScoreRing";
 import { circleDesign } from "@/constants/circleDesign";
 import { CircleMemberAttribution } from "./CircleMemberAttribution";
 import type { CircleAttribution } from "@/services/circleMemberAttribution";
@@ -99,6 +100,7 @@ type SharedRequest = {
   local_id: string | null;
   type: string;
   purpose: string;
+  facts?: unknown;
 };
 type MatchScope =
   { kind: "request" | "property"; id: string } | { kind: "all" };
@@ -238,6 +240,21 @@ export function CircleMatchingPanel({
     (property) => property.core.id === selectedPropertyId,
   );
 
+  function clearCircleContent() {
+    setTools(null);
+    setListings([]);
+    setSharedRequests([]);
+    setAutomatic([]);
+    setResults(null);
+    setCooperations([]);
+    setManaged(null);
+    setDetail(null);
+    setOpportunity(undefined);
+    setMembers([]);
+    setCooperationMatch(null);
+    setFocusedCooperation(null);
+    setAttribution({ members: [], requests: [], matches: [] });
+  }
   const refresh = useCallback(async () => {
     const [nextCircles, nextInvitations] = await Promise.all([
       listTrustCircles(api.current),
@@ -265,15 +282,7 @@ export function CircleMatchingPanel({
         if (active.current && doneMessage) setDone(doneMessage);
       } catch (error) {
         if (active.current) {
-          setListings([]);
-          setResults(null);
-          setAutomatic([]);
-          setCooperations([]);
-          setManaged(null);
-          setDetail(null);
-          setOpportunity(undefined);
-          setMembers([]);
-          setCooperationMatch(null);
+          clearCircleContent();
           setFailed(true);
           setFailureReason(error instanceof Error ? error.message : "");
         }
@@ -303,6 +312,7 @@ export function CircleMatchingPanel({
           !active.current
         )
           return;
+        if (noticeKind === "join_request") setSection("members");
         if (noticeKind === "listing") {
           setSection("properties");
           setDetail({ kind: "property", id: noticeTargetId });
@@ -383,6 +393,7 @@ export function CircleMatchingPanel({
         )
       : null;
     if (!active.current) return;
+    setFailed(false);
     setAttribution(nextAttribution);
     setSelected(circle);
     void storage
@@ -416,7 +427,8 @@ export function CircleMatchingPanel({
     if (!quiet || scope) setResults(localResults?.flat() ?? null);
     setDetail((current) =>
       current?.kind === "request" &&
-      !matches.some((match) => match.id === current.id)
+      !matches.some((match) => match.id === current.id) &&
+      !requests.some((request) => request.id === current.id)
         ? null
         : current,
     );
@@ -463,6 +475,7 @@ export function CircleMatchingPanel({
           }
         } catch {
           if (active.current) {
+            clearCircleContent();
             setFailed(true);
             setOpportunity(undefined);
             setMembers([]);
@@ -860,7 +873,7 @@ export function CircleMatchingPanel({
             <AssistantText>
               {L(
                 "أنشئ دائرة مع زملائك، أو افتح رابط الدعوة اللي وصلك. بعدها شارك عقار أو فعّل مطابقة طلب عميل.",
-                "Create a circle or share your invitation ID with its owner. Then share a listing or enable matching for a client request.",
+                "Create a circle or open an invitation link. Then share a listing or enable matching for a client request.",
               )}
             </AssistantText>
             <Action
@@ -875,9 +888,30 @@ export function CircleMatchingPanel({
           </>
         )}
         {failed && !tools && (
-          <Text accessibilityRole="alert" style={{ color: colors.destructive }}>
-            {failureMessage}
-          </Text>
+          <View style={{ gap: 8 }}>
+            <Text
+              accessibilityRole="alert"
+              style={{ color: colors.destructive, fontFamily: fonts.regular }}
+            >
+              {failureMessage}
+            </Text>
+            <Action
+              label={L("إعادة المحاولة", "Retry")}
+              testID="circle-retry"
+              disabled={busy}
+              onPress={() =>
+                void perform(async () => {
+                  const available = await refresh();
+                  const target = available.find((c) => c.id === selected?.id);
+                  if (target) await loadCircle(target);
+                  else {
+                    clearCircleContent();
+                    setSelected(null);
+                  }
+                })
+              }
+            />
+          </View>
         )}
         {busy && <ActivityIndicator color={colors.primary} />}
         {done && (
@@ -1011,7 +1045,7 @@ export function CircleMatchingPanel({
                 gap: 8,
               }}
             >
-              {selected.owner_id === owner && (
+              {selected.owner_id === owner && section === "members" && (
                 <View style={{ flex: 1 }}>
                   <Action
                     icon="user-plus"
@@ -1035,7 +1069,7 @@ export function CircleMatchingPanel({
           </View>
         )}
 
-        {selected && (
+        {selected && !failed && (
           <>
             <CircleMatchingStatus
               testID="circle-matching-status"
@@ -1089,6 +1123,14 @@ export function CircleMatchingPanel({
                   </AssistantText>
                 )}
                 {sharedRequests.map((item) => {
+                  const shared =
+                    item.facts && typeof item.facts === "object"
+                      ? { ...item.facts, id: item.id, notes: "" }
+                      : undefined;
+                  const criteria =
+                    shared && validateSeekerRequirement(shared).ok
+                      ? (shared as SeekerRequirement)
+                      : undefined;
                   const member = memberFor(
                     attribution.requests.find(
                       (request) => request.id === item.id,
@@ -1102,7 +1144,7 @@ export function CircleMatchingPanel({
                         padding: 16,
                         borderWidth: 1,
                         borderRadius: 16,
-                        borderColor: colors.border,
+                        borderColor: colors.primary,
                         backgroundColor: colors.card,
                       }}
                     >
@@ -1117,6 +1159,33 @@ export function CircleMatchingPanel({
                           ? L("للإيجار", "For rent")
                           : L("للشراء", "To buy")}
                       </AssistantText>
+                      {criteria && (
+                        <>
+                          <AssistantText>
+                            {criteria.preferredAreaMode === "all_kuwait"
+                              ? L("كل مناطق الكويت", "All Kuwait")
+                              : criteria.preferredAreaIds
+                                  .map(
+                                    (id) => getAreaById(id)?.[language] ?? id,
+                                  )
+                                  .join("، ")}
+                          </AssistantText>
+                          <AssistantText>
+                            {formatMatchingBudget(criteria, language)}
+                          </AssistantText>
+                          <Action
+                            label={L("تفاصيل الطلب", "Request details")}
+                            testID={"circle-shared-request-" + item.id}
+                            onPress={() =>
+                              setDetail({
+                                kind: "request",
+                                id: item.id,
+                                request: criteria,
+                              })
+                            }
+                          />
+                        </>
+                      )}
                       <CircleMemberAttribution
                         member={member}
                         own={member?.user_id === owner}
@@ -1147,14 +1216,14 @@ export function CircleMatchingPanel({
                         padding: 14,
                         borderRadius: 12,
                         borderWidth: 1,
-                        borderColor: colors.border,
+                        borderColor: colors.primary,
                         gap: 4,
                       }}
                     >
                       <AssistantText bold>
                         {member.display_name ||
                           L("زميل • ", "Colleague • ") +
-                            member.user_id.slice(-6)}
+                            L("اسم غير متاح", "Name unavailable")}
                       </AssistantText>
                       {!!member.company && (
                         <AssistantText>{member.company}</AssistantText>
@@ -1261,12 +1330,13 @@ export function CircleMatchingPanel({
                       style={{
                         gap: 10,
                         borderWidth: 1,
-                        borderColor: colors.border,
+                        borderColor: colors.primary,
                         backgroundColor: colors.card,
                         borderRadius: 16,
                         padding: 16,
                       }}
                     >
+                      <MatchScoreRing score={match.score} size={52} />
                       <AssistantText bold>
                         {listing.row.publisher_id === owner
                           ? L(
@@ -1283,10 +1353,7 @@ export function CircleMatchingPanel({
                       </AssistantText>
                       <CircleMemberAttribution member={matchMember(match.id)} />
                       <Action
-                        label={L(
-                          "شوف تفاصيل المطابقة",
-                          "View matched requirements",
-                        )}
+                        label={L("تفاصيل", "View matched requirements")}
                         disabled={busy}
                         testID={`circle-request-details-${match.id}`}
                         onPress={() =>
@@ -1360,7 +1427,7 @@ export function CircleMatchingPanel({
                         backgroundColor: colors.card,
                         padding: 16,
                         borderWidth: 1,
-                        borderColor: colors.border,
+                        borderColor: colors.primary,
                         borderRadius: 16,
                         gap: 10,
                       }}
@@ -1387,6 +1454,14 @@ export function CircleMatchingPanel({
                       <CircleMemberAttribution
                         member={memberFor(row.publisher_id)}
                         own={row.publisher_id === owner}
+                        busy={busy}
+                        onMatch={() =>
+                          void runCircleMatch(selected, {
+                            kind: "property",
+                            id: row.id,
+                          })
+                        }
+                        matchTestID={`circle-match-property-${row.id}`}
                       />
                       {row.publisher_id === owner && (
                         <Action
@@ -1404,17 +1479,6 @@ export function CircleMatchingPanel({
                           }
                         />
                       )}
-                      <Action
-                        label={L("طابق هذا العقار", "Match this property")}
-                        testID={`circle-match-property-${row.id}`}
-                        disabled={busy}
-                        onPress={() =>
-                          void runCircleMatch(selected, {
-                            kind: "property",
-                            id: row.id,
-                          })
-                        }
-                      />
                     </View>
                   );
                 })}
@@ -1432,7 +1496,7 @@ export function CircleMatchingPanel({
           </>
         )}
       </Content>
-      {fullScreen && selected && (
+      {fullScreen && selected && !failed && (
         <View
           testID="circle-fixed-actions"
           style={{
@@ -1440,7 +1504,7 @@ export function CircleMatchingPanel({
             paddingTop: 12,
             paddingBottom: Math.max(insets.bottom, 12),
             borderTopWidth: 1,
-            borderColor: colors.border,
+            borderColor: colors.primary,
             backgroundColor: colors.card,
             direction: "ltr",
             flexDirection: isRTL ? "row-reverse" : "row",
@@ -1889,7 +1953,10 @@ export function CircleMatchingPanel({
                   .publisher_id,
               )
             : detail?.kind === "request"
-              ? matchMember(detail.id)
+              ? (memberFor(
+                  attribution.requests.find((item) => item.id === detail.id)
+                    ?.owner_id,
+                ) ?? matchMember(detail.id))
               : undefined
         }
         property={

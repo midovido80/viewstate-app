@@ -1,3 +1,4 @@
+import { WorkspaceHeader } from "@/components/next/WorkspaceHeader";
 import { Text } from "@/components/AppText";
 import { CircleRequirementAction } from '@/components/CircleRequirementAction';
 import { deleteRequirementRecord } from '@/services/requirementDeletion';
@@ -197,7 +198,8 @@ export default function RequirementDetailsScreen() {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+    <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: 0 }]} >
+      <WorkspaceHeader />
       <View style={[styles.header, { flexDirection: direction, borderBottomColor: colors.border }]}>
         <TouchableOpacity testID="requirement-details-back" accessibilityRole="button" accessibilityLabel={t('capture.back')}
           onPress={back} disabled={!record} style={[styles.headerAction, navigationButtonStyle]}>
@@ -228,7 +230,7 @@ export default function RequirementDetailsScreen() {
       ) : (
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 42 }]}
           testID={`requirement-details-record-${record.id}`}>
-          <View style={[styles.hero, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.hero, { backgroundColor: colors.card, borderColor: colors.primary }]}>
             <Text style={[styles.eyebrow, { color: colors.primary, fontFamily: fonts.semiBold, textAlign: align }]}>
               {caption('SAVED REQUIREMENT', 'طلب محفوظ')}
             </Text>
@@ -255,7 +257,7 @@ export default function RequirementDetailsScreen() {
                     <Text style={{ color: colors.accent, fontFamily: fonts.semiBold, textAlign: align }}>{row.label}</Text>
                     <NextReadChips values={row.value.split(' · ').map(label => ({ label }))} />
                   </View>)}
-                </View> : <View style={[styles.rowGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                </View> : <View style={[styles.rowGroup, { backgroundColor: colors.card, borderColor: colors.primary }]}>
                   {group.map((row, index) => (
                     <View key={row.field} testID={`requirement-details-row-${row.field}`}
                       style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
@@ -313,7 +315,7 @@ export default function RequirementDetailsScreen() {
       )}
       <Modal visible={linkOpen} transparent animationType="fade" onRequestClose={() => setLinkOpen(false)}>
         <View style={styles.modalBackdrop}>
-          <View style={[styles.linkSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.linkSheet, { backgroundColor: colors.card, borderColor: colors.primary }]}>
             <Text style={[styles.messageTitle, { color: colors.foreground, fontFamily: fonts.bold, textAlign: align }]}>
               {caption('Choose a Seeker', 'اختر باحثاً')}
             </Text>

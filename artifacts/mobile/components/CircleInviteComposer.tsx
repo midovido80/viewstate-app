@@ -1,7 +1,16 @@
 import { Text } from "@/components/AppText";
 import { useState } from "react";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  KeyboardAvoidingView,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  View,
+} from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useI18n } from "@/contexts/I18nContext";
 import { useScreenInsets } from "@/hooks/useScreenInsets";
@@ -45,7 +54,7 @@ export function CircleInviteComposer({
   const rowStyle = {
     padding: 12,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.primary,
     borderRadius: 12,
     gap: 8,
     marginBottom: 10,
@@ -65,7 +74,7 @@ export function CircleInviteComposer({
           ...rowStyle,
           flexDirection: rowDirection,
           alignItems: "center",
-          borderColor: checked ? colors.primary : colors.border,
+          borderColor: colors.primary,
         }}
       >
         <Feather
@@ -106,7 +115,7 @@ export function CircleInviteComposer({
         <View style={{ flex: 1 }}>
           <Button
             testID="invite-source-people"
-            title={L("الأشخاص عندي", "My people")}
+            title={L("أشخاصي", "My people")}
             variant={model.source === "people" ? "primary" : "outline"}
             disabled={model.busy}
             onPress={() => model.chooseSource("people")}
@@ -410,7 +419,7 @@ export function CircleInviteComposer({
       >
         <View
           style={{
-            height: "90%",
+            height: "92%",
             backgroundColor: colors.card,
             borderTopLeftRadius: 22,
             borderTopRightRadius: 22,
@@ -422,7 +431,7 @@ export function CircleInviteComposer({
           <View style={{ flexDirection: rowDirection, alignItems: "center" }}>
             <Text
               accessibilityRole="header"
-              style={{ ...text, flex: 1, fontSize: 22, fontFamily: fonts.bold }}
+              style={{ ...text, flex: 1, fontSize: 20, fontFamily: fonts.bold }}
             >
               {L("دعوة زملاء للدائرة", "Invite colleagues")}
             </Text>

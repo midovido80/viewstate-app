@@ -1,6 +1,9 @@
 import { CircleMemberAttribution } from "./CircleMemberAttribution";
 import type { CircleMemberContact } from "@/services/circleMemberAttribution";
 import { Text } from "@/components/AppText";
+import { useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MatchComparisonTable } from "./MatchComparisonTable";
 import { Modal, ScrollView, View } from "react-native";
 import {
   evaluateMatch,
@@ -14,7 +17,6 @@ import {
 } from "@/services/matchingPresentation";
 import { getAreaById } from "@/constants/kuwait-areas";
 import { formatPrice, formatRentalPrice } from "@/constants/market";
-import { useScreenInsets } from "@/hooks/useScreenInsets";
 import { useColors } from "@/hooks/useColors";
 import { useI18n } from "@/contexts/I18nContext";
 import { Button } from "./Button";
@@ -39,7 +41,8 @@ export function CircleMatchDetails({
 }) {
   const { language, isRTL, fonts, t } = useI18n(),
     colors = useColors(),
-    insets = useScreenInsets();
+    insets = useSafeAreaInsets();
+  const [comparison, setComparison] = useState(false);
   const ar = language === "ar",
     { property, requirement, ownProperty } = opportunity;
   const candidate = normalizeMyPropertyCandidate(property);
@@ -70,7 +73,7 @@ export function CircleMatchDetails({
   const card = {
     backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.primary,
     padding: 16,
     borderRadius: 14,
     gap: 8,
@@ -81,7 +84,7 @@ export function CircleMatchDetails({
         style={{
           flex: 1,
           backgroundColor: colors.background,
-          paddingTop: insets.top,
+          paddingTop: insets.top + 8,
           paddingBottom: insets.bottom,
           paddingHorizontal: 16,
           gap: 12,
@@ -92,89 +95,147 @@ export function CircleMatchDetails({
           style={{
             ...text,
             fontFamily: fonts.bold,
-            fontSize: 23,
+            fontSize: 21,
             lineHeight: 32,
           }}
         >
           {ar ? "تفاصيل المطابقة" : "Match details"}
         </Text>
-        <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: 16 }}>
-          <CircleMemberAttribution
-            member={member}
-            label={
-              ar
-                ? ownProperty
-                  ? "صاحب طلب العميل"
-                  : "صاحب مشاركة العقار"
-                : ownProperty
-                  ? "Request shared by"
-                  : "Property shared by"
-            }
-          />
-          <View style={card}>
-            <Text style={{ ...text, fontFamily: fonts.bold }}>
-              {ownProperty
-                ? ar
-                  ? "طلب عميل زميلك"
-                  : "Your colleague’s client request"
-                : ar
-                  ? "طلب عميلك"
-                  : "Your client request"}
-            </Text>
-            <Text style={text}>
-              {requirement.preferredAreaMode === "all_kuwait"
-                ? ar
-                  ? "كل مناطق الكويت"
-                  : "All Kuwait"
-                : requirement.preferredAreaIds
-                    .map((id) => getAreaById(id)?.[language] ?? id)
-                    .join("، ")}
-            </Text>
-            <Text style={text}>
-              {formatMatchingBudget(requirement, language)}
-            </Text>
-            {requirement.bedroomsMinimum !== undefined && (
-              <Text style={text}>
-                {ar ? "غرف النوم المطلوبة: " : "Bedrooms needed: "}
-                {requirement.bedroomsMinimum}
-              </Text>
-            )}
+        <View
+          style={{
+            direction: "ltr",
+            flexDirection: isRTL ? "row-reverse" : "row",
+            gap: 8,
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <Button
+              title={ar ? "تفاصيل" : "Details"}
+              variant={comparison ? "outline" : "primary"}
+              onPress={() => setComparison(false)}
+            />
           </View>
-          <View style={card}>
-            <Text style={{ ...text, fontFamily: fonts.bold }}>
-              {ownProperty
-                ? ar
-                  ? "عقارك المشارك"
-                  : "Your shared property"
-                : ar
-                  ? "عقار زميلك"
-                  : "Your colleague’s property"}
-            </Text>
-            <Text style={text}>
-              {t(`propertyType.${property.core.propertyType}`)} •{" "}
-              {getAreaById(property.core.locationArea.id)?.[language] ??
-                property.core.locationArea.id}
-            </Text>
-            <Text style={text}>{price}</Text>
-            <PropertyFactStrip property={property} compact />
+          <View style={{ flex: 1 }}>
+            <Button
+              title={ar ? "مقارنة المواصفات" : "Compare"}
+              variant={comparison ? "primary" : "outline"}
+              onPress={() => setComparison(true)}
+            />
           </View>
-          <Text style={{ ...text, fontFamily: fonts.bold, fontSize: 18 }}>
-            {ar ? "ليش طابقناهم؟" : "Why this match?"}
-          </Text>
-          {result?.explanations.map((item, index) => (
-            <Text
-              key={index}
+        </View>
+        <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 16 }}>
+          {result && (
+            <View
               style={{
-                ...text,
-                color:
-                  item.status === "matched"
-                    ? colors.foreground
-                    : colors.mutedForeground,
+                ...card,
+                backgroundColor: colors.secondary,
+                direction: "ltr",
+                flexDirection: isRTL ? "row-reverse" : "row",
+                alignItems: "center",
+                justifyContent: "space-between",
               }}
             >
-              {matchingExplanationText(item, language)}
-            </Text>
-          ))}
+              <Text style={{ ...text, fontFamily: fonts.semiBold }}>
+                {ar ? "توافق المواصفات" : "Specification fit"}
+              </Text>
+              <Text
+                style={{
+                  ...text,
+                  color: colors.primary,
+                  fontFamily: fonts.bold,
+                  fontSize: 26,
+                }}
+              >
+                {result.score}%
+              </Text>
+            </View>
+          )}
+          {comparison && result ? (
+            <MatchComparisonTable
+              result={result}
+              requirement={requirement}
+              property={property}
+            />
+          ) : (
+            <>
+              <CircleMemberAttribution
+                member={member}
+                label={
+                  ar
+                    ? ownProperty
+                      ? "صاحب طلب العميل"
+                      : "صاحب مشاركة العقار"
+                    : ownProperty
+                      ? "Request shared by"
+                      : "Property shared by"
+                }
+              />
+              <View style={card}>
+                <Text style={{ ...text, fontFamily: fonts.bold }}>
+                  {ownProperty
+                    ? ar
+                      ? "طلب عميل زميلك"
+                      : "Your colleague’s client request"
+                    : ar
+                      ? "طلب عميلك"
+                      : "Your client request"}
+                </Text>
+                <Text style={text}>
+                  {requirement.preferredAreaMode === "all_kuwait"
+                    ? ar
+                      ? "كل مناطق الكويت"
+                      : "All Kuwait"
+                    : requirement.preferredAreaIds
+                        .map((id) => getAreaById(id)?.[language] ?? id)
+                        .join("، ")}
+                </Text>
+                <Text style={text}>
+                  {formatMatchingBudget(requirement, language)}
+                </Text>
+                {requirement.bedroomsMinimum !== undefined && (
+                  <Text style={text}>
+                    {ar ? "غرف النوم المطلوبة: " : "Bedrooms needed: "}
+                    {requirement.bedroomsMinimum}
+                  </Text>
+                )}
+              </View>
+              <View style={card}>
+                <Text style={{ ...text, fontFamily: fonts.bold }}>
+                  {ownProperty
+                    ? ar
+                      ? "عقارك المشارك"
+                      : "Your shared property"
+                    : ar
+                      ? "عقار زميلك"
+                      : "Your colleague’s property"}
+                </Text>
+                <Text style={text}>
+                  {t(`propertyType.${property.core.propertyType}`)} •{" "}
+                  {getAreaById(property.core.locationArea.id)?.[language] ??
+                    property.core.locationArea.id}
+                </Text>
+                <Text style={text}>{price}</Text>
+                <PropertyFactStrip property={property} compact />
+              </View>
+              <Text style={{ ...text, fontFamily: fonts.bold, fontSize: 18 }}>
+                {ar ? "ليش طابقناهم؟" : "Why this match?"}
+              </Text>
+              {result?.explanations.map((item, index) => (
+                <Text
+                  key={index}
+                  style={{
+                    ...text,
+                    color:
+                      item.status === "matched"
+                        ? colors.foreground
+                        : colors.mutedForeground,
+                  }}
+                >
+                  {matchingExplanationText(item, language)}
+                </Text>
+              ))}
+            </>
+          )}
           <Text style={text}>
             {ar
               ? "المعاينة والتوفر يحتاجون تأكيد من الزميل. بيانات العميل والمالك ما تنعرض في الدائرة."
@@ -183,7 +244,7 @@ export function CircleMatchDetails({
         </ScrollView>
         {onCooperate ? (
           <Button
-            title={ar ? "طلب تعاون مع الزميل" : "Request cooperation"}
+            title={ar ? "طلب تعاون" : "Request cooperation"}
             onPress={onCooperate}
           />
         ) : (
