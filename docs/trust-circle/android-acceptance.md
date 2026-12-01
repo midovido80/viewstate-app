@@ -17,7 +17,7 @@ The [23 November remediation report](../releases/claude-report-fixes-20261123.ar
 
 Phone invitation responses acknowledge processing, not delivery. Pending/revoked phone invitations stay hidden from the sender's member list and direct membership reads until the recipient accepts. The limit is ten attempts per owner per 24 hours. Verify both missing and verified numbers produce the same sender-visible state before acceptance. Use WhatsApp for current accounts without verified Auth phones; do not treat a contact-profile phone as verified.
 
-Verify request limits of 200 per member and 2000 per circle, including edits/withdrawal at capacity. Verify the sender cannot repeat a declined cooperation for 24 hours. Invitation links remain single-use bearer links; owner approval remains a product decision.
+Verify request limits of 200 per member and 2000 per circle, including edits/withdrawal at capacity. Verify the sender cannot repeat a declined cooperation for 24 hours. Invitation links remain single-use bearer links. With the December 1 link-review migration applied, accepting requires a verified Google identity and requests owner approval; it does not activate membership. Verify retries, identity changes, rejection, cancellation, expiry and revocation before enabling the client.
 
 For damaged sync history, use the explicit recovery action and confirm a verified account-local backup exists before rebuilding. Review every difference, including deletion versus presence. Re-edit a record during review and ensure its decision reopens. No local/cloud record should change until all differences have explicit resolutions.
 

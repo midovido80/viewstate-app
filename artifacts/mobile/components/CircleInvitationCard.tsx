@@ -1,4 +1,5 @@
 import { View } from "react-native";
+import { useColors } from "@/hooks/useColors";
 import { useI18n } from "@/contexts/I18nContext";
 import { Action, AssistantText } from "./assistant/ui";
 
@@ -22,9 +23,19 @@ export function CircleInvitationCard({
   onDecline: () => void;
 }) {
   const { language } = useI18n();
+  const colors = useColors();
   const L = (ar: string, en: string) => (language === "ar" ? ar : en);
   return (
-    <View style={{ gap: 6 }}>
+    <View
+      style={{
+        gap: 8,
+        padding: 12,
+        borderWidth: 1.5,
+        borderColor: colors.primary,
+        borderRadius: 16,
+        backgroundColor: colors.card,
+      }}
+    >
       <AssistantText bold>
         {invite.circle_name ||
           L("دعوة لدائرة الثقة", "Trust Circle invitation")}

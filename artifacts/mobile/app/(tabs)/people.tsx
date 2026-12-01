@@ -6,7 +6,14 @@ import {
   useIntentFilterWidth,
 } from "@/components/filters/RaisedFilterButton";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { PhoneNumberText } from "@/components/PhoneNumberText";
 import { contactPhonePresentation } from "@/services/phoneEntry";
@@ -451,7 +458,7 @@ export default function PeopleScreen() {
               {
                 direction: "ltr",
                 backgroundColor: colors.card,
-                borderColor: colors.border,
+                borderColor: colors.primary,
                 borderRadius: colors.cardRadius,
               },
             ]}

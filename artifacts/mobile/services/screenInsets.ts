@@ -64,3 +64,15 @@ export function isPropertyWorkspacePath(pathname: string): boolean {
     pathname.startsWith("/property/")
   );
 }
+
+export function isCollaborationWorkspacePath(pathname: string): boolean {
+  return (
+    isCircleWorkspacePath(pathname) ||
+    pathname === "/matching" ||
+    pathname === "/people" ||
+    pathname.startsWith("/person/") ||
+    pathname.startsWith("/requirement/view/") ||
+    pathname === "/intake" ||
+    pathname.startsWith("/intake-review/")
+  );
+}

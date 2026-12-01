@@ -1,19 +1,19 @@
 import { Text } from "@/components/AppText";
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from "react";
 
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useLocalSearchParams, useRouter } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   circleInviteToken,
   PENDING_CIRCLE_INVITE,
-} from '@/services/circleInvitations';
-import { circleRpc } from '@/services/circleMatchingApi';
-import { useRealAccount } from '@/contexts/RealAccountContext';
-import { useI18n } from '@/contexts/I18nContext';
-import { useColors } from '@/hooks/useColors';
-import { ImportWizardPage } from '@/components/ImportWizardPage';
-import { TextInput } from '@/components/FormField';
-import { Button } from '@/components/Button';
+} from "@/services/circleInvitations";
+import { circleRpc } from "@/services/circleMatchingApi";
+import { useRealAccount } from "@/contexts/RealAccountContext";
+import { useI18n } from "@/contexts/I18nContext";
+import { useColors } from "@/hooks/useColors";
+import { ImportWizardPage } from "@/components/ImportWizardPage";
+import { TextInput } from "@/components/FormField";
+import { Button } from "@/components/Button";
 type Preview = {
   circleId: string;
   circleName: string;
@@ -27,12 +27,13 @@ export default function AcceptCircleInvite() {
     router = useRouter();
   const { language, fonts, isRTL } = useI18n(),
     colors = useColors(),
-    ar = language === 'ar';
+    ar = language === "ar";
+  const [requested, setRequested] = useState(false);
   const [input, setInput] = useState(
-    params.token === 'open' ? '' : (params.token ?? ''),
+    params.token === "open" ? "" : (params.token ?? ""),
   );
   const [preview, setPreview] = useState<Preview | null>(),
-    [error, setError] = useState(''),
+    [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const live = useRef(true),
     flight = useRef(false),
@@ -41,16 +42,16 @@ export default function AcceptCircleInvite() {
   const text = {
     color: colors.foreground,
     fontFamily: fonts.regular,
-    textAlign: isRTL ? ('right' as const) : ('left' as const),
+    textAlign: isRTL ? ("right" as const) : ("left" as const),
     lineHeight: 26,
   };
   const read = async () => {
     const token = circleInviteToken(input),
       turn = ++attempt.current;
-    setError('');
+    setError("");
     setPreview(undefined);
     if (!token) {
-      setError(L('الصق رابط الدعوة الصحيح.', 'Paste a valid invitation link.'));
+      setError(L("الصق رابط الدعوة الصحيح.", "Paste a valid invitation link."));
       return;
     }
     setBusy(true);
@@ -59,7 +60,7 @@ export default function AcceptCircleInvite() {
       if (!live.current || turn !== attempt.current || !account) return;
       const result = await circleRpc<Preview | null>(
         account.request,
-        'vs_circle_invite_preview',
+        "vs_circle_invite_preview",
         { p_token: token },
       );
       if (live.current && turn === attempt.current) {
@@ -67,8 +68,8 @@ export default function AcceptCircleInvite() {
         if (!result)
           setError(
             L(
-              'الدعوة منتهية أو مستخدمة. اطلب دعوة جديدة من مسؤول الدائرة.',
-              'Invitation expired or used. Ask for a new one.',
+              "الدعوة منتهية أو مستخدمة. اطلب دعوة جديدة من مسؤول الدائرة.",
+              "Invitation expired or used. Ask for a new one.",
             ),
           );
       }
@@ -76,8 +77,8 @@ export default function AcceptCircleInvite() {
       if (live.current && turn === attempt.current)
         setError(
           L(
-            'تعذّر تحميل الدعوة. أعد المحاولة.',
-            'Could not load invitation. Retry.',
+            "تعذّر تحميل الدعوة. أعد المحاولة.",
+            "Could not load invitation. Retry.",
           ),
         );
     } finally {
@@ -86,6 +87,7 @@ export default function AcceptCircleInvite() {
   };
   useEffect(() => {
     live.current = true;
+    setRequested(false);
     if (circleInviteToken(input)) void read();
     return () => {
       live.current = false;
@@ -94,12 +96,12 @@ export default function AcceptCircleInvite() {
   }, [account?.profile.user_id]);
   const close = () => {
     void AsyncStorage.removeItem(PENDING_CIRCLE_INVITE)
-      .then(() => router.replace('/circle' as never))
+      .then(() => router.replace("/circle" as never))
       .catch(() =>
         setError(
           L(
-            'تعذّر إغلاق الدعوة. أعد المحاولة.',
-            'Could not close invitation. Retry.',
+            "تعذّر إغلاق الدعوة. أعد المحاولة.",
+            "Could not close invitation. Retry.",
           ),
         ),
       );
@@ -109,35 +111,29 @@ export default function AcceptCircleInvite() {
     if (!account || !preview || !token || flight.current) return;
     flight.current = true;
     setBusy(true);
-    setError('');
+    setError("");
     try {
       if (preview.alreadyMember) {
         await AsyncStorage.removeItem(PENDING_CIRCLE_INVITE);
         if (live.current)
           router.replace({
-            pathname: '/trust-circle',
+            pathname: "/trust-circle",
             params: { circleId: preview.circleId },
           } as never);
         return;
       }
-      const id = await circleRpc<string>(
-        account.request,
-        'vs_circle_invite_accept',
-        { p_token: token },
-      );
+      await circleRpc<string>(account.request, "vs_circle_invite_accept", {
+        p_token: token,
+      });
       await AsyncStorage.removeItem(PENDING_CIRCLE_INVITE);
-      if (live.current)
-        router.replace({
-          pathname: '/trust-circle',
-          params: { circleId: id },
-        } as never);
+      if (live.current) setRequested(true);
     } catch {
       if (live.current) {
         setPreview(undefined);
         setError(
           L(
-            'تعذّر قبول الدعوة. يمكن انتهت أو تغيّرت صلاحيتها. راجعها مرة ثانية.',
-            'Could not accept invitation. Review it again.',
+            "تعذّر قبول الدعوة. يمكن انتهت أو تغيّرت صلاحيتها. راجعها مرة ثانية.",
+            "Could not accept invitation. Review it again.",
           ),
         );
       }
@@ -148,26 +144,27 @@ export default function AcceptCircleInvite() {
   };
   return (
     <ImportWizardPage
-      title={L('دعوة لدائرة الثقة', 'Trust Circle invitation')}
+      title={L("دعوة لدائرة الثقة", "Trust Circle invitation")}
       back={close}
       footer={
-        <Button title={L('رجوع', 'Back')} variant="outline" onPress={close} />
+        <Button title={L("رجوع", "Back")} variant="outline" onPress={close} />
       }
     >
       <Text style={text}>
         {L(
-          'الصق رابط الدعوة، وراجع اسم صاحبها والدائرة قبل القبول.',
-          'Paste the invitation and review the inviter and circle before accepting.',
+          "الصق رابط الدعوة، وراجع اسم صاحبها والدائرة قبل القبول.",
+          "Paste the invitation and review the inviter and circle before accepting.",
         )}
       </Text>
       <TextInput
-        accessibilityLabel={L('رابط الدعوة', 'Invitation link')}
+        accessibilityLabel={L("رابط الدعوة", "Invitation link")}
         value={input}
         onChangeText={(value) => {
           attempt.current++;
           setInput(value);
+          setRequested(false);
           setPreview(undefined);
-          setError('');
+          setError("");
           setBusy(false);
         }}
         autoCapitalize="none"
@@ -182,7 +179,7 @@ export default function AcceptCircleInvite() {
         }}
       />
       <Button
-        title={L('مراجعة الدعوة', 'Review invitation')}
+        title={L("مراجعة الدعوة", "Review invitation")}
         loading={busy}
         onPress={() => void read()}
       />
@@ -190,28 +187,28 @@ export default function AcceptCircleInvite() {
         <>
           <Text style={text}>
             {L(
-              'سجّل الدخول بحسابك عشان تراجع الدعوة وتقبلها. الرابط ينحفظ لين ترجع.',
-              'Sign in to review and accept. The link is retained until you return.',
+              "سجّل الدخول بحسابك عشان تراجع الدعوة وتقبلها. الرابط ينحفظ لين ترجع.",
+              "Sign in to review and accept. The link is retained until you return.",
             )}
           </Text>
           <Button
-            title={L('تسجيل الدخول', 'Sign in')}
+            title={L("تسجيل الدخول", "Sign in")}
             onPress={() => {
               const token = circleInviteToken(input);
               if (token)
                 void AsyncStorage.setItem(PENDING_CIRCLE_INVITE, token)
-                  .then(() => router.push('/account/account'))
+                  .then(() => router.push("/account/account"))
                   .catch(() =>
                     setError(
                       L(
-                        'تعذّر حفظ رابط الدعوة. أعد المحاولة.',
-                        'Could not retain invitation. Retry.',
+                        "تعذّر حفظ رابط الدعوة. أعد المحاولة.",
+                        "Could not retain invitation. Retry.",
                       ),
                     ),
                   );
               else
                 setError(
-                  L('الصق رابط الدعوة أولًا.', 'Paste the invitation first.'),
+                  L("الصق رابط الدعوة أولًا.", "Paste the invitation first."),
                 );
             }}
           />
@@ -223,20 +220,29 @@ export default function AcceptCircleInvite() {
             {preview.inviterName}
           </Text>
           <Text style={text}>
-            {L('يدعوك للانضمام إلى: ', 'Invites you to: ')}
+            {L("يدعوك للانضمام إلى: ", "Invites you to: ")}
             {preview.circleName}
           </Text>
           <Text style={text}>
             {L(
-              'الانضمام ما يشارك عقاراتك تلقائيًا. تختار بنفسك العقار أو الطلب اللي تبي تشاركه.',
-              'Joining does not automatically share your records. You choose what to share.',
+              "بقبولك يظهر اسمك وبريد حساب جوجل لمسؤول الدائرة لمراجعة طلبك. لا تتفعّل العضوية قبل موافقته، ولا تُشارك عقاراتك تلقائيًا.",
+              "Accepting shares your Google name and email with the circle owner for review. Membership requires their approval. Your records are not shared automatically.",
             )}
           </Text>
+          {requested && (
+            <Text accessibilityRole="alert" style={text}>
+              {L(
+                "تم إرسال طلبك. بانتظار موافقة مسؤول الدائرة.",
+                "Request sent. Awaiting circle owner approval.",
+              )}
+            </Text>
+          )}
           <Button
+            disabled={requested}
             title={
               preview.alreadyMember
-                ? L('فتح الدائرة', 'Open circle')
-                : L('قبول الدعوة والانضمام', 'Accept and join')
+                ? L("فتح الدائرة", "Open circle")
+                : L("قبول وطلب انضمام", "Accept and request to join")
             }
             loading={busy}
             onPress={() => void accept()}

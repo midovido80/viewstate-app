@@ -156,7 +156,7 @@ test('PostgreSQL RLS/RPC: eight identities, thirty shared properties, cross-brok
   assert.equal(requesterWorkspace.processing, false);
   const matchedRequestId = publisherWorkspace.matches[0].request_id;
   assert.deepEqual(publisherWorkspace.requests.find(item => item.id === matchedRequestId),
-    { id: matchedRequestId, local_id: null, type: 'apartment', purpose: 'rent' });
+    { id: matchedRequestId, local_id: null, type: 'apartment', purpose: 'rent', facts: { propertyType: 'apartment', purpose: 'rent', budget: { maximum: 800, currencyCode: 'KWD' }, preferredAreaIds: ['salmiya'], preferredAreaMode: 'specific_areas', rentalPeriodId: 'monthly', bedroomsMinimum: 2, bathroomsMinimum: 2 } });
   assert.equal(requesterWorkspace.requests.find(item => item.id === matchedRequestId)?.local_id, sharedRequest);
   await assert.rejects(matchingWorkspace(8), /CIRCLE_MEMBERSHIP_REQUIRED/);
   const runCircle = (broker: number) => asUser(broker, tx =>
@@ -476,7 +476,38 @@ test('PostgreSQL RLS/RPC: eight identities, thirty shared properties, cross-brok
   assert.equal((await previewLink(1, token))?.circleName, 'Invitation test');
   assert.equal(await previewLink(1, '00'.repeat(32)), null);
   assert.doesNotMatch(JSON.stringify((await db.query('select * from viewstate_circle.invite_links')).rows), new RegExp(token));
-  await acceptLink(1, token); await acceptLink(1, token);
+    await db.query(
+      "update auth.users set email='link@example.com',email_confirmed_at=now(),raw_app_meta_data='{\"providers\":[\"google\"]}' where id=$1",
+      [users[1]],
+    );
+    await db.query(
+      'insert into auth.identities(user_id,provider,identity_data) values($1,\'google\',\'{"email":"link@example.com","email_verified":true,"full_name":"Link recipient"}\')',
+      [users[1]],
+    );
+    await acceptLink(1, token);
+    await acceptLink(1, token);
+    const pendingLinkReview = await asUser(
+      0,
+      async (tx) =>
+        (
+          await tx.query<{ data: { id: string }[] }>(
+            "select public.vs_circle_join_reviews($1) data",
+            [inviteCircle],
+          )
+        ).rows[0].data,
+    );
+    await assert.rejects(
+      asUser(1, (tx) =>
+        tx.query("select public.vs_circle_members($1)", [inviteCircle]),
+      ),
+      /CIRCLE_MEMBERSHIP_REQUIRED/,
+    );
+    await asUser(0, (tx) =>
+      tx.query("select public.vs_circle_review_join($1,$2,true)", [
+        inviteCircle,
+        pendingLinkReview[0].id,
+      ]),
+    );
   await assert.rejects(acceptLink(2, token), /CIRCLE_INVITE_UNAVAILABLE/);
   await assert.rejects(makeLink(1, '12'.repeat(32)), /CIRCLE_OWNER_REQUIRED/);
   await makeLink(0, expiredToken);

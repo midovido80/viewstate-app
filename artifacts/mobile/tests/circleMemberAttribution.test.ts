@@ -29,16 +29,29 @@ test("member card renders colleague attribution and opens only the dialer on exp
     }),
   };
   const mocks = new Map([
+    ["@expo/vector-icons", `export const Feather="Feather";`],
+    ["@/components/AppText", `export const Text="Text";`],
+    [
+      "@/hooks/useColors",
+      `export const useColors=()=>({primary:"#155E63",foreground:"#183A3D",secondary:"#E7F0EE"});`,
+    ],
+    [
+      "@/constants/pilot2Theme",
+      `export const pilot2Theme={color:{contact:"#25D366",onContact:"#10382F",match:"#ECE6F4",onMatch:"#705781"}};`,
+    ],
     ["react", `export const useState=()=>[false,()=>{}];`],
     [
       "react-native",
-      `export const View='View';export const Linking={openURL:async url=>globalThis.__memberCalls.push(url)};`,
+      `export const View='View',Pressable='Pressable';export const Linking={openURL:async url=>globalThis.__memberCalls.push(url)};`,
     ],
     [
       "@/components/assistant/ui",
       `export const AssistantText='Text',Action='Action';`,
     ],
-    ["@/contexts/I18nContext", `export const useI18n=()=>({language:'ar'});`],
+    [
+      "@/contexts/I18nContext",
+      `export const useI18n=()=>({language:'ar',isRTL:true,fonts:{regular:'regular',semiBold:'semibold'}});`,
+    ],
   ]);
   const hooks = registerHooks({
     resolve(name, ctx, next) {
@@ -75,20 +88,20 @@ test("member card renders colleague attribution and opens only the dialer on exp
         : Array.isArray(node)
           ? node.flatMap(nodes)
           : [node, ...nodes(node.props?.children)];
-    const action = nodes(card).find((n) => n.type === "Action");
+    const action = nodes(card).find((n) => n.type === "Pressable");
     assert.ok(action);
     action.props.onPress();
     await Promise.resolve();
     assert.deepEqual(calls, ["tel:+96550001234"]);
     assert.ok(
       !nodes(CircleMemberAttribution({ member, own: true })).some(
-        (n) => n.type === "Action",
+        (n) => n.type === "Pressable",
       ),
     );
     assert.ok(
       !nodes(
         CircleMemberAttribution({ member: { ...member, phone: "" } }),
-      ).some((n) => n.type === "Action"),
+      ).some((n) => n.type === "Pressable"),
     );
   } finally {
     hooks.deregister();

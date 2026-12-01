@@ -1,7 +1,7 @@
 import { CircleMemberAttribution } from "./CircleMemberAttribution";
 import type { CircleMemberContact } from "@/services/circleMemberAttribution";
 import { useState } from "react";
-import { Modal, ScrollView, View } from "react-native";
+import { Modal, Pressable, ScrollView, View } from "react-native";
 import { Action, AssistantText } from "@/components/assistant/ui";
 import { useColors } from "@/hooks/useColors";
 import { useI18n } from "@/contexts/I18nContext";
@@ -33,7 +33,7 @@ export function CircleCooperationRequest({
   onClose: () => void;
   onSend: (purpose: Purpose, terms: Terms) => void;
 }) {
-  const { language } = useI18n();
+  const { language, isRTL } = useI18n();
   const colors = useColors();
   const L = (ar: string, en: string) => (language === "ar" ? ar : en);
   const [purpose, setPurpose] = useState<Purpose>("viewing");
@@ -68,6 +68,8 @@ export function CircleCooperationRequest({
             alignSelf: "center",
             backgroundColor: colors.card,
             borderRadius: 18,
+            borderWidth: 1.5,
+            borderColor: colors.primary,
           }}
           contentContainerStyle={{ padding: 20, gap: 10 }}
         >
@@ -75,27 +77,84 @@ export function CircleCooperationRequest({
             {L("طلب تعاون", "Request cooperation")}
           </AssistantText>
           <AssistantText>{L("الغرض من التواصل", "Purpose")}</AssistantText>
-          {(Object.keys(purposes) as Purpose[]).map((key) => (
-            <Action
-              key={key}
-              label={purposes[key]}
-              disabled={busy}
-              tone={purpose === key ? "primary" : "secondary"}
-              onPress={() => setPurpose(key)}
-            />
-          ))}
-          <AssistantText>
-            {L("مقترح اتفاق التعاون", "Proposed terms")}
-          </AssistantText>
-          {(Object.keys(proposals) as Terms[]).map((key) => (
-            <Action
-              key={key}
-              label={proposals[key]}
-              disabled={busy}
-              tone={terms === key ? "primary" : "secondary"}
-              onPress={() => setTerms(key)}
-            />
-          ))}
+          <View
+            accessibilityRole="radiogroup"
+            style={{
+              borderWidth: 1,
+              borderColor: colors.primary,
+              borderRadius: 14,
+              padding: 8,
+              gap: 4,
+            }}
+          >
+            {(Object.keys(purposes) as Purpose[]).map((key) => (
+              <Pressable
+                key={key}
+                accessibilityRole="radio"
+                accessibilityState={{
+                  checked: purpose === key,
+                  disabled: busy,
+                }}
+                disabled={busy}
+                onPress={() => setPurpose(key)}
+                style={{
+                  minHeight: 48,
+                  paddingHorizontal: 8,
+                  direction: "ltr",
+                  flexDirection: isRTL ? "row-reverse" : "row",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <View
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderWidth: 1.5,
+                    borderColor: colors.primary,
+                    borderRadius: 10,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {purpose === key && (
+                    <View
+                      style={{
+                        width: 10,
+                        height: 10,
+                        borderRadius: 5,
+                        backgroundColor: colors.primary,
+                      }}
+                    />
+                  )}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AssistantText>{purposes[key]}</AssistantText>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+          <AssistantText>{L("آلية التعاون", "Proposed terms")}</AssistantText>
+          <View
+            accessibilityRole="radiogroup"
+            style={{
+              direction: "ltr",
+              flexDirection: isRTL ? "row-reverse" : "row",
+              flexWrap: "wrap",
+              gap: 8,
+            }}
+          >
+            {(Object.keys(proposals) as Terms[]).map((key) => (
+              <View key={key} style={{ flexGrow: 1, flexBasis: 160 }}>
+                <Action
+                  label={proposals[key]}
+                  disabled={busy}
+                  tone={terms === key ? "primary" : "secondary"}
+                  onPress={() => setTerms(key)}
+                />
+              </View>
+            ))}
+          </View>
           <AssistantText>
             {L(
               "قبول الطلب يُبقي بيانات العميل ومصدر العقار خاصة.",
@@ -135,6 +194,7 @@ export function CircleCooperationCard({
   onUpdateListing: () => void;
 }) {
   const { language } = useI18n();
+  const colors = useColors();
   const L = (ar: string, en: string) => (language === "ar" ? ar : en);
   const confirmed =
     owner === entry.publisher_id
@@ -158,7 +218,16 @@ export function CircleCooperationCard({
     fit: L("مناقشة توافق العميل", "Discuss the match"),
   }[entry.purpose];
   return (
-    <View style={{ gap: 6 }}>
+    <View
+      style={{
+        gap: 8,
+        padding: 12,
+        borderWidth: 1.5,
+        borderColor: colors.primary,
+        borderRadius: 16,
+        backgroundColor: colors.card,
+      }}
+    >
       <CircleMemberAttribution member={member} />
       <AssistantText bold>
         {entry.sender_id === owner
