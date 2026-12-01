@@ -25,4 +25,3 @@ begin
  update viewstate_circle.invite_links set used_by=who,used_at=now() where token_hash=link.token_hash;
  return link.circle_id;
 end $$;
-
