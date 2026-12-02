@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
-import { sourceMatch } from "./sourceAssertions";
+import { sourceMatch, sourceIndex } from "./sourceAssertions";
 
 function compileExpression(
   sourceFile: ts.SourceFile,
@@ -24,30 +24,30 @@ function compileExpression(
   ) => unknown;
 }
 
-test("Person primary actions follow assigned classifications and put Edit in the header", async () => {
+test("Person primary actions follow assigned classifications and retain a visible Edit action", async () => {
   const source = await readFile("app/person/[personId].tsx", "utf8");
 
-  assert.match(
+  sourceMatch(
     source,
     /const primaryActionTitle = \(classification: PersonClassification\)/,
   );
-  assert.match(source, /classification === 'seeker'.*Add Requirement/s);
-  assert.match(source, /classification === 'owner'.*Add Offered Property/s);
-  assert.match(source, /getPersonWantedRequirementRoute\(person\.id\)/);
-  assert.match(
+  sourceMatch(source, /classification === 'seeker'.*Add Requirement/s);
+  sourceMatch(source, /classification === 'owner'.*Add Offered Property/s);
+  sourceMatch(source, /getPersonWantedRequirementRoute\(person\.id\)/);
+  sourceMatch(
     source,
     /pathname: '\/capture\/transaction',\s*params: \{ mode: 'wanted', seekerId: personId \}/,
   );
-  assert.match(source, /person\.classifications\.length > 1/);
-  assert.match(source, /person\.classifications\.map\(classification =>/);
-  assert.match(source, /eligibleSourceRoles/);
+  sourceMatch(source, /person\.classifications\.length > 1/);
+  sourceMatch(source, /person\.classifications\.map\(classification =>/);
+  sourceMatch(source, /eligibleSourceRoles/);
   assert.equal((source.match(/testID="person-edit"/g) ?? []).length, 1);
   assert.ok(
-    source.indexOf('testID="person-edit"') <
+    source.indexOf('testID="person-edit"') >
       source.indexOf("<KeyboardAwareScrollViewCompat"),
   );
-  assert.match(source, /flexDirection: isRTL \? 'row-reverse' : 'row'/);
-  assert.match(source, /language === 'ar' \? 'اختر الإجراء' : 'Choose action'/);
+  sourceMatch(source, /flexDirection: isRTL \? 'row-reverse' : 'row'/);
+  sourceMatch(source, /language === 'ar' \? 'اختر الإجراء' : 'Choose action'/);
 });
 
 test("Owner and property chooser Offered actions enter the transaction route with exact source context", async () => {
@@ -57,18 +57,18 @@ test("Owner and property chooser Offered actions enter the transaction route wit
     source.indexOf("const activatePrimaryAction"),
   );
   const propertyChooser = source.slice(
-    source.indexOf("<Modal visible={propertyActionChooserOpen}"),
+    sourceIndex(source, "<Modal visible={propertyActionChooserOpen}"),
     source.indexOf(
       "</Modal>",
-      source.indexOf("<Modal visible={propertyActionChooserOpen}"),
+      sourceIndex(source, "<Modal visible={propertyActionChooserOpen}"),
     ),
   );
 
-  assert.match(
+  sourceMatch(
     ownerActionBlock,
     /classification === 'owner'\) \{\s*router\.push\(\{\s*pathname: '\/capture\/transaction',\s*params: \{ mode: 'offered', linkPersonId: person\.id, sourceRole: 'owner' \}/,
   );
-  assert.match(
+  sourceMatch(
     propertyChooser,
     /if \(role && person\.classifications\.includes\(role\)\) router\.push\(\{\s*pathname: '\/capture\/transaction',\s*params: \{ mode: 'offered', linkPersonId: person\.id, sourceRole: role \}/,
   );
@@ -195,8 +195,8 @@ test("Owner and property chooser Offered actions enter the transaction route wit
 test("Link Property modal orders valid role selection before search and requires final confirmation", async () => {
   const source = await readFile("app/person/[personId].tsx", "utf8");
   const modal = source.slice(
-    source.indexOf("<Modal visible={linkOpen}"),
-    source.indexOf("</Modal>", source.indexOf("<Modal visible={linkOpen}")),
+    sourceIndex(source, "<Modal visible={linkOpen}"),
+    source.indexOf("</Modal>", sourceIndex(source, "<Modal visible={linkOpen}")),
   );
   const role = modal.indexOf("link-source-role-${role}");
   const search = modal.indexOf('testID="link-property-search"');
@@ -209,27 +209,27 @@ test("Link Property modal orders valid role selection before search and requires
       search < choices &&
       choices < explicitConfirmation,
   );
-  assert.match(modal, /eligibleSourceRoles\.map\(role/);
-  assert.match(modal, /selectedSourceRole === role/);
-  assert.match(modal, /selectedProperty \? \(/);
-  assert.match(modal, /Selected property/);
+  sourceMatch(modal, /eligibleSourceRoles\.map\(\(?role/);
+  sourceMatch(modal, /selectedSourceRole === role/);
+  sourceMatch(modal, /selectedProperty \? \(/);
+  sourceMatch(modal, /Selected property/);
   assert.doesNotMatch(modal.slice(choices), /link-source-role-\$\{role\}/);
 
   const link = source.slice(
     source.indexOf("const link = async () =>"),
     source.indexOf("const unlink = async"),
   );
-  assert.match(link, /person\.classifications\.includes\(selectedSourceRole\)/);
-  assert.match(
+  sourceMatch(link, /person\.classifications\.includes\(selectedSourceRole\)/);
+  sourceMatch(
     link,
     /ensureStudioPropertySourceLink\(selectedProperty\.core\.id, person\.id, selectedSourceRole, store\)/,
   );
-  assert.match(
+  sourceMatch(
     source,
     /const openLink = async \(preferredRole\?: PropertySource\['role'\] \| null\)/,
   );
-  assert.match(source, /void openLink\(role\)/);
-  assert.match(source, /selectedSourceRole === role/);
+  sourceMatch(source, /void openLink\(role\)/);
+  sourceMatch(source, /selectedSourceRole === role/);
 });
 
 test("Person Details omits duplicate activity links but retains dedicated linked cards", async () => {
@@ -238,11 +238,11 @@ test("Person Details omits duplicate activity links but retains dedicated linked
     source,
     /person-direct-activity|personActivity|person-activity-/,
   );
-  assert.match(source, /testID=\{`person-requirement-\$\{requirement\.id\}`\}/);
-  assert.match(source, /testID=\{`linked-property-\$\{property\.core\.id\}`\}/);
-  assert.match(source, /testID=\{`source-property-\$\{property\.core\.id\}`\}/);
+  sourceMatch(source, /testID=\{`person-requirement-\$\{requirement\.id\}`\}/);
+  sourceMatch(source, /testID=\{`linked-property-\$\{property\.core\.id\}`\}/);
+  sourceMatch(source, /testID=\{`source-property-\$\{property\.core\.id\}`\}/);
   const peopleList = await readFile("app/(tabs)/people.tsx", "utf8");
-  assert.match(peopleList, /testID=\{`person-activity-\$\{line\.key\}`\}/);
+  sourceMatch(peopleList, /testID=\{`person-activity-\$\{line\.key\}`\}/);
 });
 
 test("Person-origin Summary preserves an exact role and creates both source directions", async () => {
@@ -266,25 +266,25 @@ test("Person-origin Summary preserves an exact role and creates both source dire
 
 test("post-save success uses brief localized feedback instead of a large action panel", async () => {
   const source = await readFile("app/person/[personId].tsx", "utf8");
-  assert.match(source, /params\.saved !== '1'/);
-  assert.match(source, /setTimeout\(\(\) => \{\s*setConfirmation\(''\);/);
-  assert.match(source, /testID="person-action-confirmation"/);
-  assert.match(source, /language === 'ar' \? 'تم حفظ الشخص' : 'Person saved'/);
-  assert.match(
+  sourceMatch(source, /params\.saved !== '1'/);
+  sourceMatch(source, /setTimeout\(\(\) => \{\s*setConfirmation\(''\);/);
+  sourceMatch(source, /testID="person-action-confirmation"/);
+  sourceMatch(source, /language === 'ar' \? 'تم حفظ الشخص' : 'Person saved'/);
+  sourceMatch(
     source,
     /if \(!confirmation\) return;[\s\S]*setTimeout\(\(\) => setConfirmation\(''\), 1800\)/,
   );
-  assert.match(source, /accessibilityRole="text"/);
-  assert.match(source, /accessibilityLiveRegion="polite"/);
-  assert.match(
+  sourceMatch(source, /accessibilityRole="text"/);
+  sourceMatch(source, /accessibilityLiveRegion="polite"/);
+  sourceMatch(
     source,
     /setMode\('detail'\);\s*setConfirmation\(language === 'ar' \? 'تم حفظ الشخص' : 'Person saved'\)/,
   );
-  assert.match(
+  sourceMatch(
     source,
     /params\.requirementSaved !== '1'[\s\S]*setConfirmation\(language === 'ar' \? 'تم حفظ الطلب' : 'Requirement saved'\)/,
   );
-  assert.match(
+  sourceMatch(
     source,
     /confirmation: \{ alignSelf: 'flex-start'[\s\S]*borderWidth: 1/,
   );
@@ -300,32 +300,32 @@ test("Person and Requirement saved confirmation uses neutral success styling", a
     source.indexOf('testID="person-action-confirmation"') - 360,
     source.indexOf('testID="person-action-confirmation"') + 500,
   );
-  assert.match(confirmation, /backgroundColor: colors\.secondary/);
-  assert.match(confirmation, /borderColor: colors\.success/);
-  assert.match(confirmation, /color: colors\.success/);
+  sourceMatch(confirmation, /backgroundColor: colors\.secondary/);
+  sourceMatch(confirmation, /borderColor: colors\.success/);
+  sourceMatch(confirmation, /color: colors\.success/);
   assert.doesNotMatch(confirmation, /colors\.accent|colors\.destructive/);
 });
 
 test("Property linking keeps final confirmation outside the virtualized property list", async () => {
   const source = await readFile("app/person/[personId].tsx", "utf8");
   const modal = source.slice(
-    source.indexOf("<Modal visible={linkOpen}"),
-    source.indexOf("</Modal>", source.indexOf("<Modal visible={linkOpen}")),
+    sourceIndex(source, "<Modal visible={linkOpen}"),
+    source.indexOf("</Modal>", sourceIndex(source, "<Modal visible={linkOpen}")),
   );
   const list = modal.indexOf("<FlatList");
   const footer = modal.indexOf('testID="link-property-fixed-footer"');
   assert.ok(list >= 0 && footer > list);
-  assert.match(modal.slice(list, footer), /data=\{linkableProperties\}/);
-  assert.match(modal.slice(list, footer), /initialNumToRender=\{12\}/);
-  assert.match(
+  sourceMatch(modal.slice(list, footer), /data=\{linkableProperties\}/);
+  sourceMatch(modal.slice(list, footer), /initialNumToRender=\{12\}/);
+  sourceMatch(
     modal.slice(list, footer),
     /testID=\{`link-property-choice-\$\{property.core.id\}`\}/,
   );
-  assert.match(modal.slice(footer), /testID="link-property-confirm"/);
-  assert.match(
+  sourceMatch(modal.slice(footer), /testID="link-property-confirm"/);
+  sourceMatch(
     modal.slice(footer),
     /!selectedProperty \|\| !selectedSourceRole \|\| linkBusy/,
   );
-  assert.match(modal.slice(footer), /selectedLinkSummary\?\.valueLabel/);
+  sourceMatch(modal.slice(footer), /selectedLinkSummary\?\.valueLabel/);
   assert.doesNotMatch(modal.slice(footer), /<ScrollView|<FlatList/);
 });

@@ -1,6 +1,15 @@
+import { VisualThemeContext } from "@/contexts/VisualThemeContext";
 import { Text } from "@/components/AppText";
-import { ImportCancelActions } from '@/components/ImportCancelActions';
-import { withActiveImport } from '@/services/importLifecycle';
+import { WorkspaceHeader } from "@/components/next/WorkspaceHeader";
+import { pilot2Theme as theme } from "@/constants/pilot2Theme";
+import { RequestBudgetFields } from "@/components/people/RequestBudgetFields";
+import {
+  getBuiltPropertySector,
+  getRequirementPropertyTypes,
+  type PropertySectorFilter,
+} from "@/services/propertySectorSelection";
+import { ImportCancelActions } from "@/components/ImportCancelActions";
+import { withActiveImport } from "@/services/importLifecycle";
 import { Feather } from "@expo/vector-icons";
 import { RequestSection } from "@/components/RequestSection";
 import { migrateRequestDraft } from "@/services/requestDraftMigration";
@@ -45,7 +54,13 @@ import {
   navigationButtonTextStyle,
 } from "@/constants/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Alert, Pressable, StyleSheet, TouchableOpacity, View } from "react-native";
+import {
+  Alert,
+  Pressable,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import {
   parseFloorUse,
   getFloorTypeLabel,
@@ -202,6 +217,14 @@ let catalogInvalidBridge: (field: string, invalid: boolean) => void = () =>
   undefined;
 
 export default function RequirementEditor() {
+  return (
+    <VisualThemeContext.Provider value="pilot2">
+      <RequirementEditorContent />
+    </VisualThemeContext.Provider>
+  );
+}
+
+function RequirementEditorContent() {
   const { importId } = useLocalSearchParams<{ importId?: string | string[] }>();
   const key =
     typeof importId === "string"
@@ -296,6 +319,35 @@ function RequirementForm() {
   const [propertyUse, setPropertyUse] = useState<FloorUse | undefined>(
     initialPropertyUse,
   );
+  const [typeSector, setTypeSector] = useState<PropertySectorFilter>(
+    () =>
+      getBuiltPropertySector(
+        initialPropertyType,
+        initialFloorUse ?? initialPropertyUse,
+      ) ?? "all",
+  );
+  useEffect(() => {
+    const current = getBuiltPropertySector(
+      propertyType,
+      floorUse ?? propertyUse,
+    );
+    if (current) setTypeSector(current);
+  }, [propertyType, floorUse, propertyUse]);
+  const [ownerName, setOwnerName] = useState("");
+  useEffect(() => {
+    let active = true;
+    setOwnerName("");
+    if (ownerFromRoute)
+      void store.getPerson(ownerFromRoute).then(
+        (person) => {
+          if (active) setOwnerName(person?.name ?? "");
+        },
+        () => {},
+      );
+    return () => {
+      active = false;
+    };
+  }, [ownerFromRoute, store]);
   const [areaMode, setAreaMode] = useState<AreaMode | undefined>();
   const [areas, setAreas] = useState<string[]>([]);
   const [bedrooms, setBedrooms] = useState("");
@@ -866,28 +918,33 @@ function RequirementForm() {
   };
 
   const transitionType = (next: PropertyType) => {
-    if (next === propertyType) return;
+    if (next === propertyType) {
+      if (next === "floor" && typeSector !== "all") transitionFloor(typeSector);
+      return;
+    }
+    const nextFloorUse =
+      next === "floor" && typeSector !== "all" ? typeSector : floorUse;
     const nextResidential =
-      next === "floor" && floorUse === undefined
+      next === "floor" && nextFloorUse === undefined
         ? true
-        : isResidential(next, next === "floor" ? floorUse : undefined);
+        : isResidential(next, next === "floor" ? nextFloorUse : undefined);
     const nextSubtype = next === "apartment" ? apartmentSubtype : undefined;
     const nextAllowed = new Set(
       getRequirementCatalogFields(
         next,
-        next === "floor" ? floorUse : undefined,
+        next === "floor" ? nextFloorUse : undefined,
         nextSubtype,
       ).map((item) => item.field),
     );
     const removedCatalog =
-      next === "floor" && floorUse === undefined
+      next === "floor" && nextFloorUse === undefined
         ? []
         : catalog.filter((item) => !nextAllowed.has(item.field));
     const hasCore =
       bedrooms || bathrooms || masterBedrooms || livingRooms || driverRoom;
     const nextHasCentralAC = getApplicablePropertyFormFields(
       next,
-      next === "floor" ? floorUse : undefined,
+      next === "floor" ? nextFloorUse : undefined,
       nextSubtype,
     ).some((field) => field.field === "hasCentralAC");
     const removedNames = [
@@ -927,7 +984,7 @@ function RequirementForm() {
           String(value),
           language,
           next,
-          next === "floor" ? floorUse : undefined,
+          next === "floor" ? nextFloorUse : undefined,
         ),
       )
       .filter(Boolean);
@@ -938,23 +995,23 @@ function RequirementForm() {
       setKitchenEnabled(false);
       if (
         !commercialProperty(next, {
-          floorUse: next === "floor" ? floorUse : undefined,
+          floorUse: next === "floor" ? nextFloorUse : undefined,
         })
       )
         setCommercialActivity("");
       setPropertyType(next);
       if (next !== "floor") setFloorUse(undefined);
-      else if (initialFloorUse) setFloorUse(initialFloorUse);
+      else setFloorUse(nextFloorUse);
       if (next !== "apartment") setApartmentSubtype(undefined);
       setParking("");
       const allowed = new Set(
         getRequirementCatalogFields(
           next,
-          next === "floor" ? floorUse : undefined,
+          next === "floor" ? nextFloorUse : undefined,
           nextSubtype,
         ).map((item) => item.field),
       );
-      if (!(next === "floor" && floorUse === undefined))
+      if (!(next === "floor" && nextFloorUse === undefined))
         setCatalog((current) =>
           current.filter((item) => allowed.has(item.field)),
         );
@@ -1243,6 +1300,23 @@ function RequirementForm() {
     setStep(5);
   };
   const nextStep = () => {
+    if (
+      step === 1 &&
+      (typeSector === "all" ||
+        !getRequirementPropertyTypes(typeSector, purpose).includes(
+          propertyType,
+        ) ||
+        (propertyType === "floor" &&
+          floorUse !== undefined &&
+          floorUse !== typeSector))
+    ) {
+      setError(
+        language === "ar"
+          ? "اختر نوع عقار من القسم المحدد، أو ارجع للقسم السابق."
+          : "Choose a property type in this category, or return to the previous category.",
+      );
+      return;
+    }
     if (reviewEdit && step === 4) {
       review();
       return;
@@ -1545,7 +1619,21 @@ function RequirementForm() {
       }
     }
   };
-  const saveWithImport = async (...args: Parameters<typeof save>) => { try { await withActiveImport(storage, typeof importId === 'string' ? importId : undefined, () => save(...args)); } catch { setError(language === 'ar' ? 'هذا الاستيراد ملغي أو غير متاح. ارجع لصندوق الاستيراد.' : 'This import is cancelled or unavailable. Return to the import inbox.'); } };
+  const saveWithImport = async (...args: Parameters<typeof save>) => {
+    try {
+      await withActiveImport(
+        storage,
+        typeof importId === "string" ? importId : undefined,
+        () => save(...args),
+      );
+    } catch {
+      setError(
+        language === "ar"
+          ? "هذا الاستيراد ملغي أو غير متاح. ارجع لصندوق الاستيراد."
+          : "This import is cancelled or unavailable. Return to the import inbox.",
+      );
+    }
+  };
 
   const personDetailsNavigation = (requirement: SeekerRequirement) =>
     requirement.seekerId
@@ -2081,12 +2169,14 @@ function RequirementForm() {
     <View
       style={[
         styles.container,
-        { backgroundColor: colors.background, paddingTop: insets.top },
+        { backgroundColor: colors.background, paddingTop: 0 },
       ]}
     >
+      <WorkspaceHeader onBack={formBack} />
       <View
         style={[
           styles.header,
+          { paddingVertical: 8, minHeight: 48 },
           { flexDirection: isRTL ? "row-reverse" : "row" },
         ]}
       >
@@ -2107,13 +2197,29 @@ function RequirementForm() {
           accessibilityRole="button"
           accessibilityLabel={label("Draft options", "خيارات المسودة")}
           accessibilityState={{ expanded: draftActions }}
-          onPress={() => { if(typeof importId==='string') formExit(()=>router.push(`/intake-review/${importId}` as never)); else setDraftActions((value) => !value); }}
+          onPress={() => {
+            if (typeof importId === "string")
+              formExit(() =>
+                router.push(`/intake-review/${importId}` as never),
+              );
+            else setDraftActions((value) => !value);
+          }}
           style={styles.menu}
         >
           <Feather name="more-horizontal" size={24} color={colors.foreground} />
         </Pressable>
       </View>
-      <ImportCancelActions importId={typeof importId==='string'?importId:undefined} busy={saving} pending={!!uncertainRequirement.current} saved={!!confirmedRequirement.current||!!baseline} discard={persistForm.discard} exit={formExit} onEdit={step===5?()=>setStep(startsAtSpecifications?4:2):undefined}/>
+      <ImportCancelActions
+        importId={typeof importId === "string" ? importId : undefined}
+        busy={saving}
+        pending={!!uncertainRequirement.current}
+        saved={!!confirmedRequirement.current || !!baseline}
+        discard={persistForm.discard}
+        exit={formExit}
+        onEdit={
+          step === 5 ? () => setStep(startsAtSpecifications ? 4 : 2) : undefined
+        }
+      />
       <View
         style={[
           styles.progress,
@@ -2173,14 +2279,14 @@ function RequirementForm() {
           style={{
             paddingHorizontal: 20,
             paddingVertical: 10,
-            backgroundColor: "#EDF4FF",
+            backgroundColor: theme.color.primarySoft,
             borderBottomWidth: 1,
-            borderBottomColor: "#C6D8F1",
+            borderBottomColor: theme.color.border,
           }}
         >
           <Text
             style={{
-              color: "#173F78",
+              color: theme.color.primary,
               fontFamily: fonts.semiBold,
               textAlign: isRTL ? "right" : "left",
             }}
@@ -2208,6 +2314,64 @@ function RequirementForm() {
               bottomOffset={80}
               keyboardShouldPersistTaps="handled"
             >
+              {!!ownerName && (
+                <View
+                  style={{
+                    padding: theme.space.md,
+                    borderRadius: theme.radius.control,
+                    backgroundColor: theme.color.surface,
+                    borderWidth: 1,
+                    borderColor: theme.color.border,
+                    gap: theme.space.xs,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: fonts.medium,
+                      color: theme.color.muted,
+                      textAlign: isRTL ? "right" : "left",
+                    }}
+                  >
+                    {label("Client", "العميل")}
+                  </Text>
+                  <Text
+                    selectable
+                    style={{
+                      fontFamily: fonts.semiBold,
+                      color: theme.color.text,
+                      textAlign: isRTL ? "right" : "left",
+                    }}
+                  >
+                    {ownerName}
+                  </Text>
+                </View>
+              )}
+              <View
+                style={{
+                  direction: "ltr",
+                  flexDirection: isRTL ? "row-reverse" : "row",
+                  gap: theme.space.sm,
+                  padding: theme.space.md,
+                  borderRadius: theme.radius.control,
+                  backgroundColor: theme.color.match,
+                }}
+              >
+                <Feather name="lock" size={18} color={theme.color.onMatch} />
+                <Text
+                  style={{
+                    flex: 1,
+                    fontFamily: fonts.regular,
+                    color: theme.color.onMatch,
+                    textAlign: isRTL ? "right" : "left",
+                  }}
+                >
+                  {label(
+                    "Client identity and contact details stay private when request criteria are shared.",
+                    "تبقى هوية العميل وبيانات تواصله خاصة عند مشاركة معايير الطلب.",
+                  )}
+                </Text>
+              </View>
+
               <RequiredFormHint />
               {shouldRenderRequirementRecoveryControls(
                 !!error,
@@ -2304,6 +2468,58 @@ function RequirementForm() {
               {step === 1 && (
                 <>
                   <Text
+                    style={{
+                      fontFamily: fonts.semiBold,
+                      color: theme.color.text,
+                      textAlign: isRTL ? "right" : "left",
+                    }}
+                  >
+                    {language === "ar" ? "القسم العقاري" : "Property category"}
+                  </Text>
+                  <View
+                    style={{
+                      direction: "ltr",
+                      flexDirection: isRTL ? "row-reverse" : "row",
+                      gap: theme.space.sm,
+                    }}
+                  >
+                    {(["residential", "commercial"] as const).map((sector) => (
+                      <Pressable
+                        key={sector}
+                        testID={"requirement-sector-" + sector}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: typeSector === sector }}
+                        onPress={() => setTypeSector(sector)}
+                        style={{
+                          flex: 1,
+                          minHeight: theme.size.touch,
+                          borderRadius: theme.radius.control,
+                          backgroundColor:
+                            typeSector === sector
+                              ? theme.color.primary
+                              : theme.color.primarySoft,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontFamily: fonts.medium,
+                            color:
+                              typeSector === sector
+                                ? theme.color.onPrimary
+                                : theme.color.text,
+                          }}
+                        >
+                          {sector === "residential"
+                            ? label("Residential", "سكني")
+                            : label("Commercial", "تجاري")}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+
+                  <Text
                     style={[
                       styles.heading,
                       {
@@ -2315,27 +2531,29 @@ function RequirementForm() {
                     {t("requirements.property_type")}
                   </Text>
                   <ChoiceGrid style={styles.wrap}>
-                    {PROPERTY_TYPES.filter(
-                      (value) =>
-                        purpose !== "rent" || value !== "commercial_complex",
-                    ).map((value) => (
-                      <ChoiceChip
-                        key={value}
-                        label={
-                          value === "floor"
-                            ? getFloorTypeLabel(
-                                floorUse,
-                                language,
-                                t("propertyType.floor"),
-                              )
-                            : t(`propertyType.${value}`)
-                        }
-                        selected={propertyType === value}
-                        onPress={() => transitionType(value)}
-                        testID={`requirement-type-${value}`}
-                        role="radio"
-                      />
-                    ))}
+                    {getRequirementPropertyTypes(typeSector, purpose).map(
+                      (value) => (
+                        <ChoiceChip
+                          key={value}
+                          label={
+                            value === "floor"
+                              ? getFloorTypeLabel(
+                                  typeSector === "all" ? floorUse : typeSector,
+                                  language,
+                                  t("propertyType.floor"),
+                                )
+                              : t(`propertyType.${value}`)
+                          }
+                          selected={
+                            propertyType === value &&
+                            (value !== "floor" || floorUse === typeSector)
+                          }
+                          onPress={() => transitionType(value)}
+                          testID={`requirement-type-${value}`}
+                          role="radio"
+                        />
+                      ),
+                    )}
                   </ChoiceGrid>
                   {showCatalogBackControls && propertyType === "apartment" && (
                     <>
@@ -2366,7 +2584,7 @@ function RequirementForm() {
                       </ChoiceGrid>
                     </>
                   )}
-                  {propertyType === "floor" && !initialFloorUse && (
+                  {propertyType === "floor" && (
                     <>
                       <Text
                         style={[
@@ -3091,33 +3309,11 @@ function RequirementForm() {
                     title={label("What is the budget?", "كم ميزانيته؟")}
                   >
                     <RequiredField id="budget" label={t("requirements.budget")}>
-                      <Text style={{ textAlign: isRTL ? "right" : "left" }}>
-                        {t("requirements.budget_from")} · {label("KWD", "د.ك")}
-                        {purpose === "rent"
-                          ? ` / ${cadence === "daily" ? label("day", "يوم") : cadence === "yearly" ? label("year", "سنة") : cadence === "monthly" ? label("month", "شهر") : label("period not specified", "الدورية ما تحددت")}`
-                          : ""}
-                      </Text>
-                      <TextInput
-                        value={minimum}
-                        onChangeText={constrain("budget", setMinimum)}
-                        placeholder={t("requirements.budget_from")}
-                        keyboardType="decimal-pad"
-                        style={styles.input}
-                        testID="requirement-budget-min"
-                      />
-                      <Text style={{ textAlign: isRTL ? "right" : "left" }}>
-                        {t("requirements.budget_to")} · {label("KWD", "د.ك")}
-                        {purpose === "rent"
-                          ? ` / ${cadence === "daily" ? label("day", "يوم") : cadence === "yearly" ? label("year", "سنة") : cadence === "monthly" ? label("month", "شهر") : label("period not specified", "الدورية ما تحددت")}`
-                          : ""}
-                      </Text>
-                      <TextInput
-                        value={maximum}
-                        onChangeText={constrain("budget", setMaximum)}
-                        placeholder={t("requirements.budget_to")}
-                        keyboardType="decimal-pad"
-                        style={styles.input}
-                        testID="requirement-budget-max"
+                      <RequestBudgetFields
+                        minimum={minimum}
+                        maximum={maximum}
+                        onMinimumChange={constrain("budget", setMinimum)}
+                        onMaximumChange={constrain("budget", setMaximum)}
                       />
                       {unspecifiedChoice("budget")}
                     </RequiredField>

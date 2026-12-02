@@ -5,9 +5,20 @@ import {
   RaisedFilterButton,
   useIntentFilterWidth,
 } from "@/components/filters/RaisedFilterButton";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { PeopleDirectoryControls } from "@/components/people/PeopleDirectoryControls";
+import {
+  PersonIdentity,
+  PeopleContactButton,
+} from "@/components/people/PeopleIdentity";
+import {
+  createPeopleDirectorySearch,
+  type PeopleRoleFilter,
+} from "@/services/peopleDirectory";
+import { pilot2Theme as theme } from "@/constants/pilot2Theme";
 import {
   ActivityIndicator,
+  Linking,
   FlatList,
   ScrollView,
   StyleSheet,
@@ -15,7 +26,6 @@ import {
   View,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { PhoneNumberText } from "@/components/PhoneNumberText";
 import { contactPhonePresentation } from "@/services/phoneEntry";
 import { Feather } from "@expo/vector-icons";
 import { useScreenInsets } from "@/hooks/useScreenInsets";
@@ -79,6 +89,14 @@ export default function PeopleScreen() {
   const hasActivePeopleFilters =
     hasActiveRecordFilters(filter) || sector !== "all";
   const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [contactError, setContactError] = useState("");
+  const [query, setQuery] = useState("");
+  const [group, setGroup] = useState<PeopleRoleFilter>("all");
+  const directorySearch = useMemo(
+    () => createPeopleDirectorySearch(people),
+    [people],
+  );
 
   useEffect(() => {
     if (!contactsSaved) return;
@@ -152,7 +170,7 @@ export default function PeopleScreen() {
       return () => {
         active = false;
       };
-    }, [store, t, language]),
+    }, [store, t, language, retry]),
   );
 
   const visibleActivityByPerson = new Map(
@@ -168,7 +186,7 @@ export default function PeopleScreen() {
         ] as const,
     ),
   );
-  const visiblePeople = people.filter(
+  const visiblePeople = directorySearch(query, group).filter(
     (person) =>
       !hasActivePeopleFilters ||
       (visibleActivityByPerson.get(person.id)?.length ?? 0) > 0,
@@ -204,221 +222,272 @@ export default function PeopleScreen() {
           </TouchableOpacity>
         }
       />
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityState={{ expanded: filtersOpen }}
-        testID="people-toggle-filters"
-        onPress={() => setFiltersOpen((open) => !open)}
-        style={{
-          minHeight: 44,
-          paddingHorizontal: 18,
-          flexDirection: isRTL ? "row-reverse" : "row",
-          alignItems: "center",
-          gap: 7,
-        }}
-      >
-        <Feather name="sliders" size={16} color={colors.primary} />
-        <Text
-          style={{
-            color: colors.primary,
-            fontFamily: fonts.medium,
-            fontSize: 13,
-          }}
-        >
-          {hasActivePeopleFilters
-            ? isRTL
-              ? "فلاتر مفعّلة"
-              : "Filters applied"
-            : isRTL
-              ? "الفلاتر"
-              : "Filters"}
-        </Text>
-        <Feather
-          name={filtersOpen ? "chevron-up" : "chevron-down"}
-          size={15}
-          color={colors.primary}
-        />
-      </TouchableOpacity>
-      {filtersOpen && (
-        <>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{
-              flexGrow: 0,
-              flexShrink: 0,
-              minHeight: 44,
-              direction: isRTL ? "rtl" : "ltr",
-            }}
-            contentContainerStyle={[
-              styles.filters,
-              { flexDirection: "row", direction: isRTL ? "rtl" : "ltr" },
-            ]}
-            testID="people-composable-filters"
-          >
-            {PEOPLE_FILTER_OPTIONS.map((option) => {
-              const selected =
-                option.key === "all"
-                  ? !hasActivePeopleFilters
-                  : option.dimension === "directions"
-                    ? filter.directions.includes(option.value)
-                    : filter.transactions.includes(option.value);
-              return (
-                <RaisedFilterButton
-                  key={option.key}
-                  onPress={() => {
-                    if (option.key === "all") {
-                      setFilter(EMPTY_COMPOSABLE_RECORD_FILTER);
-                      setSector("all");
-                    } else {
-                      setFilter((current) =>
-                        toggleRecordFilter(
-                          current,
-                          option.dimension,
-                          option.value,
-                        ),
-                      );
-                    }
-                  }}
-                  selected={selected}
-                  style={{ width: intentFilterWidth }}
-                  testID={`people-filter-${option.key}`}
-                  accessibilityRole={
-                    option.key === "all" ? "button" : "checkbox"
-                  }
-                  aria-checked={option.key === "all" ? undefined : selected}
-                >
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.9}
-                    maxFontSizeMultiplier={1.3}
-                    style={{
-                      color: selected ? colors.background : colors.foreground,
-                      fontFamily: fonts.medium,
-                      fontSize: 12,
-                      lineHeight: 18,
-                    }}
-                  >
-                    {option.key === "sale" || option.key === "rent"
-                      ? getRecordTransactionFilterLabel(
-                          option.key,
-                          filter,
-                          language,
-                        )
-                      : t(
-                          `properties.filter.${option.key}` as keyof Translations,
-                        )}
-                  </Text>
-                </RaisedFilterButton>
-              );
-            })}
-          </ScrollView>
-          <View
-            style={[
-              styles.sectorFilters,
-              { flexDirection: "row", direction: isRTL ? "rtl" : "ltr" },
-            ]}
-            testID="people-sector-filters"
-          >
-            {(["residential", "commercial"] as const).map((value) => {
-              const selected = sector === value;
-              return (
-                <RaisedFilterButton
-                  key={value}
-                  onPress={() =>
-                    setSector((current) => togglePropertySector(current, value))
-                  }
-                  selected={selected}
-                  style={styles.sectorChip}
-                  testID={`people-filter-${value}`}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  aria-checked={selected}
-                >
-                  <Text
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={1.3}
-                    style={{
-                      color: selected
-                        ? colors.primaryForeground
-                        : colors.foreground,
-                      fontFamily: fonts.medium,
-                      fontSize: 13,
-                      lineHeight: 18,
-                    }}
-                  >
-                    {value === "residential"
-                      ? language === "ar"
-                        ? "سكني"
-                        : "Residential"
-                      : language === "ar"
-                        ? "تجاري"
-                        : "Commercial"}
-                  </Text>
-                </RaisedFilterButton>
-              );
-            })}
-          </View>
-        </>
-      )}
-      {error ? (
-        <Text
-          style={[styles.error, { color: colors.destructive }]}
-          testID="people-error"
-        >
-          {error}
-        </Text>
-      ) : null}
-      {contactsSaved && (
-        <View
-          accessibilityLiveRegion="polite"
-          style={{
-            marginHorizontal: 18,
-            marginBottom: 8,
-            padding: 10,
-            gap: 8,
-            borderRadius: 10,
-            backgroundColor: colors.secondary,
-            flexDirection: isRTL ? "row-reverse" : "row",
-            alignItems: "center",
-          }}
-        >
-          <Feather name="check-circle" size={18} color={colors.foreground} />
-          <Text
-            style={{
-              flex: 1,
-              color: colors.foreground,
-              fontFamily: fonts.medium,
-              textAlign: isRTL ? "right" : "left",
-              writingDirection: isRTL ? "rtl" : "ltr",
-            }}
-          >
-            {language === "ar"
-              ? contactsSaved === "1"
-                ? "تم حفظ جهة الاتصال"
-                : "تم حفظ جهات الاتصال"
-              : contactsSaved === "1"
-                ? "Contact saved"
-                : "Contacts saved"}
-          </Text>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={t("capture.cancel")}
-            onPress={() => router.setParams({ contactsSaved: undefined })}
-            style={{
-              minWidth: 44,
-              minHeight: 44,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Feather name="x" size={18} color={colors.foreground} />
-          </TouchableOpacity>
-        </View>
-      )}
       <FlatList
-        data={visiblePeople}
+        keyboardDismissMode="on-drag"
+        ListHeaderComponent={
+          <>
+            <PeopleDirectoryControls
+              query={query}
+              onQueryChange={setQuery}
+              group={group}
+              onGroupChange={setGroup}
+            />
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityState={{ expanded: filtersOpen }}
+              testID="people-toggle-filters"
+              onPress={() => setFiltersOpen((open) => !open)}
+              style={{
+                minHeight: 44,
+                paddingHorizontal: 18,
+                flexDirection: isRTL ? "row-reverse" : "row",
+                alignItems: "center",
+                gap: 7,
+              }}
+            >
+              <Feather name="sliders" size={16} color={colors.primary} />
+              <Text
+                style={{
+                  color: colors.primary,
+                  fontFamily: fonts.medium,
+                  fontSize: 13,
+                }}
+              >
+                {hasActivePeopleFilters
+                  ? isRTL
+                    ? "فلاتر مفعّلة"
+                    : "Filters applied"
+                  : isRTL
+                    ? "الفلاتر"
+                    : "Filters"}
+              </Text>
+              <Feather
+                name={filtersOpen ? "chevron-up" : "chevron-down"}
+                size={15}
+                color={colors.primary}
+              />
+            </TouchableOpacity>
+            {filtersOpen && (
+              <>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={{
+                    flexGrow: 0,
+                    flexShrink: 0,
+                    minHeight: 44,
+                    direction: isRTL ? "rtl" : "ltr",
+                  }}
+                  contentContainerStyle={[
+                    styles.filters,
+                    { flexDirection: "row", direction: isRTL ? "rtl" : "ltr" },
+                  ]}
+                  testID="people-composable-filters"
+                >
+                  {PEOPLE_FILTER_OPTIONS.map((option) => {
+                    const selected =
+                      option.key === "all"
+                        ? !hasActivePeopleFilters
+                        : option.dimension === "directions"
+                          ? filter.directions.includes(option.value)
+                          : filter.transactions.includes(option.value);
+                    return (
+                      <RaisedFilterButton
+                        key={option.key}
+                        onPress={() => {
+                          if (option.key === "all") {
+                            setFilter(EMPTY_COMPOSABLE_RECORD_FILTER);
+                            setSector("all");
+                          } else {
+                            setFilter((current) =>
+                              toggleRecordFilter(
+                                current,
+                                option.dimension,
+                                option.value,
+                              ),
+                            );
+                          }
+                        }}
+                        selected={selected}
+                        style={{ width: intentFilterWidth }}
+                        testID={`people-filter-${option.key}`}
+                        accessibilityRole={
+                          option.key === "all" ? "button" : "checkbox"
+                        }
+                        aria-checked={
+                          option.key === "all" ? undefined : selected
+                        }
+                      >
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.9}
+                          maxFontSizeMultiplier={1.3}
+                          style={{
+                            color: selected
+                              ? colors.background
+                              : colors.foreground,
+                            fontFamily: fonts.medium,
+                            fontSize: 12,
+                            lineHeight: 18,
+                          }}
+                        >
+                          {option.key === "sale" || option.key === "rent"
+                            ? getRecordTransactionFilterLabel(
+                                option.key,
+                                filter,
+                                language,
+                              )
+                            : t(
+                                `properties.filter.${option.key}` as keyof Translations,
+                              )}
+                        </Text>
+                      </RaisedFilterButton>
+                    );
+                  })}
+                </ScrollView>
+                <View
+                  style={[
+                    styles.sectorFilters,
+                    { flexDirection: "row", direction: isRTL ? "rtl" : "ltr" },
+                  ]}
+                  testID="people-sector-filters"
+                >
+                  {(["residential", "commercial"] as const).map((value) => {
+                    const selected = sector === value;
+                    return (
+                      <RaisedFilterButton
+                        key={value}
+                        onPress={() =>
+                          setSector((current) =>
+                            togglePropertySector(current, value),
+                          )
+                        }
+                        selected={selected}
+                        style={styles.sectorChip}
+                        testID={`people-filter-${value}`}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: selected }}
+                        aria-checked={selected}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          maxFontSizeMultiplier={1.3}
+                          style={{
+                            color: selected
+                              ? colors.primaryForeground
+                              : colors.foreground,
+                            fontFamily: fonts.medium,
+                            fontSize: 13,
+                            lineHeight: 18,
+                          }}
+                        >
+                          {value === "residential"
+                            ? language === "ar"
+                              ? "سكني"
+                              : "Residential"
+                            : language === "ar"
+                              ? "تجاري"
+                              : "Commercial"}
+                        </Text>
+                      </RaisedFilterButton>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+            {error ? (
+              <View>
+                <Text
+                  style={[styles.error, { color: colors.destructive }]}
+                  testID="people-error"
+                >
+                  {error}
+                </Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  onPress={() => setRetry((value) => value + 1)}
+                  style={{
+                    minHeight: 48,
+                    paddingHorizontal: 20,
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: theme.color.primary,
+                      fontFamily: fonts.semiBold,
+                    }}
+                  >
+                    {language === "ar" ? "إعادة المحاولة" : "Retry"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+            {contactsSaved && (
+              <View
+                accessibilityLiveRegion="polite"
+                style={{
+                  marginHorizontal: 18,
+                  marginBottom: 8,
+                  padding: 10,
+                  gap: 8,
+                  borderRadius: 10,
+                  backgroundColor: colors.secondary,
+                  flexDirection: isRTL ? "row-reverse" : "row",
+                  alignItems: "center",
+                }}
+              >
+                <Feather
+                  name="check-circle"
+                  size={18}
+                  color={colors.foreground}
+                />
+                <Text
+                  style={{
+                    flex: 1,
+                    color: colors.foreground,
+                    fontFamily: fonts.medium,
+                    textAlign: isRTL ? "right" : "left",
+                    writingDirection: isRTL ? "rtl" : "ltr",
+                  }}
+                >
+                  {language === "ar"
+                    ? contactsSaved === "1"
+                      ? "تم حفظ جهة الاتصال"
+                      : "تم حفظ جهات الاتصال"
+                    : contactsSaved === "1"
+                      ? "Contact saved"
+                      : "Contacts saved"}
+                </Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={t("capture.cancel")}
+                  onPress={() => router.setParams({ contactsSaved: undefined })}
+                  style={{
+                    minWidth: 44,
+                    minHeight: 44,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Feather name="x" size={18} color={colors.foreground} />
+                </TouchableOpacity>
+              </View>
+            )}
+            {!!contactError && (
+              <Text
+                accessibilityRole="alert"
+                style={{ color: theme.color.danger, padding: theme.space.md }}
+              >
+                {contactError}
+              </Text>
+            )}
+          </>
+        }
+        data={loading || error ? [] : visiblePeople}
+        initialNumToRender={12}
+        windowSize={7}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
@@ -444,112 +513,92 @@ export default function PeopleScreen() {
             >
               {totalPeople === 0
                 ? t("people.empty")
-                : hasActivePeopleFilters
+                : hasActivePeopleFilters || query.trim() || group !== "all"
                   ? t("people.no_filtered_results")
                   : t("people.empty")}
             </Text>
           )
         }
         renderItem={({ item }) => (
-          <TouchableOpacity
-            onPress={() =>
-              router.push(`/person/${encodeURIComponent(item.id)}` as never)
-            }
+          <View
             style={[
-              styles.card,
-              {
-                direction: "ltr",
-                backgroundColor: colors.card,
-                borderColor: colors.primary,
-                borderRadius: colors.cardRadius,
-              },
+              styles.directoryRow,
+              { flexDirection: isRTL ? "row-reverse" : "row" },
             ]}
-            testID={`person-card-${item.id}`}
-            accessibilityRole="button"
-            accessibilityLabel={`${item.name}, ${contactPhonePresentation(item.displayPhone, item.normalizedPhone)}`}
           >
-            <Text
+            <TouchableOpacity
+              onPress={() =>
+                router.push(`/person/${encodeURIComponent(item.id)}` as never)
+              }
               style={[
-                styles.name,
+                styles.card,
                 {
-                  color: colors.foreground,
-                  fontFamily: fonts.semiBold,
-                  textAlign: isRTL ? "right" : "left",
-                  writingDirection: isRTL ? "rtl" : "ltr",
+                  direction: "ltr",
+                  backgroundColor: colors.card,
+                  borderColor: theme.color.border,
+                  borderRadius: 0,
+                  flex: 1,
                 },
               ]}
+              testID={`person-card-${item.id}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.name}, ${contactPhonePresentation(item.displayPhone, item.normalizedPhone)}`}
             >
-              {item.name}
-            </Text>
-            <PhoneNumberText
-              style={{
-                color: colors.mutedForeground,
-                fontFamily: fonts.regular,
-                textAlign: isRTL ? "right" : "left",
-                writingDirection: isRTL ? "rtl" : "ltr",
-              }}
-            >
-              {contactPhonePresentation(
-                item.displayPhone,
-                item.normalizedPhone,
-              )}
-            </PhoneNumberText>
-            <Text
-              style={[
-                styles.classes,
-                {
-                  color: colors.primary,
-                  fontFamily: fonts.medium,
-                  textAlign: isRTL ? "right" : "left",
-                  writingDirection: isRTL ? "rtl" : "ltr",
-                },
-              ]}
-            >
-              {item.classifications
-                .map((value) =>
-                  t(`people.classification.${value}` as keyof Translations),
-                )
-                .join(" · ")}
-            </Text>
-            {(visibleActivityByPerson.get(item.id) ?? [])
-              .slice(0, 2)
-              .map((line) => (
-                <TouchableOpacity
-                  key={line.key}
-                  onPress={(event) => {
-                    event.stopPropagation();
-                    router.push(line.href as never);
-                  }}
-                  testID={`person-activity-${line.key}`}
-                  accessibilityRole="link"
-                >
-                  <Text
-                    style={{
-                      color: colors.foreground,
-                      fontFamily: fonts.regular,
-                      textAlign: isRTL ? "right" : "left",
-                      writingDirection: isRTL ? "rtl" : "ltr",
+              <PersonIdentity person={item} />
+              {(visibleActivityByPerson.get(item.id) ?? [])
+                .slice(0, 2)
+                .map((line) => (
+                  <TouchableOpacity
+                    key={line.key}
+                    onPress={(event) => {
+                      event.stopPropagation();
+                      router.push(line.href as never);
                     }}
+                    testID={`person-activity-${line.key}`}
+                    accessibilityRole="link"
                   >
-                    {line.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            {(visibleActivityByPerson.get(item.id)?.length ?? 0) > 2 ? (
-              <Text
-                style={{
-                  color: colors.mutedForeground,
-                  textAlign: isRTL ? "right" : "left",
-                  writingDirection: isRTL ? "rtl" : "ltr",
-                }}
-              >
-                {getPersonActivityMoreLabel(
-                  visibleActivityByPerson.get(item.id)!.length - 2,
-                  language,
-                )}
-              </Text>
-            ) : null}
-          </TouchableOpacity>
+                    <Text
+                      style={{
+                        color: colors.foreground,
+                        fontFamily: fonts.regular,
+                        textAlign: isRTL ? "right" : "left",
+                        writingDirection: isRTL ? "rtl" : "ltr",
+                      }}
+                    >
+                      {line.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              {(visibleActivityByPerson.get(item.id)?.length ?? 0) > 2 ? (
+                <Text
+                  style={{
+                    color: colors.mutedForeground,
+                    textAlign: isRTL ? "right" : "left",
+                    writingDirection: isRTL ? "rtl" : "ltr",
+                  }}
+                >
+                  {getPersonActivityMoreLabel(
+                    visibleActivityByPerson.get(item.id)!.length - 2,
+                    language,
+                  )}
+                </Text>
+              ) : null}
+            </TouchableOpacity>
+            <PeopleContactButton
+              label={t("people.call")}
+              testID={`person-call-${item.id}`}
+              onPress={() => {
+                setContactError("");
+                void Linking.openURL(`tel:${item.normalizedPhone}`).catch(() =>
+                  setContactError(
+                    language === "ar"
+                      ? "تعذّر فتح الاتصال. حاول مرة أخرى."
+                      : "Could not open the dialer. Try again.",
+                  ),
+                );
+              }}
+            />
+          </View>
         )}
       />
     </View>
@@ -558,8 +607,18 @@ export default function PeopleScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  directoryRow: {
+    direction: "ltr",
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: theme.color.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.color.border,
+    paddingHorizontal: theme.space.sm,
+    gap: theme.space.sm,
+  },
   list: { paddingHorizontal: 14, paddingTop: 4 },
-  card: { padding: 12, borderWidth: 1, marginBottom: 8, gap: 4 },
+  card: { padding: 12, borderWidth: 0, gap: 4 },
   name: { fontSize: 16 },
   classes: { marginTop: 4, fontSize: 13 },
   empty: { textAlign: "center", paddingTop: 60 },

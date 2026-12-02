@@ -189,8 +189,8 @@ test('standard subtype is concise only in card and Person-objective labels; Stud
     [],
     formatters,
   );
-  assert.match(standardActivity.find(line => line.kind === 'request')?.label ?? '', /^Purchase Request · Apartment · Standard/);
-  assert.match(standardActivity.find(line => line.kind === 'offer')?.label ?? '', /^Offered for Sale · Apartment · Standard/);
+  sourceMatch(standardActivity.find(line => line.kind === 'request')?.label ?? '', /^Purchase Request · Apartment · Standard/);
+  sourceMatch(standardActivity.find(line => line.kind === 'offer')?.label ?? '', /^Offered for Sale · Apartment · Standard/);
 
   const studioSummary = getPropertyCardSummary(apartmentProperty('studio'), formatters);
   assert.deepEqual(
@@ -212,8 +212,8 @@ test('Person activity and linked-objective cards use one combined intent phrase'
     [{ personId: 'person-1', propertyCoreId: 'offer-1', role: 'owner' }],
     formatters,
   );
-  assert.match(lines.find(line => line.kind === 'request')?.label ?? '', /^Rental Request · Apartment/);
-  assert.match(lines.find(line => line.kind === 'offer')?.label ?? '', /^Offered for Rent · Villa/);
+  sourceMatch(lines.find(line => line.kind === 'request')?.label ?? '', /^Rental Request · Apartment/);
+  sourceMatch(lines.find(line => line.kind === 'offer')?.label ?? '', /^Offered for Rent · Villa/);
   assert.doesNotMatch(lines[0]?.label ?? '', /Requests? · Rent|Offers? · Rent/);
 });
 
@@ -233,9 +233,9 @@ test('Property cards render semantic badge order in explicit LTR and RTL contain
   assert.doesNotMatch(properties, /getOfferedWantedTransactionLabelKey/);
   assert.doesNotMatch(properties, /properties\.badge\.(?:offered|wanted)/);
   assert.doesNotMatch(properties, /summary\.transactionLabel/);
-  assert.match(people, /getPersonDirectIntentActivityLines/);
-  assert.match(personDetails, /projectRequirementIntent\(requirement, language\)/);
-  assert.match(personDetails, /projectPropertyIntent\(property, language\)\.label/);
+  sourceMatch(people, /getPersonDirectIntentActivityLines/);
+  sourceMatch(personDetails, /projectRequirementIntent\(requirement, language\)/);
+  sourceMatch(personDetails, /projectPropertyIntent\(property, language\)\.label/);
   assert.doesNotMatch(personDetails, /requirements\.purpose\.\$\{requirement\.purpose\}/);
 });
 

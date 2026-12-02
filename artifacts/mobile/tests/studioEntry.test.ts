@@ -107,7 +107,7 @@ test('shared create and edit routes preserve exact context and keep Studio out o
 
 test('Apartment selection structurally enables Next before choosing a subtype', async () => {
   const propertyType = await source('../app/capture/property-type.tsx');
-  sourceMatch(propertyType, /disabled=\{!propertyType[\s\S]*?!mode/);
+  sourceMatch(propertyType, /disabled=\{[\s\S]*?!propertyType[\s\S]*?!mode/);
   sourceMatch(propertyType, /getPropertyFormRoute\(/);
   sourceDoesNotMatch(propertyType, /select-apartment-studio|select-apartment-standard/);
   sourceDoesNotMatch(propertyType, /propertyType === 'apartment' && !apartmentSubtype/);

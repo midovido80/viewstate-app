@@ -1,7 +1,17 @@
 import { Text } from "@/components/AppText";
 import { CompactDropdown } from "@/components/FormChoices";
+import {
+  pilot2Theme as theme,
+  pilot2Typography,
+} from "@/constants/pilot2Theme";
 import React, { useState } from "react";
-import { View, StyleSheet, ScrollView, TouchableOpacity, Modal } from "react-native";
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Modal,
+} from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useScreenInsets } from "@/hooks/useScreenInsets";
 import { useCapture } from "@/contexts/CaptureContext";
@@ -18,6 +28,7 @@ import {
 } from "@workspace/property-domain";
 import {
   getPropertyTypeChoices,
+  getBuiltPropertySector,
   canonicalPropertyTypeChoice,
   restorePropertyTypeChoice,
   getPropertyTypeChoiceLabel,
@@ -109,7 +120,15 @@ export default function PropertyTypeScreen() {
   const linkPersonId = firstParam(params.linkPersonId);
   const sourceRole = firstParam(params.sourceRole);
   const [sector, setSector] = useState<PropertySectorFilter>(
-    parsePropertySector(firstParam(params.sector)),
+    parsePropertySector(firstParam(params.sector)) !== "all"
+      ? parsePropertySector(firstParam(params.sector))
+      : rawMode === "wanted" && propertyType
+        ? (getBuiltPropertySector(
+            canonicalPropertyTypeChoice(propertyType).propertyType,
+            canonicalPropertyTypeChoice(propertyType).floorUse ??
+              firstParam(params.propertyUse),
+          ) ?? "all")
+        : "all",
   );
   const [selectedPropertyUse, setSelectedPropertyUse] = useState(
     parseFloorUse(firstParam(params.propertyUse)),
@@ -155,6 +174,7 @@ export default function PropertyTypeScreen() {
 
   const finishSelection = () => {
     if (
+      (mode === "wanted" && sector === "all") ||
       otherUseRequired ||
       !propertyType ||
       !visibleTypes.includes(propertyType) ||
@@ -296,76 +316,73 @@ export default function PropertyTypeScreen() {
           {t("propertyType.title")}
         </Text>
         <View style={{ gap: 12 }}>
-          {mode === "wanted"
-            ? (["residential", "commercial"] as const).map((group) => (
-                <View
-                  key={group}
-                  style={{
-                    gap: 8,
-                    padding: 14,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 14,
-                    backgroundColor: colors.card,
-                  }}
-                >
-                  <Text
-                    accessibilityRole="header"
+          {mode === "wanted" && (
+            <>
+              <View
+                style={{
+                  direction: "ltr",
+                  flexDirection: isRTL ? "row-reverse" : "row",
+                  gap: theme.space.sm,
+                }}
+              >
+                {(["residential", "commercial"] as const).map((group) => (
+                  <TouchableOpacity
+                    key={group}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: sector === group }}
+                    testID={`request-sector-${group}`}
+                    onPress={() => chooseSector(group)}
                     style={{
-                      fontFamily: fonts.bold,
-                      color: colors.foreground,
-                      textAlign: isRTL ? "right" : "left",
+                      flex: 1,
+                      minHeight: theme.size.touch,
+                      justifyContent: "center",
+                      alignItems: "center",
+                      borderRadius: theme.radius.control,
+                      backgroundColor:
+                        sector === group
+                          ? theme.color.primary
+                          : theme.color.primarySoft,
                     }}
                   >
-                    {group === "residential"
-                      ? language === "ar"
-                        ? "سكني"
-                        : "Residential"
-                      : language === "ar"
-                        ? "تجاري"
-                        : "Commercial"}
-                  </Text>
-                  {getPropertyTypeChoices(group, transaction).map((type) => (
-                    <SelectCard
-                      key={type}
-                      title={getPropertyTypeChoiceLabel(
-                        type,
-                        language,
-                        t(
-                          "propertyType." +
-                            canonicalPropertyTypeChoice(type).propertyType,
-                        ),
-                      )}
-                      selected={
-                        propertyType === type &&
-                        (sector === group ||
-                          (sector === "all" && type !== "other_built_property"))
-                      }
-                      testID={"select-type-" + type}
-                      onSelect={() => {
-                        setSector(group);
-                        setSelectedPropertyUse(group);
-                        choosePropertyType(type);
-                        router.setParams({ sector: group, propertyUse: group });
-                      }}
-                    />
-                  ))}
-                </View>
-              ))
-            : (["residential", "commercial"] as const).map((group) => (
+                    <Text
+                      style={[
+                        pilot2Typography(fonts).label,
+                        {
+                          color:
+                            sector === group
+                              ? theme.color.onPrimary
+                              : theme.color.text,
+                        },
+                      ]}
+                    >
+                      {group === "residential"
+                        ? language === "ar"
+                          ? "سكني"
+                          : "Residential"
+                        : language === "ar"
+                          ? "تجاري"
+                          : "Commercial"}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              {sector === "all" ? (
+                <Text
+                  style={{
+                    color: theme.color.muted,
+                    fontFamily: fonts.regular,
+                    textAlign: isRTL ? "right" : "left",
+                  }}
+                >
+                  {language === "ar"
+                    ? "اختر سكني أو تجاري لعرض أنواع العقارات."
+                    : "Choose Residential or Commercial to see property types."}
+                </Text>
+              ) : (
                 <CompactDropdown
-                  key={group}
-                  label={
-                    group === "residential"
-                      ? language === "ar"
-                        ? "سكني"
-                        : "Residential"
-                      : language === "ar"
-                        ? "تجاري"
-                        : "Commercial"
-                  }
-                  testID={`property-type-${group}`}
-                  options={getPropertyTypeChoices(group, transaction).map(
+                  label={language === "ar" ? "نوع العقار" : "Property type"}
+                  testID="request-property-type"
+                  options={getPropertyTypeChoices(sector, transaction).map(
                     (type) => ({
                       value: type,
                       testID: `select-type-${type}`,
@@ -376,21 +393,57 @@ export default function PropertyTypeScreen() {
                           `propertyType.${canonicalPropertyTypeChoice(type).propertyType}` as keyof Translations,
                         ),
                       ),
-                      selected:
-                        propertyType === type &&
-                        (sector === group ||
-                          (sector === "all" &&
-                            type !== "other_built_property")),
+                      selected: propertyType === type,
                     }),
                   )}
                   onSelect={(value) => {
-                    setSector(group);
-                    setSelectedPropertyUse(group);
+                    setSelectedPropertyUse(sector);
                     choosePropertyType(value as PropertyTypeChoice);
-                    router.setParams({ sector: group, propertyUse: group });
+                    router.setParams({ sector, propertyUse: sector });
                   }}
                 />
-              ))}
+              )}
+            </>
+          )}
+          {mode !== "wanted" &&
+            (["residential", "commercial"] as const).map((group) => (
+              <CompactDropdown
+                key={group}
+                label={
+                  group === "residential"
+                    ? language === "ar"
+                      ? "سكني"
+                      : "Residential"
+                    : language === "ar"
+                      ? "تجاري"
+                      : "Commercial"
+                }
+                testID={`property-type-${group}`}
+                options={getPropertyTypeChoices(group, transaction).map(
+                  (type) => ({
+                    value: type,
+                    testID: `select-type-${type}`,
+                    label: getPropertyTypeChoiceLabel(
+                      type,
+                      language,
+                      t(
+                        `propertyType.${canonicalPropertyTypeChoice(type).propertyType}` as keyof Translations,
+                      ),
+                    ),
+                    selected:
+                      propertyType === type &&
+                      (sector === group ||
+                        (sector === "all" && type !== "other_built_property")),
+                  }),
+                )}
+                onSelect={(value) => {
+                  setSector(group);
+                  setSelectedPropertyUse(group);
+                  choosePropertyType(value as PropertyTypeChoice);
+                  router.setParams({ sector: group, propertyUse: group });
+                }}
+              />
+            ))}
         </View>
         {mode === "offered" &&
         propertyType === "other_built_property" &&
@@ -478,6 +531,7 @@ export default function PropertyTypeScreen() {
           title={t("capture.next")}
           onPress={handleNext}
           disabled={
+            (mode === "wanted" && sector === "all") ||
             !propertyType ||
             !visibleTypes.includes(propertyType) ||
             (isFloor && !floorUse) ||
