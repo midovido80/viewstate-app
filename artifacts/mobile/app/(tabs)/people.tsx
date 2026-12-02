@@ -21,7 +21,7 @@ import { Feather } from "@expo/vector-icons";
 import { useScreenInsets } from "@/hooks/useScreenInsets";
 import { useColors } from "@/hooks/useColors";
 import { useI18n, Translations } from "@/contexts/I18nContext";
-import { Person } from "@/services/people";
+import { readPropertySourceSnapshot, type Person } from "@/services/people";
 
 import {
   formatPrice,
@@ -98,13 +98,15 @@ export default function PeopleScreen() {
         store.getPersonPropertyLinks(),
       ])
         .then(async ([all, properties, requirements, links]) => {
-          const sources = (
-            await Promise.all(
-              properties.map((property) =>
-                store.getPropertySource(property.core.id),
-              ),
-            )
-          ).filter((source) => source !== null);
+          const sourceReads = await readPropertySourceSnapshot(
+            store,
+            properties.map((property) => property.core.id),
+          );
+          if (sourceReads.some((read) => read.failed))
+            throw new Error("UNREADABLE_PROPERTY_SOURCE_STORAGE");
+          const sources = sourceReads.flatMap((read) =>
+            read.source ? [read.source] : [],
+          );
           const formatters = {
             language,
             translate: (key: string) => t(key as keyof Translations),

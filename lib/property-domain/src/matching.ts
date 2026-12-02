@@ -195,12 +195,8 @@ function price(property: Property): { amount: number; currencyCode: string } {
     : property.activeOffer.salePrice;
 }
 
-/** Identity gates only. Price/area flexibility belongs to the single evaluator below. */
-export function checkMatchEligibility(
-  requirement: SeekerRequirement,
-  candidate: MatchingPropertyCandidate,
-): MatchEligibilityResult {
-  const property = candidate.property;
+/** Availability exclusions shared by inventory lookups and scored matching. */
+export function matchingAvailabilityReasons(property: Property): string[] {
   const reasons: string[] = [];
   if (
     property.marketingStatus === "paused" ||
@@ -212,6 +208,16 @@ export function checkMatchEligibility(
     property.rentalAvailability === "rented"
   )
     reasons.push("rented");
+  return reasons;
+}
+
+/** Identity gates only. Price/area flexibility belongs to the single evaluator below. */
+export function checkMatchEligibility(
+  requirement: SeekerRequirement,
+  candidate: MatchingPropertyCandidate,
+): MatchEligibilityResult {
+  const property = candidate.property;
+  const reasons = matchingAvailabilityReasons(property);
   if (property.core.propertyType !== requirement.propertyType)
     reasons.push("property_type");
   if (

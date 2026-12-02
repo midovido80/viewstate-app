@@ -23,11 +23,11 @@ import { useI18n, type Translations } from "@/contexts/I18nContext";
 import { useColors } from "@/hooks/useColors";
 import {
   getSearchablePublicPropertyDescription,
-  searchGlobalDataWithMatchReasons,
+  createGlobalSearch,
   type GlobalSearchData,
   type SearchMatchReason,
 } from "@/services/globalSearch";
-import type { Person } from "@/services/people";
+import { readPropertySourceSnapshot, type Person } from "@/services/people";
 
 import {
   getWantedApartmentSubtypeLabel,
@@ -270,13 +270,9 @@ export default function GlobalSearchScreen() {
           (links) => ({ links, failed: false }),
           () => ({ links: [] as const, failed: true }),
         ),
-        Promise.all(
-          properties.map((property) =>
-            store.getPropertySource(property.core.id).then(
-              (source) => ({ source, failed: false }),
-              () => ({ source: null, failed: true }),
-            ),
-          ),
+        readPropertySourceSnapshot(
+          store,
+          properties.map((property) => property.core.id),
         ),
       ]);
       const peopleById = new Map(people.map((person) => [person.id, person]));
@@ -346,12 +342,13 @@ export default function GlobalSearchScreen() {
     }, [loadRecords]),
   );
 
+  const search = useMemo(
+    () => (state.status === "ready" ? createGlobalSearch(state.data) : null),
+    [state],
+  );
   const results = useMemo(
-    () =>
-      state.status === "ready"
-        ? searchGlobalDataWithMatchReasons(state.data, query)
-        : null,
-    [query, state],
+    () => (search ? search(query) : null),
+    [query, search],
   );
   const taskResults = useMemo(
     () =>
