@@ -113,8 +113,11 @@ export default function PropertiesScreen() {
     useState<PropertyInventoryTab>("properties");
   useEffect(() => {
     const tab = Array.isArray(requestedTab) ? requestedTab[0] : requestedTab;
-    if (tab === "requests" || tab === "properties") setInventoryTab(tab);
-  }, [requestedTab]);
+    if (tab === "requests" || tab === "properties") {
+      setInventoryTab(tab);
+      router.setParams({ tab: undefined });
+    }
+  }, [requestedTab, router]);
   useEffect(() => {
     if (highlightedId) setInventoryTab("properties");
   }, [store, highlightedId]);
