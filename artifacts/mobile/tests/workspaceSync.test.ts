@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { URL } from "node:url";
+import { createRequire } from "node:module";
+import { runInNewContext } from "node:vm";
 import "./platformModuleStubs.ts";
 import {
   mergeWorkspace,
@@ -343,6 +345,79 @@ test("cloud requests pin their owner-checked JWT in each request and classify te
     /CONNECTION_UNAVAILABLE/,
   );
 });
+test("cloud responses preserve Arabic JSON and binary media with the React Native fetch polyfill", async () => {
+  const nativeRequire = createRequire(
+    require.resolve("react-native/package.json"),
+  );
+  const exports: Record<string, unknown> = {};
+  class FileReaderBridge {
+    result: string | ArrayBuffer | null = null;
+    onload?: () => void;
+    readAsText(blob: Blob) {
+      void blob.text().then((value) => {
+        this.result = value;
+        this.onload?.();
+      });
+    }
+    readAsArrayBuffer(blob: Blob) {
+      void blob.arrayBuffer().then((value) => {
+        this.result = value;
+        this.onload?.();
+      });
+    }
+  }
+  runInNewContext(
+    await readFile(nativeRequire.resolve("whatwg-fetch"), "utf8"),
+    {
+      exports,
+      module: { exports },
+      Blob,
+      ArrayBuffer,
+      Uint8Array,
+      DataView,
+      FileReader: FileReaderBridge,
+    },
+  );
+  const NativeResponse = exports.Response as typeof Response;
+  assert.equal(typeof NativeResponse, "function");
+  const previous = globalThis.Response;
+  globalThis.Response = NativeResponse;
+  try {
+    const expected = {
+      name: "أحمد السالم",
+      notes: "شقة للإيجار",
+      area: "السالمية",
+    };
+    const bytes = new TextEncoder().encode(JSON.stringify(expected));
+    const request = createAccountCloudRequest(
+      { url: "https://synthetic.invalid", publishableKey: "public" },
+      async () => "synthetic",
+      () => {},
+      async () =>
+        new NativeResponse(bytes.buffer, {
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(await (await request("/synthetic")).json())),
+      expected,
+    );
+    const binary = new Uint8Array([0, 128, 255, 42]);
+    const download = createAccountCloudRequest(
+      { url: "https://synthetic.invalid", publishableKey: "public" },
+      async () => "synthetic",
+      () => {},
+      async () => new NativeResponse(binary.buffer),
+    );
+    assert.deepEqual(
+      new Uint8Array(await (await download("/media")).arrayBuffer()),
+      binary,
+    );
+  } finally {
+    globalThis.Response = previous;
+  }
+});
+
 test("cloud deadline rejects stalled headers and stalled bodies without retrying POST", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   for (const phase of ["headers", "body"] as const) {
@@ -366,7 +441,7 @@ test("cloud deadline rejects stalled headers and stalled bodies without retrying
         return {
           ok: true,
           status: 200,
-          arrayBuffer: () => {
+          blob: () => {
             announce();
             return new Promise(() => {});
           },
@@ -411,9 +486,9 @@ test("cloud buffers bytes and preserves allowed errors, empty replies and active
       ({
         ok: true,
         status: 200,
-        arrayBuffer: async () => {
+        blob: async () => {
           active = false;
-          return new ArrayBuffer(0);
+          return new Blob([]);
         },
       }) as Response,
   );

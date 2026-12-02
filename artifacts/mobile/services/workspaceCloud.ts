@@ -116,13 +116,13 @@ export function createAccountCloudRequest(
             throw error;
           }
           // cloud callers consume whole payloads; finish the body before releasing the deadline.
-          const bytes = await response.arrayBuffer();
+          const body = await response.blob();
           assertActive();
           return new Response(
             options.method === "HEAD" ||
               [204, 205, 304].includes(response.status)
               ? null
-              : bytes,
+              : body,
             {
               status: response.status,
               statusText: response.statusText,
