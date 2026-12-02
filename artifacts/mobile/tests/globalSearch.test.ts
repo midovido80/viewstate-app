@@ -11,6 +11,7 @@ import {
 import {
   searchGlobalData,
   searchGlobalDataWithMatchReasons,
+  createGlobalSearch,
   searchTerms,
 } from "../services/globalSearch.ts";
 import { createPerson, personMatchesSearch } from "../services/people.ts";
@@ -786,7 +787,10 @@ test("search screen distinguishes an empty local database from a query with no h
     /matchReasonLabel\(results\.why\.requirements\.get\(requirement\.id\)!, t\)/,
   );
   sourceMatch(screen, /store\.getPersonPropertyLinks\(\)/);
-  sourceMatch(screen, /store\.getPropertySource\(property\.core\.id\)/);
+  sourceMatch(
+    screen,
+    /readPropertySourceSnapshot\(store, properties\.map\(property => property\.core\.id\)\)/,
+  );
   sourceMatch(screen, /linkedPeopleUnavailable[\s\S]*?search\.load_failed/);
   sourceMatch(screen, /testID="search-partial-results"/);
   const translations = await readFile("contexts/I18nContext.tsx", "utf8");
@@ -942,5 +946,64 @@ test("global search combines a saved area with property and requirement specific
       (item) => item.requirement.id,
     ),
     [requirement.id],
+  );
+});
+
+test("prepared search reuses one loaded snapshot across query changes without changing ranking or privacy", () => {
+  const sourcePerson = createPerson({
+    id: "linked",
+    name: "Synthetic Broker",
+    displayPhone: "59999999",
+    classifications: ["broker"],
+  });
+  const inventory = {
+    ...data,
+    linkedPeopleByProperty: new Map([["property-1", [sourcePerson]]]),
+  };
+  const search = createGlobalSearch(inventory);
+  for (const query of [
+    "Ahmed ٥٥٥٠",
+    "شقة السالميّة",
+    "APARTMENT",
+    "rent",
+    "دلال",
+    "Synthetic Broker",
+    "never-find-this-private-note",
+    "عقار غير موجود",
+    "",
+    "شقة السالميّة",
+  ]) {
+    assert.deepEqual(
+      search(query),
+      searchGlobalDataWithMatchReasons(inventory, query),
+      query,
+    );
+  }
+  assert.deepEqual(
+    search("شقة السالميّة").properties.map((item) => item.core.id),
+    ["property-1"],
+  );
+  assert.deepEqual(
+    search("Synthetic Broker").properties.map((item) => item.core.id),
+    ["property-1"],
+  );
+  assert.equal(
+    search("APARTMENT").why.properties.get("property-1")?.kind,
+    "exact",
+  );
+  assert.deepEqual(search("never-find-this-private-note").properties, []);
+  const renamed = { ...firstPerson, name: "Updated identity" };
+  const changed = createGlobalSearch({
+    ...inventory,
+    people: [renamed, secondPerson],
+  });
+  assert.deepEqual(changed("Ahmed").people, []);
+  assert.deepEqual(
+    changed("Updated identity").people.map((person) => person.id),
+    [firstPerson.id],
+  );
+  assert.deepEqual(
+    search("Ahmed").people.map((person) => person.id),
+    [firstPerson.id],
   );
 });

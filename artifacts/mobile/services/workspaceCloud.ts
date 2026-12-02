@@ -78,32 +78,59 @@ export function createAccountCloudRequest(
     const accessToken = await token();
     assertActive();
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new AccountConnectionError());
+      }, 12000);
+    });
     try {
-      const response = await fetcher(config.url.replace(/\/$/, "") + path, {
-        method: options.method ?? "GET",
-        headers: {
-          apikey: config.publishableKey,
-          Authorization: `Bearer ${accessToken}`,
-          ...(options.body !== undefined
-            ? { "Content-Type": options.contentType ?? "application/json" }
-            : {}),
-        },
-        body: options.body,
-        signal: controller.signal,
-      });
-      assertActive();
-      if (!response.ok && !options.allowedStatus?.includes(response.status)) {
-        if (
-          response.status === 408 ||
-          response.status === 429 ||
-          response.status >= 500
-        )
-          throw new AccountConnectionError();
-        const error = new Error(`SYNC_HTTP_${response.status}`);
-        throw error;
-      }
-      return response;
+      return await Promise.race([
+        deadline,
+        (async () => {
+          const response = await fetcher(config.url.replace(/\/$/, "") + path, {
+            method: options.method ?? "GET",
+            headers: {
+              apikey: config.publishableKey,
+              Authorization: `Bearer ${accessToken}`,
+              ...(options.body !== undefined
+                ? { "Content-Type": options.contentType ?? "application/json" }
+                : {}),
+            },
+            body: options.body,
+            signal: controller.signal,
+          });
+          assertActive();
+          if (
+            !response.ok &&
+            !options.allowedStatus?.includes(response.status)
+          ) {
+            if (
+              response.status === 408 ||
+              response.status === 429 ||
+              response.status >= 500
+            )
+              throw new AccountConnectionError();
+            const error = new Error(`SYNC_HTTP_${response.status}`);
+            throw error;
+          }
+          // cloud callers consume whole payloads; finish the body before releasing the deadline.
+          const body = await response.blob();
+          assertActive();
+          return new Response(
+            options.method === "HEAD" ||
+              [204, 205, 304].includes(response.status)
+              ? null
+              : body,
+            {
+              status: response.status,
+              statusText: response.statusText,
+              headers: response.headers,
+            },
+          );
+        })(),
+      ]);
     } catch (error) {
       assertActive();
       if (error instanceof TypeError || (error as Error).name === "AbortError")
@@ -111,6 +138,7 @@ export function createAccountCloudRequest(
       throw error;
     } finally {
       clearTimeout(timer);
+      controller.abort();
     }
   };
 }

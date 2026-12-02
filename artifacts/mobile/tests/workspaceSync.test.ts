@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { URL } from "node:url";
+import { createRequire } from "node:module";
+import { runInNewContext } from "node:vm";
 import "./platformModuleStubs.ts";
 import {
   mergeWorkspace,
@@ -343,6 +345,156 @@ test("cloud requests pin their owner-checked JWT in each request and classify te
     /CONNECTION_UNAVAILABLE/,
   );
 });
+test("cloud responses preserve Arabic JSON and binary media with the React Native fetch polyfill", async () => {
+  const nativeRequire = createRequire(
+    require.resolve("react-native/package.json"),
+  );
+  const exports: Record<string, unknown> = {};
+  class FileReaderBridge {
+    result: string | ArrayBuffer | null = null;
+    onload?: () => void;
+    readAsText(blob: Blob) {
+      void blob.text().then((value) => {
+        this.result = value;
+        this.onload?.();
+      });
+    }
+    readAsArrayBuffer(blob: Blob) {
+      void blob.arrayBuffer().then((value) => {
+        this.result = value;
+        this.onload?.();
+      });
+    }
+  }
+  runInNewContext(
+    await readFile(nativeRequire.resolve("whatwg-fetch"), "utf8"),
+    {
+      exports,
+      module: { exports },
+      Blob,
+      ArrayBuffer,
+      Uint8Array,
+      DataView,
+      FileReader: FileReaderBridge,
+    },
+  );
+  const NativeResponse = exports.Response as typeof Response;
+  assert.equal(typeof NativeResponse, "function");
+  const previous = globalThis.Response;
+  globalThis.Response = NativeResponse;
+  try {
+    const expected = {
+      name: "أحمد السالم",
+      notes: "شقة للإيجار",
+      area: "السالمية",
+    };
+    const bytes = new TextEncoder().encode(JSON.stringify(expected));
+    const request = createAccountCloudRequest(
+      { url: "https://synthetic.invalid", publishableKey: "public" },
+      async () => "synthetic",
+      () => {},
+      async () =>
+        new NativeResponse(bytes.buffer, {
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(await (await request("/synthetic")).json())),
+      expected,
+    );
+    const binary = new Uint8Array([0, 128, 255, 42]);
+    const download = createAccountCloudRequest(
+      { url: "https://synthetic.invalid", publishableKey: "public" },
+      async () => "synthetic",
+      () => {},
+      async () => new NativeResponse(binary.buffer),
+    );
+    assert.deepEqual(
+      new Uint8Array(await (await download("/media")).arrayBuffer()),
+      binary,
+    );
+  } finally {
+    globalThis.Response = previous;
+  }
+});
+
+test("cloud deadline rejects stalled headers and stalled bodies without retrying POST", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const phase of ["headers", "body"] as const) {
+    let announce: () => void = () => {};
+    const started = new Promise<void>((resolve) => {
+      announce = resolve;
+    });
+    let calls = 0;
+    let signal: AbortSignal | undefined;
+    const request = createAccountCloudRequest(
+      { url: "https://synthetic.invalid", publishableKey: "public" },
+      async () => "synthetic",
+      () => {},
+      (async (_url, options) => {
+        calls++;
+        signal = options?.signal as AbortSignal;
+        if (phase === "headers") {
+          announce();
+          return new Promise(() => {});
+        }
+        return {
+          ok: true,
+          status: 200,
+          blob: () => {
+            announce();
+            return new Promise(() => {});
+          },
+        } as Response;
+      }) as typeof fetch,
+    );
+    const pending = request("/synthetic", { method: "POST", body: "{}" });
+    const rejected = assert.rejects(pending, /CONNECTION_UNAVAILABLE/);
+    await started;
+    t.mock.timers.tick(12000);
+    await rejected;
+    assert.equal(signal?.aborted, true);
+    assert.equal(calls, 1);
+  }
+});
+
+test("cloud buffers bytes and preserves allowed errors, empty replies and active-owner checks", async () => {
+  for (const status of [200, 204, 400]) {
+    const request = createAccountCloudRequest(
+      { url: "https://synthetic.invalid", publishableKey: "public" },
+      async () => "synthetic",
+      () => {},
+      async () =>
+        new Response(status === 204 ? null : '{"value":1}', {
+          status,
+          headers: { "x-fixture": "yes" },
+        }),
+    );
+    const response = await request("/synthetic", { allowedStatus: [400] });
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get("x-fixture"), "yes");
+    assert.equal(await response.text(), status === 204 ? "" : '{"value":1}');
+  }
+  let active = true;
+  const request = createAccountCloudRequest(
+    { url: "https://synthetic.invalid", publishableKey: "public" },
+    async () => "synthetic",
+    () => {
+      if (!active) throw new Error("SCOPE_EXPIRED");
+    },
+    async () =>
+      ({
+        ok: true,
+        status: 200,
+        blob: async () => {
+          active = false;
+          return new Blob([]);
+        },
+      }) as Response,
+  );
+  await assert.rejects(request("/synthetic"), /SCOPE_EXPIRED/);
+});
+
 const property: Property = {
   core: {
     id: "property-a",
@@ -519,9 +671,24 @@ test("late profile synchronization cannot overwrite a newer offline edit or resu
 });
 
 test("workspace sync only uses browser online events on web", async () => {
-  const connection = await readFile(new URL("../components/account/WorkspaceConnection.tsx", import.meta.url), "utf8");
-  assert.match(connection, /Platform\.OS === "web" && typeof window !== "undefined" \? window : null/);
-  assert.match(connection, /browserWindow\?\.addEventListener\("online", schedule\)/);
-  assert.match(connection, /browserWindow\?\.removeEventListener\("online", schedule\)/);
-  assert.match(connection, /AppState\.addEventListener\("change", \(state\) => \{\s*if \(state === "active"\) schedule\(\)/);
+  const connection = await readFile(
+    new URL("../components/account/WorkspaceConnection.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    connection,
+    /Platform\.OS === "web" && typeof window !== "undefined" \? window : null/,
+  );
+  assert.match(
+    connection,
+    /browserWindow\?\.addEventListener\("online", schedule\)/,
+  );
+  assert.match(
+    connection,
+    /browserWindow\?\.removeEventListener\("online", schedule\)/,
+  );
+  assert.match(
+    connection,
+    /AppState\.addEventListener\("change", \(state\) => \{\s*if \(state === "active"\) schedule\(\)/,
+  );
 });
