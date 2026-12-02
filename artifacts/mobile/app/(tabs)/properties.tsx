@@ -88,7 +88,8 @@ export default function PropertiesScreen() {
   const { store } = useUserData();
   const account = useRealAccount();
   const router = useRouter();
-  const { highlight } = useLocalSearchParams<{
+  const { highlight, tab: requestedTab } = useLocalSearchParams<{
+    tab?: string | string[];
     highlight?: string | string[];
   }>();
   const highlightedId = Array.isArray(highlight) ? highlight[0] : highlight;
@@ -110,6 +111,10 @@ export default function PropertiesScreen() {
   const [sharingProperty, setSharingProperty] = useState<Property | null>(null);
   const [inventoryTab, setInventoryTab] =
     useState<PropertyInventoryTab>("properties");
+  useEffect(() => {
+    const tab = Array.isArray(requestedTab) ? requestedTab[0] : requestedTab;
+    if (tab === "requests" || tab === "properties") setInventoryTab(tab);
+  }, [requestedTab]);
   useEffect(() => {
     if (highlightedId) setInventoryTab("properties");
   }, [store, highlightedId]);

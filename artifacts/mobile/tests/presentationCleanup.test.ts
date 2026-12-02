@@ -1,3 +1,4 @@
+import { sourceMatch } from "./sourceAssertions";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -73,18 +74,18 @@ test("Details and Person presentation hide technical identities and consolidate 
 
   assert.doesNotMatch(requirementView, /requirement-details-id/);
   assert.doesNotMatch(personView, /toEnglishDigits\(property\.core\.id\)/);
-  assert.match(personView, /const sourcedOnly = sourced\.filter/);
-  assert.match(personView, /const source = sourced\.find/);
-  assert.match(personView, /sourcedOnly\.map/);
-  assert.match(personView, /placeholder=\{t\('common\.search'\)\}/);
-  assert.match(personView, /accessibilityState=\{\{ checked:/);
-  assert.match(
+  sourceMatch(personView, /const sourcedOnly = sourced\.filter/);
+  sourceMatch(personView, /const source = sourced\.find/);
+  sourceMatch(personView, /sourcedOnly\.map/);
+  sourceMatch(personView, /placeholder=\{t\('common\.search'\)\}/);
+  sourceMatch(personView, /accessibilityState=\{\{ checked:/);
+  sourceMatch(
     personView,
     /const selected = selectedProperty\?\.core\.id === property\.core\.id/,
   );
-  assert.match(
+  sourceMatch(
     personView,
-    /backgroundColor: selected \? '#EFF6FF' : colors\.card/,
+    /backgroundColor:\s*selected\s*\? theme\.color\.match\s*:\s*colors\.card/,
   );
 });
 
@@ -94,16 +95,16 @@ test("Map and edit-route presentation avoid false errors and technical route hea
     readSource("../app/_layout.tsx"),
   ]);
 
-  assert.match(
+  sourceMatch(
     propertyView,
     /\{\(detailMapsHref \|\| property\.locationEnrichment\?\.coordinates\) \? \(/,
   );
-  assert.match(propertyView, /\{mapsActionError \? \(/);
+  sourceMatch(propertyView, /\{mapsActionError \? \(/);
   assert.doesNotMatch(
     propertyView,
     /Platform\.OS === 'web' && !detailMapsHref/,
   );
-  assert.match(
+  sourceMatch(
     layout,
     /name="property\/\[propertyCoreId\]\/edit" options=\{\{ headerShown: false \}\}/,
   );

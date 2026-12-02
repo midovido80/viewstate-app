@@ -215,7 +215,9 @@ const flowContext = {
 test('production property type route enables Apartment Next and opens subtype selector with context', async () => {
   const route = await import('../app/capture/property-type.tsx');
   const harness = routeHarness(flowContext);
-  const screen = renderRoute(route, harness);
+  let screen = renderRoute(route, harness);
+  (findByTestId(screen, 'request-sector-residential').props.onPress as () => void)();
+  screen = renderRoute(route, harness);
 
   (findByTestId(screen, 'select-type-apartment').props.onSelect as () => void)();
   const afterApartmentTap = renderRoute(route, harness);
@@ -256,8 +258,10 @@ test('production Wanted chooser requires an explicit Rent or Buy choice and keep
     });
 
     const propertyHarness = routeHarness({ mode: 'wanted', transaction, seekerId });
-    const propertyScreen = renderRoute(propertyTypeRoute, propertyHarness);
+    let propertyScreen = renderRoute(propertyTypeRoute, propertyHarness);
     assert.equal(findByTestId(propertyScreen, 'btn-next').props.disabled, true);
+    (findByTestId(propertyScreen, 'request-sector-residential').props.onPress as () => void)();
+    propertyScreen = renderRoute(propertyTypeRoute, propertyHarness);
     (findByTestId(propertyScreen, 'select-type-apartment').props.onSelect as () => void)();
     (findByTestId(renderRoute(propertyTypeRoute, propertyHarness), 'btn-next').props.onPress as () => void)();
     assert.deepEqual(propertyHarness.pushes[0], {
@@ -310,7 +314,9 @@ test('production wanted property type has no inherited draft type or transaction
   harness.capture.draft = { propertyType: 'villa', transaction: 'rent' };
   const screen = renderRoute(route, harness);
   assert.equal(findByTestId(screen, 'btn-next').props.disabled, true);
-  assert.equal(findByTestId(screen, 'select-type-villa').props.selected, false);
+  assert.throws(() => findByTestId(screen, 'select-type-villa'));
+  (findByTestId(screen, 'request-sector-residential').props.onPress as () => void)();
+  assert.equal(findByTestId(renderRoute(route, harness), 'select-type-villa').props.selected, false);
 });
 
 test('production subtype route sends Studio to dedicated capture and preserves Person context on Back', async () => {
@@ -461,8 +467,15 @@ test('production All exposes both named Floor choices and opens the correct form
   for (const mode of ['offered', 'wanted']) for (const transaction of ['sale', 'rent']) for (const use of ['residential', 'commercial']) {
     const harness = routeHarness({ mode, transaction });
     let screen = renderRoute(route, harness);
-    findByTestId(screen, 'select-type-residential_floor');
-    findByTestId(screen, 'select-type-commercial_floor');
+    if (mode === 'wanted') {
+      assert.throws(() => findByTestId(screen, 'select-type-residential_floor'));
+      (findByTestId(screen, `request-sector-${use}`).props.onPress as () => void)();
+      screen = renderRoute(route, harness);
+      assert.throws(() => findByTestId(screen, `select-type-${use === 'residential' ? 'commercial' : 'residential'}_floor`));
+    } else {
+      findByTestId(screen, 'select-type-residential_floor');
+      findByTestId(screen, 'select-type-commercial_floor');
+    }
     assert.throws(() => findByTestId(screen, 'select-type-floor'));
     (findByTestId(screen, `select-type-${use}_floor`).props.onSelect as () => void)();
     screen = renderRoute(route, harness);
@@ -492,6 +505,7 @@ test('production selector restores the exact named Floor from canonical Back par
 test('production direct Duplex bypasses the Apartment subtype page', async () => {
   const route = await import('../app/capture/property-type.tsx');
   const harness = routeHarness(flowContext);
+  (findByTestId(renderRoute(route, harness), 'request-sector-residential').props.onPress as () => void)();
   (findByTestId(renderRoute(route, harness), 'select-type-duplex').props.onSelect as () => void)();
   (findByTestId(renderRoute(route, harness), 'btn-next').props.onPress as () => void)();
   assert.equal(harness.pushes[0].pathname, '/requirement/new');
@@ -514,32 +528,29 @@ test('production sector Floor transition preserves the old draft until confirmat
   assert.equal(harness.pushes[0].pathname, '/capture');
 });
 
- test('Wanted shows two visible type groups, Offered retains grouped dropdowns, and commercial complex cannot be newly rented', async () => {
+test('Wanted filters property types after explicit sector selection; Offered keeps its grouped dropdowns', async () => {
  const route=await import('../app/capture/property-type.tsx');
  for(const mode of ['offered','wanted']) {
-  const harness=routeHarness({mode,transaction:'rent'});const screen=renderRoute(route,harness);
+  const harness=routeHarness({mode,transaction:'rent'});let screen=renderRoute(route,harness);
   if (mode === 'wanted') {
-   assert.throws(() => findByType(screen, 'CompactDropdown'));
-   assert.ok(findByType(screen, 'SelectCard'));
-   const headings: unknown[] = [];
-   const visit = (node: any) => {
-     if (Array.isArray(node)) { node.forEach(visit); return; }
-     if (!node?.props) return;
-     if (node.props.accessibilityRole === 'header') headings.push(node.props.children);
-     visit(node.props.children);
-   };
-   visit(screen);
-   assert.deepEqual(headings.flat(Infinity), ['Residential', 'Commercial']);
-   assert.throws(() => findByTestId(screen, 'property-type-residential'));
+    assert.equal(findByTestId(screen,'btn-next').props.disabled,true);
+    assert.throws(()=>findByTestId(screen,'request-property-type'));
+    (findByTestId(screen,'request-sector-residential').props.onPress as ()=>void)();
+    screen=renderRoute(route,harness);
+    assert.ok(findByTestId(screen,'request-property-type'));
+    assert.throws(()=>findByTestId(screen,'select-type-shop'));
   } else {
-   assert.ok(findByTestId(screen,'property-type-residential'));
-   assert.ok(findByTestId(screen,'property-type-commercial'));
+    assert.ok(findByTestId(screen,'property-type-residential'));
+    assert.ok(findByTestId(screen,'property-type-commercial'));
   }
-  assert.throws(()=>findByTestId(screen,'select-type-commercial_complex'));
   (findByTestId(screen,'select-type-villa').props.onSelect as ()=>void)();
-  (findByTestId(renderRoute(route,harness),'select-type-shop').props.onSelect as ()=>void)();
-  assert.equal(findByTestId(renderRoute(route,harness),'select-type-villa').props.selected,false);
+  if (mode === 'wanted') (findByTestId(renderRoute(route,harness),'request-sector-commercial').props.onPress as ()=>void)();
+  screen=renderRoute(route,harness);
+  assert.throws(()=>findByTestId(screen,'select-type-commercial_complex'));
+  (findByTestId(screen,'select-type-shop').props.onSelect as ()=>void)();
   assert.equal(findByTestId(renderRoute(route,harness),'select-type-shop').props.selected,true);
+  if(mode==='wanted') assert.throws(()=>findByTestId(renderRoute(route,harness),'select-type-villa'));
  }
- const sale=routeHarness({mode:'offered',transaction:'sale'});assert.ok(findByTestId(renderRoute(route,sale),'select-type-commercial_complex'));
- });
+ const sale=routeHarness({mode:'offered',transaction:'sale'});
+ assert.ok(findByTestId(renderRoute(route,sale),'select-type-commercial_complex'));
+});

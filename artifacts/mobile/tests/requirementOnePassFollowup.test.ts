@@ -51,7 +51,7 @@ test("Requirement explicit catalog entry begins with basics before specification
   sourceMatch(route, /setStep\(startsAtSpecifications \? 4 : 0\)/);
   sourceMatch(
     route,
-    /step === 4 &&[\s\S]*?requirement-all-kuwait[\s\S]*?requirement-budget-max/,
+    /step === 4 &&[\s\S]*?requirement-all-kuwait[\s\S]*?<RequestBudgetFields/,
   );
   sourceMatch(route, /step === 3 && \(?\s*<View testID="requirement-core-step">/);
   sourceMatch(

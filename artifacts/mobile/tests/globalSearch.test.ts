@@ -913,7 +913,7 @@ test("People cards render only two activity lines, navigate exact children witho
     /store\.getProperties\(\), store\.getRequirements\(\),\s*store\.getPersonPropertyLinks\(\)/,
   );
   sourceMatch(screen, /setActivityByPerson\(activity\)/);
-  sourceMatch(screen, /\[store, t, language\]\)/);
+  sourceMatch(screen, /\[store, t, language, retry\]\)/);
   sourceDoesNotMatch(screen, /privateNotes|item\.notes|person\.notes/);
 });
 test("global search combines a saved area with property and requirement specifications", () => {

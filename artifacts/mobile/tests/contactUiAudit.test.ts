@@ -44,29 +44,30 @@ test("Country search matches localized names, ISO codes and international dial c
 });
 
 test("Contact picker handles the first tap with the keyboard open and shares the saved number formatter", async () => {
-  const [importer, people, person] = await Promise.all([
+  const [importer, people, person, identity] = await Promise.all([
     readFile(
       new URL("../components/BatchContactImportModal.tsx", import.meta.url),
       "utf8",
     ),
     readFile(new URL("../app/(tabs)/people.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/person/[personId].tsx", import.meta.url), "utf8"),
+    readFile(new URL("../components/people/PeopleIdentity.tsx", import.meta.url), "utf8"),
   ]);
-  assert.match(
+  sourceMatch(
     importer,
     /data=\{filtered\}\s+keyboardShouldPersistTaps="handled"/,
   );
-  assert.match(
+  sourceMatch(
     importer,
     /contactPhonePresentation\(raw, resolved\.normalizedPhone\)/,
   );
-  assert.match(importer, /entries\.length === 1 && result\.imported === 1/);
+  sourceMatch(importer, /entries\.length === 1 && result\.imported === 1/);
   sourceMatch(
     people,
     /contactPhonePresentation\(item\.displayPhone, item\.normalizedPhone\)/,
   );
-  assert.match(
-    person,
+  sourceMatch(
+    identity,
     /contactPhonePresentation\(person\.displayPhone, person\.normalizedPhone\)/,
   );
 });
@@ -79,11 +80,11 @@ test("Matching hides result layouts until there are results, and circle actions 
       "utf8",
     ),
   ]);
-  assert.match(
+  sourceMatch(
     match,
     /!loading && resultGroups && !activeUnlinked && savedResults/,
   );
-  assert.match(match, /completedEmpty && <View/);
+  sourceMatch(match, /completedEmpty && <View/);
   sourceMatch(
     circle,
     /<Modal\s+visible=\{tools !== null && tools !== 'invite' && detail === null\}/,

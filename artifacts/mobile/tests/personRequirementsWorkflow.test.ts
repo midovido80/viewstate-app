@@ -250,7 +250,7 @@ test('Requirement save serializes direct invocations while preserving sequential
   sourceDoesNotMatch(person, /person-saved-add-requirement|person-add-requirement/);
   sourceMatch(person, /testID="person-primary-action"/);
   sourceMatch(person, /getPersonWantedRequirementRoute\(person\.id\)/);
-  sourceMatch(person, /requirements\.map\(requirement/);
+  sourceMatch(person, /requirements\.map\(\(?requirement/);
   sourceMatch(person, /testID=\{`requirement-edit-\$\{requirement\.id\}`\}/);
 });
 
@@ -295,7 +295,7 @@ test('Person and Requirement navigation keep normal history and provide bounded 
    sourceMatch(requirement, /<TouchableOpacity onPress=\{\(\) =>/);
 });
 
-test('People list relies on Global Search and distinguishes an empty database from filtered results', async () => {
+test('People list supports local name/phone search and distinguishes an empty database from filtered results', async () => {
   const [people, strings] = await Promise.all([
     readFile('app/(tabs)/people.tsx', 'utf8'),
     readFile('contexts/I18nContext.tsx', 'utf8'),
@@ -303,7 +303,7 @@ test('People list relies on Global Search and distinguishes an empty database fr
   sourceMatch(people, /store\.getPeople\(\)/);
   sourceDoesNotMatch(people, /store\.searchPeople|<TextInput/);
   sourceMatch(people, /setTotalPeople\(all\.length\)/);
-  sourceMatch(people, /hasActivePeopleFilters\s*\?\s*t\('people\.no_filtered_results'\)/);
+  sourceMatch(people, /hasActivePeopleFilters \|\| query\.trim\(\) \|\| group !== 'all' \? t\('people\.no_filtered_results'\)/);
   sourceMatch(people, /testID=\{totalPeople === 0 \? 'people-empty' : 'people-no-filter-results'\}/);
   sourceMatch(strings, /'people\.search': 'Search People by name or phone/);
   sourceMatch(strings, /'people\.no_search_results': 'No People match this name or phone search/);
