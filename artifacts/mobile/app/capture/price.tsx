@@ -1,4 +1,7 @@
 import { Text } from "@/components/AppText";
+import { useVoiceCaptureScreen } from '@/hooks/useVoiceCaptureScreen';
+import { normalizeVoiceText } from '@/services/voiceCapture';
+import { getSelectableKuwaitAreas } from '@/constants/kuwait-areas';
 import {
   capturePriceText,
   capturePriceChange,
@@ -40,7 +43,7 @@ export default function PriceScreen() {
   }>();
   const colors = useColors();
   const insets = useScreenInsets();
-  const { draft, updateDraft, captureDetails, updateCaptureDetails, isReady } =
+  const { draft, updateDraft, captureDetails, updateCaptureDetails, isReady, saveRecoveryStatus } =
     useCapture();
   const { t, isRTL, fonts, language } = useI18n();
 
@@ -116,6 +119,86 @@ export default function PriceScreen() {
       },
     } as never);
   };
+
+  const voiceReady =
+    isReady &&
+    saveRecoveryStatus === "none" &&
+    draft.propertyType === "apartment" &&
+    (draft.apartmentSubtype === "standard_apartment" ||
+      apartmentSubtype === "standard");
+  useVoiceCaptureScreen({
+    key: "capture-price",
+    prompt: voiceReady
+      ? "قل المنطقة ثم اسمها، مثل المنطقة سلوى. قل السعر ثم الرقم، مثل السعر أربعمائة وخمسين. القطعة اختيارية. للإيجار قل شهري أو يومي أو سنوي. قل معاينة بعد إدخال البيانات."
+      : "إدخال البيانات بالصوت في التجربة متاح للشقة العادية المعروضة فقط. تابع النموذج يدويًا.",
+    fields: voiceReady
+      ? [
+          {
+            names: ["المنطقة", "منطقة"],
+            set: (value) => {
+              const matches = getSelectableKuwaitAreas().filter(
+                (area) =>
+                  normalizeVoiceText(area.ar) === normalizeVoiceText(value),
+              );
+              if (matches.length !== 1)
+                return "لم أجد منطقة مطابقة. قل الاسم كما يظهر في قائمة المناطق.";
+              return updateDraft({ locationAreaId: matches[0].id })
+                ? `تم اختيار المنطقة ${matches[0].ar}.`
+                : "تعذّر تعديل المنطقة.";
+            },
+          },
+          {
+            names: ["السعر", "سعر", "الإيجار"],
+            numeric: true,
+            set: (value) => {
+              const change = capturePriceChange(draft.transaction, value);
+              if (
+                !updateDraft(change.draft) ||
+                !updateCaptureDetails(change.details)
+              )
+                return "تعذّر تعديل السعر. راجع النموذج.";
+              return `تم إدخال السعر ${value} دينار. راجعه قبل الحفظ.`;
+            },
+          },
+          {
+            names: ["القطعة", "قطعة"],
+            numeric: true,
+            set: (value) =>
+              updateDraft({ block: value })
+                ? `تم إدخال القطعة ${value}.`
+                : "تعذّر تعديل القطعة.",
+          },
+        ]
+      : [],
+    actions: !voiceReady
+      ? []
+      : [
+          ...(!isSale
+            ? (
+                [
+                  ["daily", "يومي"],
+                  ["monthly", "شهري"],
+                  ["yearly", "سنوي"],
+                ] as const
+              ).map(([value, label]) => ({
+                phrases: [label, label + "ا"],
+                run: () =>
+                  updateDraft({ rentalPeriodId: value })
+                    ? `تم اختيار الإيجار ${label}.`
+                    : "تعذّر تعديل مدة الإيجار.",
+              }))
+            : []),
+          {
+            phrases: ["معاينة", "التالي", "مراجعة"],
+            run: () => {
+              handleNext();
+              return !draft.locationAreaId || !isValid
+                ? "أكمل المنطقة والسعر الصحيحين أولًا، ثم قل معاينة."
+                : "طلبت الانتقال لمراجعة البيانات قبل الحفظ.";
+            },
+          },
+        ],
+  });
 
   return (
     <RequiredFormProvider value={requiredForm}>

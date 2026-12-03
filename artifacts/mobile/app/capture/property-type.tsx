@@ -1,4 +1,5 @@
 import { Text } from "@/components/AppText";
+import { useVoiceCaptureScreen } from '@/hooks/useVoiceCaptureScreen';
 import { CompactDropdown } from "@/components/FormChoices";
 import {
   pilot2Theme as theme,
@@ -298,6 +299,58 @@ export default function PropertyTypeScreen() {
     }
     finishSelection();
   };
+
+  useVoiceCaptureScreen({
+    key: "capture-property-type",
+    prompt:
+      "قل سكني أو تجاري، ثم اسم النوع مثل شقة، ثم التالي. التجربة تكمل إدخال بيانات الشقة العادية؛ بقية النماذج متاحة يدويًا.",
+    actions: floorConfirmation
+      ? []
+      : [
+          ...(["residential", "commercial"] as const).map((group) => ({
+            phrases: group === "residential" ? ["سكني"] : ["تجاري"],
+            run: () => {
+              if (sector !== group) chooseSector(group);
+              return "اختر اسم نوع العقار، مثل شقة. ثم قل التالي.";
+            },
+          })),
+          ...(sector === "all"
+            ? []
+            : getPropertyTypeChoices(sector, transaction).map((type) => ({
+                phrases: [
+                  getPropertyTypeChoiceLabel(
+                    type,
+                    "ar",
+                    t(
+                      `propertyType.${canonicalPropertyTypeChoice(type).propertyType}` as keyof Translations,
+                    ),
+                  ),
+                ],
+                run: () => {
+                  setSelectedPropertyUse(sector);
+                  choosePropertyType(type);
+                  router.setParams({ sector, propertyUse: sector });
+                  return "تم اختيار نوع العقار. قل التالي.";
+                },
+              }))),
+          {
+            phrases: ["التالي", "متابعة"],
+            run: () => {
+              if (
+                !propertyType ||
+                !visibleTypes.includes(propertyType) ||
+                !mode ||
+                otherUseRequired ||
+                (isFloor && !floorUse) ||
+                (mode === "wanted" && sector === "all")
+              )
+                return "أكمل فئة العقار ونوعه أولًا.";
+              handleNext();
+              return "تابع اختيار النوع الفرعي من الصفحة الحالية.";
+            },
+          },
+        ],
+  });
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
