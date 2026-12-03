@@ -1,0 +1,2 @@
+# Preserve imported Callstack Markdown bytes and their skills-lock.json hashes.
+.agents/skills/react-native-best-practices/references/*.md whitespace=-blank-at-eol
