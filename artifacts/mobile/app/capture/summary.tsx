@@ -1,4 +1,6 @@
 import { Text } from "@/components/AppText";
+import { useVoiceCaptureScreen } from '@/hooks/useVoiceCaptureScreen';
+import { capturePriceText } from '@/services/capturePriceInput';
 import { withActiveImport } from '@/services/importLifecycle';
 import { useUserData } from "@/contexts/UserDataContext";
 import {
@@ -482,6 +484,38 @@ export default function SummaryScreen() {
           ),
       }).subtypeLabel
     : undefined;
+
+  const voiceReady =
+    isBasicApartmentFollowUp &&
+    !submitting &&
+    !draftLoadFailed &&
+    saveRecoveryStatus === "none";
+  const voiceSummary = `شقة ${draft.transaction === "rent" ? "للإيجار" : "للبيع"} في ${area?.ar ?? "منطقة غير محددة"}، القطعة ${draft.block || "غير محددة"}، السعر ${capturePriceText(draft, captureDetails)} دينار ${draft.transaction === "rent" ? formatRentalCadence(draft.rentalPeriodId, t) : ""}.`;
+  useVoiceCaptureScreen({
+    key: `capture-summary-${JSON.stringify(draft)}-${JSON.stringify(captureDetails)}-${voiceReady}`,
+    prompt: voiceReady
+      ? `المراجعة: ${voiceSummary} قل احفظ أو السابق للتعديل.`
+      : "الحفظ الصوتي في هذه التجربة متاح للشقة العادية المعروضة فقط. راجع النموذج وتابع يدويًا.",
+    actions: !voiceReady
+      ? []
+      : [
+          {
+            phrases: ["احفظ", "حفظ", "حفظ العقار"],
+            confirmation: `سيُطلب حفظ ${voiceSummary}`,
+            run: async () => {
+              await handleFinishWithImport();
+              return "تم إرسال طلب الحفظ عبر النموذج. راجع النتيجة الظاهرة.";
+            },
+          },
+          {
+            phrases: ["السابق", "ارجع", "تعديل"],
+            run: () => {
+              router.back();
+              return "رجعنا إلى الخطوة السابقة للتعديل.";
+            },
+          },
+        ],
+  });
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>

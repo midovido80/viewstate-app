@@ -1,0 +1,37 @@
+{
+  "skills": {
+    "audio": {
+      "commit": "c8b363de4d580361a6f477184d43d742ae8b2f46",
+      "computedHash": "33761b4b3ecdf916e00ee9a9044f7fb78995906830e3de931b9392d28c11a198",
+      "installMode": "copy",
+      "skillPath": "skills/react-native-best-practices/references/audio/SKILL.md",
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github"
+    },
+    "on-device-ai": {
+      "commit": "c8b363de4d580361a6f477184d43d742ae8b2f46",
+      "computedHash": "2bbd2db2617b467940365fd4de1427e3480ca16a09c7867ab660b47977fcf541",
+      "installMode": "copy",
+      "skillPath": "skills/react-native-best-practices/references/on-device-ai/SKILL.md",
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github"
+    },
+    "react-native-best-practices": {
+      "commit": "59e9d17446a248b21d86f078fcd0bd2d36db1ca4",
+      "computedHash": "03a527a04426ca72763396170997a51d6d07600100a549f09915a6b4e8dc10c1",
+      "installMode": "copy",
+      "skillPath": "skills/react-native-best-practices/SKILL.md",
+      "source": "callstackincubator/agent-skills",
+      "sourceType": "github"
+    },
+    "react-native-executorch": {
+      "commit": "c8b363de4d580361a6f477184d43d742ae8b2f46",
+      "computedHash": "99809014b842ee0728f94758c5e862ad12c5b90cc6ce154501adc2a97b3ea038",
+      "installMode": "copy",
+      "skillPath": "skills/react-native-executorch/SKILL.md",
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

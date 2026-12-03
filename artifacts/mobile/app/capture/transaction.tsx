@@ -1,4 +1,5 @@
 import { Text } from "@/components/AppText";
+import { useVoiceCaptureScreen } from '@/hooks/useVoiceCaptureScreen';
 import { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -55,6 +56,54 @@ export default function TransactionScreen() {
   };
 
   const label = (english: string, arabic: string) => language === 'ar' ? arabic : english;
+
+  useVoiceCaptureScreen({
+    key: "capture-transaction",
+    prompt: !offerMode
+      ? "معروض أم مطلوب؟ قل معروض أو مطلوب، ثم للبيع أو للإيجار، ثم التالي."
+      : "قل للبيع أو للإيجار، ثم التالي.",
+    actions: [
+      ...(!listingEntry && !seekerEntry
+        ? (["offered", "wanted"] as const).map((value) => ({
+            phrases: value === "offered" ? ["معروض"] : ["مطلوب"],
+            run: () => {
+              setOfferMode(value);
+              router.setParams({ mode: value });
+              return (
+                "تم اختيار " +
+                (value === "offered" ? "معروض" : "مطلوب") +
+                ". قل للبيع أو للإيجار."
+              );
+            },
+          }))
+        : []),
+      ...(["sale", "rent"] as const).map((value) => ({
+        phrases:
+          value === "sale"
+            ? ["للبيع", "بيع", "للشراء", "شراء"]
+            : ["للإيجار", "إيجار", "ايجار"],
+        run: () => {
+          if (!offerMode) return "اختر معروض أو مطلوب أولًا.";
+          setTransaction(value);
+          router.setParams({ transaction: value });
+          return (
+            "تم اختيار " +
+            (value === "sale" ? "البيع أو الشراء" : "الإيجار") +
+            ". قل التالي للمتابعة."
+          );
+        },
+      })),
+      {
+        phrases: ["التالي", "متابعة"],
+        run: () => {
+          if (!offerMode || !transaction)
+            return "اختر معروض أو مطلوب ثم البيع أو الإيجار أولًا.";
+          handleNext();
+          return "انتقل إلى اختيار فئة العقار ونوعه.";
+        },
+      },
+    ],
+  });
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>

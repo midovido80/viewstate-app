@@ -1,4 +1,5 @@
 import { Text } from "@/components/AppText";
+import { useVoiceCaptureScreen } from '@/hooks/useVoiceCaptureScreen';
 import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -93,6 +94,40 @@ export default function ApartmentSubtypeScreen() {
       params: target.params,
     } as never);
   };
+
+  useVoiceCaptureScreen({
+    key: "capture-apartment-subtype",
+    prompt:
+      "قل شقة عادية أو استوديو، ثم التالي. إدخال البيانات بالصوت في هذه التجربة متاح للشقة العادية المعروضة.",
+    actions: [
+      ...(["standard", "studio"] as const).map((value) => ({
+        phrases:
+          value === "standard"
+            ? ["شقة عادية", "عادية", "شقة"]
+            : ["استوديو", "شقة استوديو", "ستوديو"],
+        run: () => {
+          setApartmentSubtype(value);
+          router.setParams({ apartmentSubtype: value });
+          return "تم اختيار النوع الفرعي. قل التالي.";
+        },
+      })),
+      {
+        phrases: ["التالي", "متابعة"],
+        run: () => {
+          if (!apartmentSubtype) return "اختر شقة عادية أو استوديو أولًا.";
+          handleNext();
+          return "تابع إدخال بيانات العقار.";
+        },
+      },
+      {
+        phrases: ["السابق", "ارجع"],
+        run: () => {
+          handleBack();
+          return "رجعنا لاختيار نوع العقار.";
+        },
+      },
+    ],
+  });
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
