@@ -194,17 +194,13 @@ export function RequirementCatalogPreferences({
           <RequirementServiceRow
             key={field}
             label={label}
-            state={forbidden ? "excluded" : selected ? "required" : "unset"}
+            checked={selected && !forbidden}
             onPress={() =>
               selected && !forbidden
                 ? clear(field)
                 : update(field, { field, kind: "feature", value: true })
             }
-            onExclude={() =>
-              forbidden
-                ? clear(field)
-                : update(field, { field, kind: "feature", value: false })
-            }
+
             testID={`requirement-preference-${field}`}
           />
         );

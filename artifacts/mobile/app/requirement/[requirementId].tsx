@@ -1,3 +1,4 @@
+import { checkboxRequirementServices } from "@/services/checkboxRequirementServices";
 import { VisualThemeContext } from "@/contexts/VisualThemeContext";
 import { Text } from "@/components/AppText";
 import { WorkspaceHeader } from "@/components/next/WorkspaceHeader";
@@ -907,7 +908,7 @@ function RequirementForm() {
     const result = buildPersonRequirement(
       baseline?.id ?? draftId.current,
       ownerId,
-      values,
+      checkboxRequirementServices(values, amenityCatalogFields),
     );
     return result.ok
       ? result
@@ -1878,10 +1879,6 @@ function RequirementForm() {
   const poolSelected =
     (catalogPool?.kind === "feature" && catalogPool.value === true) ||
     services.includes("swimmingPool");
-  const poolExcluded =
-    catalogPool?.kind === "feature" &&
-    catalogPool.value === false &&
-    !services.includes("swimmingPool");
   const setPoolPreference = (value: boolean | undefined) => {
     setServices((current) =>
       current.filter(
@@ -2979,25 +2976,11 @@ function RequirementForm() {
                         >
                           <RequirementServiceRow
                             label={label("Pool", "مسبح")}
-                            state={
-                              poolExcluded ||
-                              services.includes("swimmingPool:excluded")
-                                ? "excluded"
-                                : poolSelected
-                                  ? "required"
-                                  : "unset"
-                            }
+                            checked={poolSelected}
                             onPress={() =>
                               setPoolPreference(poolSelected ? undefined : true)
                             }
-                            onExclude={() =>
-                              setPoolPreference(
-                                poolExcluded ||
-                                  services.includes("swimmingPool:excluded")
-                                  ? undefined
-                                  : false,
-                              )
-                            }
+
                             testID="requirement-service-swimmingPool"
                           />
                           <RequirementCatalogPreferences
@@ -3032,14 +3015,7 @@ function RequirementForm() {
                                       language === "ar" ? "ar" : "en"
                                     ]
                                   }
-                                  state={
-                                    (pool && poolExcluded) ||
-                                    services.includes(`${service}:excluded`)
-                                      ? "excluded"
-                                      : selected
-                                        ? "required"
-                                        : "unset"
-                                  }
+                                  checked={selected}
                                   onPress={() =>
                                     pool
                                       ? setPoolPreference(
@@ -3047,30 +3023,7 @@ function RequirementForm() {
                                         )
                                       : toggleService(service)
                                   }
-                                  onExclude={
-                                    pool
-                                      ? () =>
-                                          setPoolPreference(
-                                            poolExcluded ? undefined : false,
-                                          )
-                                      : () =>
-                                          setServices((current) =>
-                                            current.includes(
-                                              `${service}:excluded`,
-                                            )
-                                              ? current.filter(
-                                                  (item) =>
-                                                    item !==
-                                                    `${service}:excluded`,
-                                                )
-                                              : [
-                                                  ...current.filter(
-                                                    (item) => item !== service,
-                                                  ),
-                                                  `${service}:excluded`,
-                                                ],
-                                          )
-                                  }
+
                                   testID={"requirement-service-" + service}
                                 />
                               );
@@ -3103,23 +3056,13 @@ function RequirementForm() {
                                   language === "ar" ? "ar" : "en"
                                 ]
                               }
-                              state={
-                                centralACPreference === undefined
-                                  ? "unset"
-                                  : centralACPreference
-                                    ? "required"
-                                    : "excluded"
-                              }
+                              checked={centralACPreference === true}
                               onPress={() =>
                                 setCentralACPreference((value) =>
                                   value === true ? undefined : true,
                                 )
                               }
-                              onExclude={() =>
-                                setCentralACPreference((value) =>
-                                  value === false ? undefined : false,
-                                )
-                              }
+
                               testID="requirement-central-ac"
                             />
                           )}
@@ -3151,23 +3094,13 @@ function RequirementForm() {
                             <>
                               <RequirementServiceRow
                                 label={label("Driver room", "غرفة سائق")}
-                                state={
-                                  driverRoom === undefined
-                                    ? "unset"
-                                    : driverRoom
-                                      ? "required"
-                                      : "excluded"
-                                }
+                                checked={driverRoom === true}
                                 onPress={() =>
                                   setDriverRoom((value) =>
                                     value === true ? undefined : true,
                                   )
                                 }
-                                onExclude={() =>
-                                  setDriverRoom((value) =>
-                                    value === false ? undefined : false,
-                                  )
-                                }
+
                                 testID="requirement-driver-room"
                               />
                               <RequirementCatalogPreferencesProxy
@@ -3484,24 +3417,20 @@ function RequirementCatalogPreferencesProxy({
     <>
       {keys.map((amenity) => {
         const required = amenities.includes(amenity);
-        const isExcluded = excluded.includes(amenity);
-        const set = (next: "required" | "excluded" | "unset") => {
+        const set = (next: "required" | "unset") => {
           onAmenitiesChange([
             ...amenities.filter((value) => value !== amenity),
             ...(next === "required" ? [amenity] : []),
           ]);
-          onExcludedChange([
-            ...excluded.filter((value) => value !== amenity),
-            ...(next === "excluded" ? [amenity] : []),
-          ]);
+          onExcludedChange([...excluded.filter((value) => value !== amenity)]);
         };
         return (
           <RequirementServiceRow
             key={amenity}
             label={AMENITY_LABELS[amenity][language === "ar" ? "ar" : "en"]}
-            state={isExcluded ? "excluded" : required ? "required" : "unset"}
+            checked={required}
             onPress={() => set(required ? "unset" : "required")}
-            onExclude={() => set(isExcluded ? "unset" : "excluded")}
+
             testID={"requirement-preferred-amenity-" + amenity}
           />
         );
