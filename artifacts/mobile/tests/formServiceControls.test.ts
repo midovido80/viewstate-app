@@ -28,6 +28,27 @@ registerHooks({resolve(s,c,next){return mocks.has(s)?{url:'feedback:'+encodeURIC
 function render(component:any,props:any){env.cursor=0;return component(props)}
 function nodes(x:any):any[]{return Array.isArray(x)?x.flatMap(nodes):x?.props?[x,...nodes(x.props.children)]:[]}
 
+test('request service rows contain only a label and one checkbox, toggling on and off without extra actions in AR/EN', async () => {
+  const { RequirementServiceRow } = await import('../components/RequirementServiceRows.tsx');
+  for (const rtl of [false, true]) {
+    env.rtl = rtl; env.states = [];
+    let checked = false;
+    const label = rtl ? 'مصعد' : 'Elevator';
+    const props = () => ({ label, checked, onPress: () => { checked = !checked; }, testID: 'service-elevator' });
+    for (const expected of [false, true, false]) {
+      const tree = render(RequirementServiceRow, props());
+      const controls = nodes(tree).filter(node => node.type === 'Pressable');
+      assert.equal(controls.length, 1);
+      assert.equal(controls[0].props.accessibilityRole, 'checkbox');
+      assert.equal(controls[0].props.accessibilityState.checked, expected);
+      assert.equal(controls[0].props['aria-checked'], expected);
+      assert.equal(controls[0].props.accessibilityLabel, label);
+      assert.deepEqual(nodes(tree).filter(node => node.type === 'Text').map(node => node.props.children), [label]);
+      if (expected !== false || !checked) controls[0].props.onPress();
+    }
+  }
+});
+
 test('Service controls toggle directly, show dark selection and clear on a second tap in English and Arabic', async()=>{
  const {ChoiceTile,ChoiceGrid,CompactDropdown}=await import('../components/FormChoices.tsx');
  for(const rtl of [false,true]){

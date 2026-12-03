@@ -19,7 +19,8 @@ test("Requirement correction has one canonical owner for duplicated meanings", a
   sourceMatch(source, /getAreaById/);
   sourceMatch(source, /preferredAmenityExclusions/);
   const services = await readFile("components/RequirementServiceRows.tsx", "utf8");
-  sourceMatch(services, /Unwanted/);
+  sourceDoesNotMatch(services, /Unwanted|onExclude|accessibilityRole="radio"/);
+  sourceMatch(services, /accessibilityState=\{\{ checked \}\}/);
   sourceDoesNotMatch(source, /غير مهم|Not important/);
   sourceMatch(source, /onExcludedChange/);
   sourceMatch(map, /'bedroomCount'/);

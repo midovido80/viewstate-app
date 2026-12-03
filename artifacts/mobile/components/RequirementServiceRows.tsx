@@ -55,184 +55,50 @@ export function RequirementServiceGroup({
 
 export function RequirementServiceRow({
   label,
-  state,
+  checked,
   onPress,
-  onExclude,
   testID,
 }: {
   label: string;
-  state: "required" | "excluded" | "unset";
+  checked: boolean;
   onPress(): void;
-  onExclude?: () => void;
   testID?: string;
 }) {
   const colors = useColors();
   const { fonts, isRTL } = useI18n();
-  const align = isRTL ? "right" : "left";
-  const [expanded, setExpanded] = useState(false);
-  const row = isRTL ? "row-reverse" : "row";
-  const selected = state !== "unset";
-  const status =
-    state === "required"
-      ? isRTL
-        ? "مطلوبة"
-        : "Required"
-      : state === "excluded"
-        ? isRTL
-          ? "غير مرغوبة"
-          : "Excluded"
-        : isRTL
-          ? "بدون تفضيل"
-          : "No preference";
-  const tint = state === "excluded" ? colors.destructive : colors.primary;
-  const excludeLabel =
-    state === "excluded"
-      ? isRTL
-        ? "إلغاء الاستبعاد"
-        : "Clear exclusion"
-      : isRTL
-        ? "استبعاد"
-        : "Exclude";
   return (
-    <View>
-      <View
-        style={[styles.row, { flexDirection: row, borderColor: colors.border }]}
+    <Pressable
+      testID={testID}
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityState={{ checked }}
+      aria-checked={checked}
+      onPress={onPress}
+      style={[
+        styles.option,
+        styles.row,
+        {
+          flexDirection: isRTL ? "row-reverse" : "row",
+          borderColor: colors.border,
+        },
+      ]}
+    >
+      <Text
+        style={{
+          flex: 1,
+          textAlign: isRTL ? "right" : "left",
+          color: colors.foreground,
+          fontFamily: fonts.semiBold,
+        }}
       >
-        <Pressable
-          testID={testID}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: selected }}
-          accessibilityLabel={status ? label + "، " + status : label}
-          onPress={() => {
-            onPress();
-            setExpanded(true);
-          }}
-          style={[styles.option, { flexDirection: row }]}
-        >
-          <View style={styles.text}>
-            <Text
-              style={{
-                textAlign: align,
-                color: colors.foreground,
-                fontFamily: fonts.semiBold,
-              }}
-            >
-              {label}
-            </Text>
-            {status && (
-              <Text
-                style={{
-                  textAlign: align,
-                  fontSize: 12,
-                  color: colors.foreground,
-                  fontFamily: fonts.regular,
-                }}
-              >
-                {status}
-              </Text>
-            )}
-          </View>
-          <Feather
-            name={
-              state === "required"
-                ? "check-square"
-                : state === "excluded"
-                  ? "minus-square"
-                  : "square"
-            }
-            size={22}
-            color={selected ? tint : colors.mutedForeground}
-          />
-        </Pressable>
-        {onExclude && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={excludeLabel + " " + label}
-            onPress={onExclude}
-            testID={testID ? testID + "-exclude" : undefined}
-            style={styles.exclude}
-          >
-            <Text
-              style={{
-                fontSize: 12,
-                color: colors.primary,
-                fontFamily: fonts.semiBold,
-              }}
-            >
-              {excludeLabel}
-            </Text>
-          </Pressable>
-        )}
-      </View>
-      {expanded && (
-        <View
-          style={{
-            direction: "ltr",
-            flexDirection: isRTL ? "row-reverse" : "row",
-            flexWrap: "wrap",
-            gap: 6,
-            paddingHorizontal: 12,
-            paddingBottom: 10,
-          }}
-        >
-          {(
-            [
-              "required",
-              "unset",
-              ...(onExclude ? (["excluded"] as const) : []),
-            ] as const
-          ).map((choice) => (
-            <Pressable
-              key={choice}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: state === choice }}
-              onPress={() => {
-                if (choice !== state) {
-                  if (choice === "required") onPress();
-                  else if (choice === "excluded") onExclude?.();
-                  else if (state === "excluded") onExclude?.();
-                  else onPress();
-                }
-                setExpanded(false);
-              }}
-              style={{
-                minHeight: 44,
-                paddingHorizontal: 12,
-                justifyContent: "center",
-                borderRadius: 8,
-                borderWidth: 1,
-                borderColor: state === choice ? colors.primary : colors.border,
-                backgroundColor:
-                  state === choice ? colors.primary : colors.card,
-              }}
-            >
-              <Text
-                style={{
-                  color:
-                    state === choice
-                      ? colors.primaryForeground
-                      : colors.foreground,
-                  fontFamily: fonts.medium,
-                  textAlign: align,
-                }}
-              >
-                {choice === "required"
-                  ? isRTL
-                    ? "مطلوبة"
-                    : "Required"
-                  : choice === "excluded"
-                    ? isRTL
-                      ? "غير مرغوبة"
-                      : "Unwanted"
-                    : isRTL
-                      ? "بدون تفضيل"
-                      : "No preference"}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
-    </View>
+        {label}
+      </Text>
+      <Feather
+        name={checked ? "check-square" : "square"}
+        size={22}
+        color={checked ? colors.primary : colors.mutedForeground}
+      />
+    </Pressable>
   );
 }
 
@@ -246,18 +112,10 @@ const styles = StyleSheet.create({
   },
   option: {
     direction: "ltr",
-    flex: 1,
     minHeight: 48,
     paddingHorizontal: 12,
     paddingVertical: 7,
     alignItems: "center",
     gap: 10,
-  },
-  text: { flex: 1, gap: 2 },
-  exclude: {
-    minHeight: 44,
-    minWidth: 48,
-    paddingHorizontal: 9,
-    justifyContent: "center",
   },
 });
