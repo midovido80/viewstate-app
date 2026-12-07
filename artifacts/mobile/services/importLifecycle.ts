@@ -9,6 +9,10 @@ import {
 } from "./importCancellationState";
 import { createFormSession, type FormSessionStorage } from "./formSession";
 import { SerialTaskQueue } from "./serialTaskQueue";
+import {
+  resolvedPersonCapture,
+  type PersonCaptureLookup,
+} from "./quickPersonDraft";
 import { discardUnstoredCaptureDetails } from "./propertyCaptureSave";
 import {
   PROPERTY_SAVE_OPERATION_KEY,
@@ -62,10 +66,11 @@ export function withActiveImport<T>(
 interface CancelOptions {
   storage: Storage;
   importId: string;
-  store: {
+  store: PersonCaptureLookup & {
     getProperty(id: string): Promise<unknown>;
     getRequirement(id: string): Promise<unknown>;
   };
+  removeSavedReceipt?: boolean;
   hasPendingSave?: (
     entry: Pick<ImportEntry, "targetId" | "targetKind" | "targetPath">,
   ) => boolean;
@@ -79,6 +84,7 @@ export async function cancelImport({
   store,
   hasPendingSave,
   clearDraft,
+  removeSavedReceipt = false,
 }: CancelOptions) {
   return locked(storage, importId, async () => {
     const inbox = createImportInbox(storage),
@@ -90,6 +96,7 @@ export async function cancelImport({
           version: number;
           entry: Pick<ImportEntry, "targetId" | "targetKind" | "targetPath">;
           keys: string[];
+          receiptOnly?: boolean;
         })
       : undefined;
     if (
@@ -97,7 +104,9 @@ export async function cancelImport({
       (pending.version !== 1 ||
         !pending.entry ||
         typeof pending.entry !== "object" ||
-        !Array.isArray(pending.keys))
+        !Array.isArray(pending.keys) ||
+        (pending.receiptOnly !== undefined &&
+          typeof pending.receiptOnly !== "boolean"))
     )
       throw Error("IMPORT_CANCEL_JOURNAL_UNREADABLE");
     const entry =
@@ -107,12 +116,19 @@ export async function cancelImport({
       if (await inbox.isCancelled(importId)) return;
       throw Error("IMPORT_ENTRY_MISSING");
     }
-    if (
+    const personEntry = entry as ImportEntry;
+    const savedPerson = await resolvedPersonCapture(personEntry, store);
+    const savedTarget =
       entry.targetId &&
       (await (entry.targetKind === "requirement"
         ? store.getRequirement(entry.targetId)
-        : store.getProperty(entry.targetId)))
-    )
+        : store.getProperty(entry.targetId)));
+    const receiptOnly =
+      pending?.receiptOnly ||
+      Boolean(personEntry.savedPersonId || savedPerson || savedTarget);
+    if (personEntry.personSave && !personEntry.savedPersonId && !savedPerson)
+      throw Error("IMPORT_SAVE_PENDING");
+    if (receiptOnly && !removeSavedReceipt && !pending?.receiptOnly)
       throw Error("IMPORT_ALREADY_SAVED");
     if (hasPendingSave?.(entry)) throw Error("IMPORT_SAVE_PENDING");
     if (entry.targetKind === "property" && entry.targetId) {
@@ -148,6 +164,7 @@ export async function cancelImport({
       throw Error("IMPORT_CANCEL_JOURNAL_UNREADABLE");
     const journal = JSON.stringify({
       version: 1,
+      receiptOnly,
       entry: {
         targetId: entry.targetId,
         targetKind: entry.targetKind,
@@ -159,8 +176,8 @@ export async function cancelImport({
     if ((await storage.getItem(journalKey)) !== journal)
       throw Error("IMPORT_CANCEL_UNCONFIRMED");
     await inbox.cancel(importId);
-    await clearDraft?.(entry);
-    if (entry.targetKind === "property" && entry.targetId)
+    if (!receiptOnly) await clearDraft?.(entry);
+    if (!receiptOnly && entry.targetKind === "property" && entry.targetId)
       await discardUnstoredCaptureDetails(entry.targetId, store, {
         getItem: (key) => storage.getItem(key),
         setItem: (key, value) => storage.setItem(key, value),

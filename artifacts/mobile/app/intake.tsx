@@ -1,39 +1,69 @@
 import { Text } from "@/components/AppText";
-import { useImportAutosave } from '@/hooks/useImportAutosave';
-import { useCallback, useMemo, useState } from 'react';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { View } from 'react-native';
-import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
-import { Platform } from 'react-native';
-import { useUserData } from '@/contexts/UserDataContext';
-import { useI18n } from '@/contexts/I18nContext';
-import { useDraftBack, useLocalFormDraft } from '@/hooks/useDraftBack';
-import { TextInput } from '@/components/FormField';
-import { Button } from '@/components/Button';
-import { NextPage, NextSurface } from '@/components/next/NextSurfaces';
-import { ImportWizardPage } from '@/components/ImportWizardPage';
-import { nextDesign as n } from '@/constants/nextDesign';
-import { createImportInbox, type ImportEntry } from '@/services/importInbox';
-import { generateDomainId } from '@/services/identity';
-import { incomingImportNative } from '@/services/incomingImportNative';
-import { createWebFileAttachments } from '@/services/attachments';
+import { useImportAutosave } from "@/hooks/useImportAutosave";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { View } from "react-native";
+import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system";
+import { Platform } from "react-native";
+import { useUserData } from "@/contexts/UserDataContext";
+import { useI18n } from "@/contexts/I18nContext";
+import { useDraftBack, useLocalFormDraft } from "@/hooks/useDraftBack";
+import { TextInput } from "@/components/FormField";
+import { Button } from "@/components/Button";
+import { NextPage, NextSurface } from "@/components/next/NextSurfaces";
+import { ImportWizardPage } from "@/components/ImportWizardPage";
+import { nextDesign as n } from "@/constants/nextDesign";
+import { createImportInbox, type ImportEntry } from "@/services/importInbox";
+import { generateDomainId } from "@/services/identity";
+import { incomingImportNative } from "@/services/incomingImportNative";
+import { createWebFileAttachments } from "@/services/attachments";
+import {
+  captureMessageDraft,
+  capturePersonDraft,
+} from "@/services/quickCapture";
+import {
+  validQuickPerson,
+  type QuickPersonValues,
+} from "@/services/quickPersonDraft";
+import { QuickPersonCapture } from "@/components/QuickPersonCapture";
+import { QuickImportList } from "@/components/QuickImportList";
+import { BatchContactImportModal } from "@/components/BatchContactImportModal";
+import { inferPhoneCountry } from "@/services/phoneEntry";
+import type { ReviewedContactImportEntry } from "@/services/contactBatchImport";
+
+const emptyPerson = (): QuickPersonValues => ({
+  name: "",
+  phone: "",
+  phoneCountry: "KW",
+  notes: "",
+  classifications: [],
+});
 
 export default function ImportInbox() {
   const { storage, media } = useUserData(),
     { language, fonts, isRTL } = useI18n(),
     router = useRouter();
-  const copy = (ar: string, en: string) => (language === 'ar' ? ar : en);
+  const copy = (ar: string, en: string) => (language === "ar" ? ar : en);
   const inbox = useMemo(() => createImportInbox(storage), [storage]);
-  const [text, setText] = useState(''),
-    [files, setFiles] = useState<ImportEntry['files']>([]);
+  const [text, setText] = useState(""),
+    [files, setFiles] = useState<ImportEntry["files"]>([]);
   const [id, setId] = useState(() => generateDomainId());
   const [entries, setEntries] = useState<ImportEntry[]>([]),
     [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+    [error, setError] = useState("");
+  const [kind, setKind] = useState<"message" | "person">("message");
+  const [notice, setNotice] = useState("");
+  const [personCaptureId, setPersonCaptureId] = useState(() =>
+    generateDomainId(),
+  );
+  const [personValues, setPersonValues] = useState(emptyPerson);
+  const [contactsOpen, setContactsOpen] = useState(false);
+  const saveFlight = useRef(false);
+  const contactDraftIds = useRef(new Map<string, string>());
   const persist = useLocalFormDraft({
-    identity: 'message-import-compose',
+    identity: "message-import-compose",
     value: { id, text, files },
     restore: (v) => {
       setId(v.id);
@@ -44,12 +74,41 @@ export default function ImportInbox() {
   useImportAutosave(JSON.stringify({ id, text, files }), persist, () =>
     setError(
       copy(
-        'تعذر حفظ المسودة تلقائيًا؛ أعد المحاولة قبل الخروج.',
-        'Could not autosave. Retry before leaving.',
+        "تعذر حفظ المسودة تلقائيًا؛ أعد المحاولة قبل الخروج.",
+        "Could not autosave. Retry before leaving.",
       ),
     ),
   );
-  const { back } = useDraftBack({ persist, fallback: '/' });
+  const persistPerson = useLocalFormDraft({
+    identity: "quick-person-compose",
+    value: { id: personCaptureId, values: personValues },
+    restore: (value) => {
+      if (
+        !validQuickPerson({ ...value.values, id: `quick-person-${value.id}` })
+      )
+        throw Error("QUICK_PERSON_DRAFT_INVALID");
+      setPersonCaptureId(value.id);
+      setPersonValues(value.values);
+    },
+  });
+  useImportAutosave(
+    JSON.stringify({ id: personCaptureId, values: personValues }),
+    persistPerson,
+    () =>
+      setError(
+        copy(
+          "تعذر حفظ مسودة الشخص تلقائيًا. حاول مرة أخرى قبل الخروج.",
+          "Could not autosave the person draft. Retry before leaving.",
+        ),
+      ),
+  );
+  const { back } = useDraftBack({
+    persist: async () => {
+      await persist();
+      await persistPerson();
+    },
+    fallback: "/",
+  });
   const refresh = useCallback(async () => {
     try {
       setEntries(await inbox.read());
@@ -57,8 +116,8 @@ export default function ImportInbox() {
     } catch {
       setError(
         copy(
-          'تعذر قراءة صندوق الاستيراد. لم تُحذف أي بيانات.',
-          'Could not read the inbox. No data was deleted.',
+          "تعذر قراءة صندوق الاستيراد. لم تُحذف أي بيانات.",
+          "Could not read the inbox. No data was deleted.",
         ),
       );
     }
@@ -80,21 +139,21 @@ export default function ImportInbox() {
     color: n.ink,
     backgroundColor: n.white,
     fontFamily: fonts.regular,
-    textAlign: isRTL ? ('right' as const) : ('left' as const),
+    textAlign: isRTL ? ("right" as const) : ("left" as const),
   };
   const addFiles = async () => {
     if (busy) return;
     setBusy(true);
-    setError('');
+    setError("");
     try {
       const picked = await DocumentPicker.getDocumentAsync({
         type: [
-          'image/jpeg',
-          'image/png',
-          'image/webp',
-          'video/mp4',
-          'video/quicktime',
-          'application/pdf',
+          "image/jpeg",
+          "image/png",
+          "image/webp",
+          "video/mp4",
+          "video/quicktime",
+          "application/pdf",
         ],
         multiple: true,
         copyToCacheDirectory: true,
@@ -104,14 +163,14 @@ export default function ImportInbox() {
         picked.assets.length + files.length > 20 ||
         picked.assets.some((f) => (f.size ?? 0) > 50 * 1024 * 1024)
       )
-        throw Error('IMPORT_SIZE');
+        throw Error("IMPORT_SIZE");
       let next = [...files];
-      if (Platform.OS === 'web') {
+      if (Platform.OS === "web") {
         const browserFiles = picked.assets
           .map((a) => a.file)
           .filter((f): f is File => !!f);
         if (browserFiles.length !== picked.assets.length)
-          throw Error('FILE_MISSING');
+          throw Error("FILE_MISSING");
         next = [
           ...files,
           ...(await createWebFileAttachments(
@@ -125,13 +184,13 @@ export default function ImportInbox() {
       } else {
         const fileStore = media.createExpoFileStore(FileSystem);
         for (const asset of picked.assets) {
-          const mimeType = asset.mimeType ?? '';
+          const mimeType = asset.mimeType ?? "";
           if (
             !/^(image\/(jpeg|png|webp)|video\/(mp4|quicktime)|application\/pdf)$/.test(
               mimeType,
             )
           )
-            throw Error('UNSUPPORTED');
+            throw Error("UNSUPPORTED");
           const attachmentId = generateDomainId();
           const uri = await fileStore.copyToProperty(
             `import-${id}`,
@@ -143,11 +202,11 @@ export default function ImportInbox() {
             uri,
             originalName: asset.name,
             mimeType,
-            kind: mimeType.startsWith('image/')
-              ? 'image'
-              : mimeType.startsWith('video/')
-                ? 'video'
-                : 'pdf',
+            kind: mimeType.startsWith("image/")
+              ? "image"
+              : mimeType.startsWith("video/")
+                ? "video"
+                : "pdf",
             order: next.length,
           });
         }
@@ -158,49 +217,112 @@ export default function ImportInbox() {
     } catch {
       setError(
         copy(
-          'تعذر إضافة الملفات. الحد ٢٠ ملفًا، و٥٠ ميجابايت للملف. أعد المحاولة.',
-          'Could not add files. Limit: 20 files, 50 MB each. Please retry.',
+          "تعذر إضافة الملفات. الحد ٢٠ ملفًا، و٥٠ ميجابايت للملف. أعد المحاولة.",
+          "Could not add files. Limit: 20 files, 50 MB each. Please retry.",
         ),
       );
     } finally {
       setBusy(false);
     }
   };
-  const review = async () => {
-    if (busy || (!text.trim() && !files.length)) return;
+  const keepMessage = async (reviewNow = false) => {
+    if (saveFlight.current || busy || (!text.trim() && !files.length)) return;
+    saveFlight.current = true;
     setBusy(true);
-    setError('');
+    setError("");
     try {
       await persist();
       const entry: ImportEntry = {
         id,
         text,
         files,
-        status: 'received',
+        status: "received",
         createdAt: new Date().toISOString(),
       };
-      await inbox.add(entry);
-      await inbox.update(entry);
-      await persist.replace({ id: generateDomainId(), text: '', files: [] });
-      router.push(`/intake-review/${encodeURIComponent(id)}` as never);
+      await captureMessageDraft(storage, entry);
+      await persist.replace({ id: generateDomainId(), text: "", files: [] });
+      setNotice(
+        copy(
+          "تم حفظ المسودة. تقدر تكملها من صندوق الاستيراد.",
+          "Draft saved. Continue it from the import inbox.",
+        ),
+      );
+      if (reviewNow)
+        router.push(`/intake-review/${encodeURIComponent(id)}` as never);
     } catch {
       setError(
         copy(
-          'تعذر تأكيد الحفظ. الرسالة باقية؛ أعد المحاولة.',
-          'Saving could not be confirmed. Your message is retained; retry.',
+          "تعذر تأكيد الحفظ. الرسالة باقية؛ أعد المحاولة.",
+          "Saving could not be confirmed. Your message is retained; retry.",
         ),
       );
     } finally {
+      saveFlight.current = false;
       setBusy(false);
     }
   };
+  const keepPerson = async () => {
+    if (saveFlight.current || busy) return;
+    saveFlight.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await persistPerson();
+      await capturePersonDraft(storage, personCaptureId, personValues);
+      await persistPerson.replace({
+        id: generateDomainId(),
+        values: emptyPerson(),
+      });
+      setNotice(
+        copy(
+          "تم حفظ مسودة الشخص دون إنشاء سجل نهائي. تقدر تكملها لاحقًا.",
+          "Person draft saved without creating a final record. Continue it later.",
+        ),
+      );
+    } catch {
+      setError(
+        copy(
+          "تعذر تأكيد حفظ المسودة. أدخل اسمًا أو رقمًا أو ملاحظة وأعد المحاولة؛ بياناتك باقية.",
+          "Could not confirm the draft. Enter a name, number or note and retry; your data is retained.",
+        ),
+      );
+    } finally {
+      saveFlight.current = false;
+      setBusy(false);
+    }
+  };
+  const keepContacts = async (
+    selected: readonly ReviewedContactImportEntry[],
+  ) => {
+    for (const contact of selected) {
+      let captureId = contactDraftIds.current.get(contact.key);
+      if (!captureId) {
+        captureId = generateDomainId();
+        contactDraftIds.current.set(contact.key, captureId);
+      }
+      await capturePersonDraft(storage, captureId, {
+        name: contact.name,
+        phone: contact.displayPhone,
+        phoneCountry: inferPhoneCountry(contact.normalizedPhone) ?? "KW",
+        notes: "",
+        classifications: [],
+      });
+    }
+    setNotice(
+      copy(
+        "تم حفظ جهات الاتصال كمسودات للاستكمال؛ لم تُنشأ سجلات أشخاص.",
+        "Contacts kept as drafts for later; no people were created.",
+      ),
+    );
+  };
   return (
     <ImportWizardPage
-      title={copy('استيراد رسالة أو إعلان', 'Import a message or listing')}
+      title={copy("التقاط سريع واستيراد", "Quick capture and import")}
       back={back}
       subtitle={copy(
-        'من واتساب أو واتساب بيزنس أو أي تطبيق يتيح المشاركة. نجهز مسودة للمراجعة؛ لا نسجل عقارًا تلقائيًا.',
-        'From WhatsApp, WhatsApp Business or another sharing app. Review a draft before creating any record.',
+        "احفظ المتوفر الآن، وكمل التفاصيل لاحقًا. المسودة خاصة ولا تدخل المطابقة قبل حفظ السجل.",
+        "Keep what you have now and complete it later. Drafts are private and stay outside matching until the record is saved.",
       )}
       footer={
         <>
@@ -210,134 +332,173 @@ export default function ImportInbox() {
               style={{
                 color: n.red,
                 fontFamily: fonts.regular,
-                textAlign: isRTL ? 'right' : 'left',
+                textAlign: isRTL ? "right" : "left",
               }}
             >
               {error}
             </Text>
           ) : null}
-          <Button
-            loading={busy}
-            disabled={busy || !ready}
-            title={copy('مراجعة الرسالة', 'Review message')}
-            onPress={() => {
-              if (!text.trim() && !files.length) {
-                setError(
-                  copy(
-                    'الصق الرسالة أو أضف مرفقات عشان نراجعها.',
-                    'Paste a message or add attachments to review.',
-                  ),
-                );
-                return;
-              }
-              void review();
-            }}
-          />
+          {kind === "message" && (
+            <Button
+              loading={busy}
+              disabled={busy || !ready}
+              title={copy("حفظ للاستكمال", "Save for later")}
+              testID="quick-message-save"
+              onPress={() => {
+                if (!text.trim() && !files.length) {
+                  setError(
+                    copy(
+                      "الصق الرسالة أو أضف مرفقات عشان نراجعها.",
+                      "Paste a message or add attachments to review.",
+                    ),
+                  );
+                  return;
+                }
+                void keepMessage();
+              }}
+            />
+          )}
         </>
       }
     >
-      <NextSurface title={copy('رسالة جديدة', 'New message')}>
-        <TextInput
-          accessibilityLabel={copy('الرسالة الأصلية', 'Original message')}
-          multiline
-          maxLength={40000}
-          editable={!busy}
-          value={text}
-          onChangeText={setText}
-          placeholder={copy(
-            'الصق نص العرض أو طلب العميل هنا…',
-            'Paste an offer or client request…',
-          )}
-          style={[style, { minHeight: 150, textAlignVertical: 'top' }]}
-        />
+      <View style={{ flexDirection: isRTL ? "row-reverse" : "row", gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Button
+            title={copy("عقار أو طلب", "Property or request")}
+            variant={kind === "message" ? "primary" : "outline"}
+            disabled={busy}
+            onPress={() => {
+              setKind("message");
+              setError("");
+              setNotice("");
+            }}
+            testID="quick-kind-message"
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button
+            title={copy("شخص", "Person")}
+            variant={kind === "person" ? "primary" : "outline"}
+            disabled={busy}
+            onPress={() => {
+              setKind("person");
+              setError("");
+              setNotice("");
+            }}
+            testID="quick-kind-person"
+          />
+        </View>
+      </View>
+      {!!notice && (
         <Text
+          accessibilityLiveRegion="polite"
           style={{
-            color: n.muted,
-            fontFamily: fonts.regular,
-            textAlign: isRTL ? 'right' : 'left',
+            color: n.ink,
+            fontFamily: fonts.medium,
+            textAlign: isRTL ? "right" : "left",
           }}
         >
-          {copy(
-            'الرسالة الأصلية خاصة ولا تدخل في وصف المشاركة. يعمل الاستيراد والحفظ بدون إنترنت.',
-            'Original messages stay private and out of shared descriptions. Import and saving work offline.',
-          )}
+          {notice}
         </Text>
-        {files.map((f) => (
-          <Text key={f.id} selectable style={{ color: n.ink }}>
-            {f.originalName}
-          </Text>
-        ))}
-        <Button
-          variant="outline"
-          disabled={busy}
-          title={copy('إضافة صور أو فيديو أو PDF', 'Add photos, video or PDF')}
-          onPress={() => void addFiles()}
-        />
-      </NextSurface>
+      )}
+      {kind === "person" ? (
+        <NextSurface title={copy("مسودة شخص", "Person draft")}>
+          <QuickPersonCapture
+            value={personValues}
+            onChange={setPersonValues}
+            busy={busy || !ready}
+            onContacts={() => {
+              contactDraftIds.current.clear();
+              setContactsOpen(true);
+            }}
+            onSave={() => void keepPerson()}
+          />
+        </NextSurface>
+      ) : (
+        <>
+          <NextSurface title={copy("رسالة جديدة", "New message")}>
+            <TextInput
+              accessibilityLabel={copy("الرسالة الأصلية", "Original message")}
+              multiline
+              maxLength={40000}
+              editable={!busy}
+              value={text}
+              onChangeText={setText}
+              placeholder={copy(
+                "الصق نص العرض أو طلب العميل هنا…",
+                "Paste an offer or client request…",
+              )}
+              style={[style, { minHeight: 150, textAlignVertical: "top" }]}
+            />
+            <Text
+              style={{
+                color: n.muted,
+                fontFamily: fonts.regular,
+                textAlign: isRTL ? "right" : "left",
+              }}
+            >
+              {copy(
+                "الرسالة الأصلية خاصة ولا تدخل في وصف المشاركة. يعمل الاستيراد والحفظ بدون إنترنت.",
+                "Original messages stay private and out of shared descriptions. Import and saving work offline.",
+              )}
+            </Text>
+            {files.map((f) => (
+              <Text key={f.id} selectable style={{ color: n.ink }}>
+                {f.originalName}
+              </Text>
+            ))}
+            <Button
+              variant="outline"
+              disabled={busy}
+              title={copy(
+                "إضافة صور أو فيديو أو PDF",
+                "Add photos, video or PDF",
+              )}
+              onPress={() => void addFiles()}
+            />
+            <Button
+              title={copy("مراجعة الآن", "Review now")}
+              variant="outline"
+              disabled={busy || !ready || (!text.trim() && !files.length)}
+              onPress={() => void keepMessage(true)}
+              testID="quick-message-review-now"
+            />
+          </NextSurface>
+        </>
+      )}
       {error ? (
         <Text selectable accessibilityRole="alert" style={{ color: n.red }}>
           {error}
         </Text>
       ) : null}
-      <NextSurface title={copy('صندوق الاستيراد', 'Import inbox')}>
+      <NextSurface title={copy("صندوق الاستيراد", "Import inbox")}>
         {!ready ? (
-          <Text>{copy('جارٍ القراءة…', 'Loading…')}</Text>
+          <Text>{copy("جارٍ القراءة…", "Loading…")}</Text>
         ) : !entries.length ? (
           <Text>
-            {copy('لا توجد رسائل مستوردة بعد.', 'No imported messages yet.')}
+            {copy("لا توجد رسائل مستوردة بعد.", "No imported messages yet.")}
           </Text>
         ) : (
-          entries
-            .slice()
-            .reverse()
-            .map((e) => (
-              <View
-                key={e.id}
-                style={{
-                  gap: 8,
-                  borderBottomWidth: 1,
-                  borderColor: n.border,
-                  paddingVertical: 8,
-                }}
-              >
-                <Text
-                  numberOfLines={3}
-                  style={{
-                    color: n.ink,
-                    textAlign: isRTL ? 'right' : 'left',
-                    fontFamily: fonts.regular,
-                  }}
-                >
-                  {e.text || copy('مرفقات بدون نص', 'Attachments without text')}
-                </Text>
-                <Button
-                  variant="outline"
-                  title={
-                    e.status === 'transferred'
-                      ? copy('متابعة الاستيراد', 'Continue import')
-                      : copy('مراجعة', 'Review')
-                  }
-                  onPress={() => router.push(`/intake-review/${e.id}` as never)}
-                />
-              </View>
-            ))
+          <QuickImportList entries={entries} />
         )}
       </NextSurface>
       <Text style={{ color: n.muted, fontFamily: fonts.regular }}>
         {incomingImportNative
           ? copy(
-              'يمكنك اختيار ViewState من قائمة مشاركة Android للمحتوى المدعوم.',
-              'Choose ViewState in the Android share menu for supported content.',
+              "يمكنك اختيار ViewState من قائمة مشاركة Android للمحتوى المدعوم.",
+              "Choose ViewState in the Android share menu for supported content.",
             )
           : copy(
-              'المشاركة المباشرة وقراءة الصور تحتاج APK الجديد. يمكنك استخدام اللصق وإضافة المرفقات هنا.',
-              'Direct receiving and image text recognition require the new Android APK. Pasting and attachments work here.',
+              "المشاركة المباشرة وقراءة الصور تحتاج APK الجديد. يمكنك استخدام اللصق وإضافة المرفقات هنا.",
+              "Direct receiving and image text recognition require the new Android APK. Pasting and attachments work here.",
             )}
       </Text>
-      <Button
-        variant="outline"
-        title={copy('استيراد جهات اتصال الهاتف', 'Import phone contacts')}
-        onPress={() => router.push('/person/new?entry=import' as never)}
+      <BatchContactImportModal
+        visible={contactsOpen}
+        classifications={[]}
+        onClose={() => setContactsOpen(false)}
+        onImported={() => {}}
+        onSaveDrafts={keepContacts}
       />
     </ImportWizardPage>
   );
