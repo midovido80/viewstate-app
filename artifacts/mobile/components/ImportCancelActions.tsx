@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "./Button";
 import { cancelImport } from "@/services/importLifecycle";
 import { createImportInbox, type ImportEntry } from "@/services/importInbox";
+import { resolvedPersonCapture } from "@/services/quickPersonDraft";
 
 export function ImportCancelActions({
   importId,
@@ -19,6 +20,8 @@ export function ImportCancelActions({
   onEdit,
   discard,
   exit,
+  allowReceiptRemoval = false,
+  onRemoved,
 }: {
   importId?: string;
   busy?: boolean;
@@ -27,6 +30,8 @@ export function ImportCancelActions({
   onEdit?: () => void;
   discard?: () => Promise<unknown>;
   exit?: (action: () => void) => unknown;
+  allowReceiptRemoval?: boolean;
+  onRemoved?: () => void;
 }) {
   const { storage, store } = useUserData(),
     capture = useCapture(),
@@ -46,11 +51,16 @@ export function ImportCancelActions({
       .read()
       .then(async (entries) => {
         const entry = entries.find((entry) => entry.id === importId);
+        const person = entry?.personDraft
+          ? await resolvedPersonCapture(entry, store)
+          : null;
         if (
-          entry?.targetId &&
-          (await (entry.targetKind === "requirement"
-            ? store.getRequirement(entry.targetId)
-            : store.getProperty(entry.targetId))) &&
+          entry &&
+          (person ||
+            (entry.targetId &&
+              (await (entry.targetKind === "requirement"
+                ? store.getRequirement(entry.targetId)
+                : store.getProperty(entry.targetId))))) &&
           active
         )
           setSavedEntry(entry);
@@ -61,7 +71,7 @@ export function ImportCancelActions({
     };
   }, [importId, storage, store, busy, saved]);
   if (!importId || saved) return null;
-  if (savedEntry)
+  if (savedEntry && !allowReceiptRemoval)
     return (
       <Button
         variant="outline"
@@ -84,6 +94,7 @@ export function ImportCancelActions({
         storage,
         store,
         importId,
+        removeSavedReceipt: allowReceiptRemoval,
         hasPendingSave: (entry) =>
           pending ||
           (entry.targetKind === "property" &&
@@ -103,6 +114,10 @@ export function ImportCancelActions({
         },
       });
       setOpen(false);
+      if (onRemoved) {
+        onRemoved();
+        return;
+      }
       const navigate = () => router.replace("/intake" as never);
       if (exit) exit(navigate);
       else navigate();
@@ -145,7 +160,15 @@ export function ImportCancelActions({
         />
       )}
       <Button
-        title={ar ? "إلغاء الاستيراد" : "Cancel import"}
+        title={
+          allowReceiptRemoval
+            ? ar
+              ? "حذف الاستيراد"
+              : "Delete import"
+            : ar
+              ? "إلغاء الاستيراد"
+              : "Cancel import"
+        }
         variant="outline"
         disabled={busy || working || pending}
         onPress={() => {
@@ -201,7 +224,13 @@ export function ImportCancelActions({
                 textAlign: isRTL ? "right" : "left",
               }}
             >
-              {ar ? "إلغاء الاستيراد؟" : "Cancel import?"}
+              {allowReceiptRemoval
+                ? ar
+                  ? "حذف عملية الاستيراد؟"
+                  : "Delete this import?"
+                : ar
+                  ? "إلغاء الاستيراد؟"
+                  : "Cancel import?"}
             </Text>
             <Text
               style={{
@@ -210,9 +239,13 @@ export function ImportCancelActions({
                 textAlign: isRTL ? "right" : "left",
               }}
             >
-              {ar
-                ? "بنمسح مسودة هذا الاستيراد. ما راح ينحفظ منها عقار أو طلب، والسجلات المحفوظة تبقى مثل ما هي."
-                : "Remove this import draft without creating a property or request. Existing saved records stay unchanged."}
+              {allowReceiptRemoval
+                ? ar
+                  ? "سيتم حذف عملية الاستيراد ومسودتها فقط. أي عقار أو شخص أو طلب تم حفظه يبقى دون تغيير."
+                  : "Remove this import and its draft only. Any saved property, person or request stays unchanged."
+                : ar
+                  ? "بنمسح مسودة هذا الاستيراد. ما راح ينحفظ منها عقار أو طلب، والسجلات المحفوظة تبقى مثل ما هي."
+                  : "Remove this import draft without creating a property or request. Existing saved records stay unchanged."}
             </Text>
             {!!error && (
               <Text
@@ -233,9 +266,13 @@ export function ImportCancelActions({
             />
             <Button
               title={
-                ar
-                  ? "إلغاء الاستيراد ومسح المسودة"
-                  : "Cancel import and remove draft"
+                allowReceiptRemoval
+                  ? ar
+                    ? "حذف الاستيراد"
+                    : "Delete import"
+                  : ar
+                    ? "إلغاء الاستيراد ومسح المسودة"
+                    : "Cancel import and remove draft"
               }
               loading={working}
               disabled={working}

@@ -2,6 +2,12 @@ import { SerialTaskQueue } from "./serialTaskQueue";
 import { sameImportText, type ImportFacts } from "./messageImport";
 import type { LocalAttachment } from "./attachmentOperations";
 import { IMPORT_INBOX_KEY } from "./importCancellationState";
+import {
+  validQuickPerson,
+  validPersonSave,
+  type QuickPersonDraft,
+} from "./quickPersonDraft";
+import type { Person } from "./people";
 
 export interface ImportEntry {
   id: string;
@@ -19,6 +25,9 @@ export interface ImportEntry {
   mergedInto?: string;
   /** An acknowledged duplicate may intentionally describe a separate offer. */
   duplicateConfirmed?: boolean;
+  personDraft?: QuickPersonDraft;
+  personSave?: Person;
+  savedPersonId?: string;
 }
 export interface ImportStorage {
   getItem(key: string): Promise<string | null>;
@@ -57,6 +66,13 @@ function validEntry(v: any): v is ImportEntry {
     typeof v.createdAt === "string" &&
     typeof v.text === "string" &&
     v.text.length <= 40000 &&
+    (v.personDraft === undefined || validQuickPerson(v.personDraft)) &&
+    (v.personSave === undefined ||
+      (v.personDraft && validPersonSave(v.personSave))) &&
+    (v.savedPersonId === undefined ||
+      (v.personDraft &&
+        typeof v.savedPersonId === "string" &&
+        /^[a-zA-Z0-9_-]{1,150}$/.test(v.savedPersonId))) &&
     (v.ocrText === undefined ||
       (typeof v.ocrText === "string" && v.ocrText.length <= 40000)) &&
     (v.facts === undefined ||
@@ -155,6 +171,11 @@ export function createImportInbox(storage: ImportStorage) {
         if (!previous) throw Error("IMPORT_ENTRY_MISSING");
         if (
           (previous.targetId && previous.targetId !== entry.targetId) ||
+          (previous.savedPersonId &&
+            previous.savedPersonId !== entry.savedPersonId) ||
+          (previous.personSave &&
+            JSON.stringify(previous.personSave) !==
+              JSON.stringify(entry.personSave)) ||
           (previous.status === "transferred" && entry.status !== "transferred")
         )
           throw Error("IMPORT_HANDOFF_CONFLICT");
@@ -169,7 +190,11 @@ export function createImportInbox(storage: ImportStorage) {
       }),
     duplicates: async (entry: ImportEntry) =>
       (await read()).filter(
-        (e) => e.id !== entry.id && sameImportText(e.text, entry.text),
+        (e) =>
+          !entry.personDraft &&
+          !e.personDraft &&
+          e.id !== entry.id &&
+          sameImportText(e.text, entry.text),
       ),
   };
 }
