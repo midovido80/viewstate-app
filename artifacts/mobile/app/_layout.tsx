@@ -1,4 +1,5 @@
 import { Text } from "@/components/AppText";
+import { AppUpdateAction } from '@/components/AppUpdateAction';
 import { AppUpdateProvider } from '@/contexts/AppUpdateContext';
 import { CircleNotificationsProvider } from '@/contexts/CircleNotificationsContext';
 import { IncomingImportBanner } from '@/components/IncomingImportBanner';
@@ -145,6 +146,7 @@ function RootLayoutNav({
         <Stack.Screen name="property/[propertyCoreId]/enrich" options={{ headerShown: false }} />
         <Stack.Screen name="property/[propertyCoreId]/share" options={{ headerShown: false }} />
       </Stack></AppChrome></NextExperienceProvider></ImportCancellationGate>
+      {navigationReady && <AppUpdateAction mode="prompt" />}
     </View>
   );
 }

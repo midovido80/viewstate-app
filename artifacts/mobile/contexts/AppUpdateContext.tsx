@@ -20,6 +20,7 @@ type State =
 const Context = createContext({
   supported: false,
   available: false,
+  updateKey: "available",
   state: "idle" as State,
   check: async () => {},
   install: async () => {},
@@ -34,11 +35,26 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
   api.current = account?.request;
   const owner = account?.profile.user_id;
   const flight = useRef(false);
-  const { isUpdateAvailable, isUpdatePending } = Updates.useUpdates();
+  const {
+    isUpdateAvailable,
+    isUpdatePending,
+    availableUpdate,
+    downloadedUpdate,
+  } = Updates.useUpdates();
+  const checkedUpdateKey = useRef<string | undefined>(undefined);
+  const updateKey =
+    availableUpdate?.updateId ??
+    downloadedUpdate?.updateId ??
+    checkedUpdateKey.current ??
+    "available";
   const [state, setState] = useState<State>("idle");
   const available =
     supported &&
-    (isUpdateAvailable || isUpdatePending || state === "available");
+    (isUpdateAvailable ||
+      isUpdatePending ||
+      state === "available" ||
+      ((state === "installing" || state === "failed") &&
+        checkedUpdateKey.current !== undefined));
 
   const check = useCallback(async () => {
     if (!supported || flight.current) return;
@@ -46,6 +62,13 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
     setState("checking");
     try {
       const result = await Updates.checkForUpdateAsync();
+      checkedUpdateKey.current = result.isAvailable
+        ? result.manifest && "id" in result.manifest
+          ? result.manifest.id
+          : "available"
+        : result.isRollBackToEmbedded
+          ? "rollback"
+          : undefined;
       setState(
         result.isAvailable || result.isRollBackToEmbedded
           ? "available"
@@ -118,7 +141,9 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
   }, [check, owner, supported]);
 
   return (
-    <Context.Provider value={{ supported, available, state, check, install }}>
+    <Context.Provider
+      value={{ supported, available, updateKey, state, check, install }}
+    >
       {children}
     </Context.Provider>
   );

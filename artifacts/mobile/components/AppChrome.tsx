@@ -1,3 +1,4 @@
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
 import { VisualThemeContext } from "@/contexts/VisualThemeContext";
@@ -11,12 +12,7 @@ import {
 } from "@/services/screenInsets";
 import { HomeQuickAdd } from "@/components/assistant/HomeQuickAdd";
 import { homeQuickRoute } from "@/services/assistantHome";
-import {
-  circleUnreadCount,
-  isNotificationScreen,
-} from "@/services/notificationFeed";
-import { useAppUpdate } from "@/contexts/AppUpdateContext";
-import { useCircleNotifications } from "@/contexts/CircleNotificationsContext";
+import { isNotificationScreen } from "@/services/notificationFeed";
 import React, { createContext, useContext, useState } from "react";
 import { Keyboard, Modal, Pressable, View } from "react-native";
 import {
@@ -26,7 +22,6 @@ import {
 import { usePathname, useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { useI18n } from "@/contexts/I18nContext";
-import { useMatchNotifications } from "@/contexts/MatchNotificationsContext";
 import { useColors } from "@/hooks/useColors";
 import { nextDesign as n } from "@/constants/nextDesign";
 const ChromeContext = createContext(false);
@@ -37,9 +32,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     colors = useColors(),
     router = useRouter();
   const pathname = usePathname();
-  const { language, setLanguage, fonts } = useI18n(),
-    notices = useMatchNotifications();
-  const { inbox } = useCircleNotifications();
+  const { language, setLanguage, fonts } = useI18n();
   const standalone =
     isCollaborationWorkspacePath(pathname) ||
     isHomeWorkspacePath(pathname) ||
@@ -50,10 +43,6 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     isCircleWorkspacePath(pathname) ||
     pathname === "/intake" ||
     pathname.startsWith("/intake-review/");
-  const unread =
-    circleUnreadCount(inbox.unread, inbox.entries) +
-    notices.unread +
-    Number(useAppUpdate().available);
   const [sheet, setSheet] = useState(false);
   const ar = language === "ar";
   const openSettings = () => {
@@ -78,22 +67,6 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
       }}
     >
       <Feather name={icon} size={19} color="white" />
-      {icon === "bell" && unread > 0 && (
-        <Text
-          style={{
-            position: "absolute",
-            right: -3,
-            top: -3,
-            backgroundColor: colors.destructive,
-            color: "white",
-            borderRadius: 9,
-            paddingHorizontal: 4,
-            fontSize: 10,
-          }}
-        >
-          {unread > 99 ? "99+" : unread}
-        </Text>
-      )}
     </Pressable>
   );
   return (
@@ -124,10 +97,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
                     ar ? "الإعدادات" : "Settings",
                     openSettings,
                   )}
-                  {tool("bell", ar ? "الإشعارات" : "Notifications", () => {
-                    Keyboard.dismiss();
-                    router.push("/notifications");
-                  })}
+                  <NotificationBell color="white" size={19} />
                 </View>
                 <View
                   style={{

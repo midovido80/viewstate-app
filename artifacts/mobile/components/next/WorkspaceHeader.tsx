@@ -1,3 +1,4 @@
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { HomeButton } from "@/components/navigation/HomeButton";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
@@ -6,10 +7,6 @@ import { StatusBar } from "expo-status-bar";
 import { Text } from "@/components/AppText";
 import { ViewStateMark } from "@/components/brand/ViewStateBrand";
 import { useI18n } from "@/contexts/I18nContext";
-import { useMatchNotifications } from "@/contexts/MatchNotificationsContext";
-import { useCircleNotifications } from "@/contexts/CircleNotificationsContext";
-import { useAppUpdate } from "@/contexts/AppUpdateContext";
-import { circleUnreadCount } from "@/services/notificationFeed";
 import { useScreenInsets } from "@/hooks/useScreenInsets";
 import { pilot2Theme as theme } from "@/constants/pilot2Theme";
 
@@ -27,13 +24,6 @@ export function WorkspaceHeader({
   const router = useRouter(),
     insets = useScreenInsets();
   const { language, fonts, isRTL } = useI18n();
-  const notices = useMatchNotifications(),
-    { inbox } = useCircleNotifications();
-  const update = useAppUpdate();
-  const unread =
-    notices.unread +
-    circleUnreadCount(inbox.unread, inbox.entries) +
-    Number(update.available);
   const ar = language === "ar";
   return (
     <View
@@ -91,22 +81,7 @@ export function WorkspaceHeader({
       </View>
       <View style={s.tools}>
         {showHome && <HomeButton onHome={onHome} disabled={homeDisabled} />}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={ar ? "إشعارات" : "Notifications"}
-          onPress={() => router.push("/notifications")}
-          style={s.tool}
-        >
-          <Feather name="bell" size={21} color={theme.color.text} />
-          {unread > 0 && (
-            <View
-              accessibilityLabel={
-                ar ? `${unread} تنبيه جديد` : `${unread} unread alerts`
-              }
-              style={s.dot}
-            />
-          )}
-        </Pressable>
+        <NotificationBell color={theme.color.text} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={ar ? "إعدادات" : "Settings"}
@@ -144,14 +119,5 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 12,
-  },
-  dot: {
-    position: "absolute",
-    top: 8,
-    right: 10,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: theme.color.danger,
   },
 });
