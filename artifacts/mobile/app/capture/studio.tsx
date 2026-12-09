@@ -1535,6 +1535,7 @@ function StudioCaptureForm() {
   if (!isValidRoute) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: topInset + 16 }]}>
+        <HomeButton testID="studio-fallback-home" onHome={() => studioExit(() => navigateHome(router))} />
         <Text style={{ color: colors.destructive, fontFamily: fonts.medium }}>{t('studio.load_failed')}</Text>
       </View>
     );
