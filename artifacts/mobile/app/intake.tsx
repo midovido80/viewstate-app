@@ -1,3 +1,4 @@
+import { navigateHome } from '@/services/homeNavigation';
 import { Text } from "@/components/AppText";
 import { useImportAutosave } from "@/hooks/useImportAutosave";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -321,7 +322,7 @@ export default function ImportInbox() {
       title={copy("التقاط سريع واستيراد", "Quick capture and import")}
       back={back}
       homeDisabled={busy}
-      onHome={() => intakeExit(() => router.dismissTo("/"))}
+      onHome={() => intakeExit(() => navigateHome(router))}
       subtitle={copy(
         "احفظ المتوفر الآن، وكمل التفاصيل لاحقًا. المسودة خاصة ولا تدخل المطابقة قبل حفظ السجل.",
         "Keep what you have now and complete it later. Drafts are private and stay outside matching until the record is saved.",

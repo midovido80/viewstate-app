@@ -1,3 +1,4 @@
+import { navigateHome } from '@/services/homeNavigation';
 import { useLocalFormDraft, useDraftBack } from '@/hooks/useDraftBack';
 import { useGuestAccount } from '@/contexts/GuestAccountContext';
 import { GuestProfileForm } from './GuestProfileForm';
@@ -48,7 +49,7 @@ function LegacyProfileSection({ setup }: { setup?: boolean }) {
   return (
     <AccountScreen
       onBack={back}
-      onHome={() => exit(() => router.dismissTo("/"))}
+      onHome={() => exit(() => navigateHome(router))}
       title={setup ? L('خلّينا نتعرف عليك', 'A little about you') : L('الملف الشخصي', 'Personal profile')}
       subtitle={setup ? L('ملف محلي على هذا الجهاز فقط، بدون تسجيل دخول. الاسم فقط مطلوب.', 'A local profile on this device only, without sign-in. Only your name is required.') : L('يظهر في شاشة المزيد على هذا الجهاز فقط.', 'Shown on the More screen on this device only.')}
       footer={<Btn testID="profile-save" label={setup ? L('ابدأ استخدام ViewState', 'Start using ViewState') : L('حفظ التعديلات', 'Save changes')} onPress={() => void save()} busy={busy} disabled={!canWrite} />}>
@@ -79,7 +80,7 @@ function RealProfileSection() {
     restore: saved => { setSnapshot(saved); setRestored(n => n+1); } });
   const leave = () => router.canGoBack() ? router.back() : router.replace('/account' as never);
   const { back, exit } = useDraftBack({ persist, fallback: '/account', completed: () => committed.current });
-  return <AccountProfileForm key={restored} userId={account.profile.user_id} initial={snapshot.value} photo={snapshot.photo} email={account.email} onCancel={back} onHome={() => exit(() => router.dismissTo("/"))} onDiscard={() => persist.confirmDiscard(() => exit(leave))}
+  return <AccountProfileForm key={restored} userId={account.profile.user_id} initial={snapshot.value} photo={snapshot.photo} email={account.email} onCancel={back} onHome={() => exit(() => navigateHome(router))} onDiscard={() => persist.confirmDiscard(() => exit(leave))}
     onDraftChange={(value, photo) => setSnapshot({ value: { ...value, user_id: account.profile.user_id }, photo })}
     onSave={async (value, photo) => { await account.saveContact(value, photo); await saveProfile({ name: value.display_name.trim(), company: value.company.trim(), photo }); committed.current=true; await persist(); back(); }} />;
 }
@@ -90,7 +91,7 @@ function GuestProfileSection() {
   const persist=useLocalFormDraft({ identity: 'profile:guest', value: snapshot, completed: () => committed.current, restore: saved => { setSnapshot(saved); setRestored(n=>n+1); } });
   const leave = () => router.canGoBack() ? router.back() : router.replace('/account' as never);
   const { back, exit }=useDraftBack({ persist, fallback: '/account', completed: () => committed.current });
-  return <GuestProfileForm key={restored} name={snapshot.name} phone={snapshot.phone} onDraftChange={(name,phone)=>setSnapshot({name,phone})} onCancel={back} onHome={() => exit(() => router.dismissTo("/"))} onDiscard={() => persist.confirmDiscard(() => exit(leave))} onSave={async (name, phone) => { await guest.saveContact(name, phone); await saveProfile({ ...state.profile, name: name.trim() }); committed.current=true; await persist(); back(); }} />;
+  return <GuestProfileForm key={restored} name={snapshot.name} phone={snapshot.phone} onDraftChange={(name,phone)=>setSnapshot({name,phone})} onCancel={back} onHome={() => exit(() => navigateHome(router))} onDiscard={() => persist.confirmDiscard(() => exit(leave))} onSave={async (name, phone) => { await guest.saveContact(name, phone); await saveProfile({ ...state.profile, name: name.trim() }); committed.current=true; await persist(); back(); }} />;
 }
 export function ProfileSection(props: { setup?: boolean }) {
   const account = useRealAccount(), guest = useGuestAccount();

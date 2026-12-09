@@ -1,3 +1,4 @@
+import { navigateHome } from '@/services/homeNavigation';
 import { HomeButton } from "@/components/navigation/HomeButton";
 import {
   PersonIdentity,
@@ -675,7 +676,7 @@ export default function PersonDetailScreen() {
           >
             {mode === "edit" ? t("people.edit") : t("people.detail")}
           </Text>
-          <HomeButton onHome={() => editExit(() => router.dismissTo("/"))} />
+          <HomeButton onHome={() => editExit(() => navigateHome(router))} />
         </View>
       )}
       <KeyboardAwareScrollViewCompat

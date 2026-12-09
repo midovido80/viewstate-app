@@ -1,3 +1,4 @@
+import { navigateHome } from '@/services/homeNavigation';
 import { checkboxRequirementServices } from "@/services/checkboxRequirementServices";
 import { VisualThemeContext } from "@/contexts/VisualThemeContext";
 import { Text } from "@/components/AppText";
@@ -2169,7 +2170,7 @@ function RequirementForm() {
         { backgroundColor: colors.background, paddingTop: 0 },
       ]}
     >
-      <WorkspaceHeader onBack={formBack} homeDisabled={saving || !!uncertainRequirement.current} onHome={() => formExit(() => router.dismissTo("/"))} />
+      <WorkspaceHeader onBack={formBack} homeDisabled={saving || !!uncertainRequirement.current} onHome={() => formExit(() => navigateHome(router))} />
       <View
         style={[
           styles.header,
