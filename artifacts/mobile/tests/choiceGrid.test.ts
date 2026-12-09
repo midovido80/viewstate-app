@@ -16,7 +16,10 @@ const state = {
 };
 (globalThis as any).__choiceGridTest = state;
 const stubs = new Map([
-  ["@/components/ImportCancelActions", "export const ImportCancelActions = () => null;"],
+  [
+    "@/components/ImportCancelActions",
+    "export const ImportCancelActions = () => null;",
+  ],
   [
     "react",
     `
@@ -34,7 +37,7 @@ const stubs = new Map([
   ],
   [
     "react-native",
-    `export const useWindowDimensions = () => ({ width: 390, height: 844, fontScale: globalThis.__choiceGridTest.fontScale }); export const Platform = { get OS() { return globalThis.__choiceGridTest.platform; } }; export const Keyboard = {dismiss: () => globalThis.__choiceGridTest.dismissals++}; export const Pressable = 'Pressable'; export const ScrollView = 'ScrollView'; export const ActivityIndicator = 'ActivityIndicator'; export const View = 'View'; export const Text = 'Text'; export const TextInput = 'TextInput'; export const TouchableOpacity = 'TouchableOpacity'; export const StyleSheet = { create: value => value };`,
+    `export const useWindowDimensions = () => ({ width: 390, height: 844, fontScale: globalThis.__choiceGridTest.fontScale }); export const Platform = { get OS() { return globalThis.__choiceGridTest.platform; } }; export const Keyboard = {dismiss: () => globalThis.__choiceGridTest.dismissals++}; export const Pressable = 'Pressable'; export const ScrollView = 'ScrollView'; export const ActivityIndicator = 'ActivityIndicator'; export const View = 'View'; export const Text = 'Text'; export const TextInput = 'TextInput'; export const TouchableOpacity = 'TouchableOpacity'; export const Image = 'Image'; export const StyleSheet = { create: value => value };`,
   ],
   [
     "react-native-safe-area-context",
@@ -390,6 +393,42 @@ test("Amenities stay contiguous in two columns before parking and conditional de
     assert.ok(all.indexOf(choices) < all.indexOf(details));
   }
   assert.equal(JSON.stringify(entries), before);
+});
+
+test("compact property actions retain equal row width, custom icons and 48px targets in both directions", async () => {
+  const { ApprovedAction } = await import("../components/ApprovedActions.tsx");
+  for (const rtl of [false, true]) {
+    state.rtl = rtl;
+    let calls = 0;
+    const action = ApprovedAction({
+      title: rtl ? "متابعة" : "Follow-up",
+      onPress: () => calls++,
+      compact: true,
+      imageSource: 123,
+    });
+    const style = Object.assign(
+      {},
+      ...action.props.style.flat(Infinity).filter(Boolean),
+    );
+    assert.equal(style.height, 48);
+    assert.equal(style.minHeight, 48);
+    assert.equal(style.flex, 1);
+    assert.equal(style.flexDirection, rtl ? "row-reverse" : "row");
+    const image = elements(action).find((item) => item.props?.source === 123);
+    assert.ok(image);
+    assert.equal(image.props.accessible, false);
+    action.props.onPress();
+    assert.equal(calls, 1);
+    const busy = ApprovedAction({
+      title: "متابعة",
+      onPress: () => calls++,
+      compact: true,
+      imageSource: 123,
+      loading: true,
+    });
+    assert.equal(busy.props.disabled, true);
+    assert.equal(busy.props.accessibilityState.busy, true);
+  }
 });
 
 test("Standalone person actions keep a 48px nonshrinking hit target in both directions", async () => {

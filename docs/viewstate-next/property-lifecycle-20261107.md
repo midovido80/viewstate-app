@@ -4,7 +4,7 @@ Scope: `work/viewstate-next-20261107`, based on the message-import release `a27c
 
 ## Behavior
 
-- Property detail exposes **Change property status** and a separate red **Delete property permanently** action.
+- Property detail groups **Location** and **Follow-up** in one compact row, followed by **Status** and a separate red **Delete** action. Location uses a pin, Follow-up and Status use the supplied artwork, and Delete retains its trash icon. Controls keep 48px touch targets; the deletion confirmation still explains permanence.
 - Rental offers can be available, rented, or paused. Sale offers can be available, sold, or paused. Resuming marketing is explicit and restores availability.
 - Existing records default to active unless their existing rental-availability field says rented. Status persists through the original property editor and workspace snapshots.
 - The original domain matching eligibility gate rejects paused/sold/rented offers. Cards and detail show the corresponding text and status color.

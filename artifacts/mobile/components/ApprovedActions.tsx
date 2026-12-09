@@ -6,9 +6,11 @@ import {
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
+  Image,
   TouchableOpacity,
   View,
   type ViewStyle,
+  type ImageSourcePropType,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
@@ -57,6 +59,8 @@ export function ApprovedAction({
   icon,
   style,
   layout = "row",
+  compact = false,
+  imageSource,
 }: {
   title: string;
   onPress: () => void;
@@ -66,6 +70,8 @@ export function ApprovedAction({
   testID?: string;
   style?: ViewStyle;
   layout?: "row" | "block";
+  compact?: boolean;
+  imageSource?: ImageSourcePropType;
   icon?:
     | "share-2"
     | "edit-2"
@@ -121,6 +127,7 @@ export function ApprovedAction({
           opacity: disabled || loading ? 0.55 : 1,
           flexDirection: isRTL ? "row-reverse" : "row",
         },
+        compact ? { height: approvedActionStyle.minHeight } : null,
         style,
         isBlock
           ? {
@@ -136,6 +143,13 @@ export function ApprovedAction({
     >
       {loading ? (
         <ActivityIndicator color={foreground} />
+      ) : imageSource ? (
+        <Image
+          source={imageSource}
+          resizeMode="contain"
+          accessible={false}
+          style={{ width: 28, height: 28 }}
+        />
       ) : icon ? (
         <Feather name={icon} size={20} color={foreground} />
       ) : null}
@@ -145,7 +159,7 @@ export function ApprovedAction({
           flexShrink: 1,
           color: foreground,
           fontFamily: fonts.semiBold,
-          fontSize: colors.pilot2 ? 14 : 16,
+          fontSize: compact || colors.pilot2 ? 14 : 16,
           lineHeight: 20,
           textAlign: "center",
         }}

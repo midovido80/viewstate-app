@@ -1702,20 +1702,22 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
                 {sourcePerson && <TouchableOpacity onPress={() => setSourceConfirmVisible(true)} accessibilityRole="button" accessibilityLabel={t('source.unlink')} testID="property-source-unlink" style={{ minHeight: 44, minWidth: 32, alignItems: 'center', justifyContent: 'center' }}><Feather name="link-2" size={18} color={colors.destructive} /></TouchableOpacity>}
               </View>
 
+              <View testID="property-detail-actions" style={{ gap: colors.spacing }}>
+                <View testID="property-utility-actions" style={{ direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', gap: colors.spacing, alignItems: 'stretch' }}>
               {(detailMapsHref || property.locationEnrichment?.coordinates) ? (
-              <View style={{ backgroundColor: '#FFFFFF', borderRadius: 10, padding: 0, borderWidth: 1, borderColor: colors.primary }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 {Platform.OS === 'web' ? detailMapsHref ? (
                   <a
                     href={detailMapsHref}
                     target="_blank"
                     rel="noopener noreferrer"
                     data-testid="property-maps-action"
-                    aria-label={language === 'ar' ? 'عرض على الخريطة' : 'View on map'}
-                    style={{ backgroundColor: '#FFFFFF', borderRadius: 10, minHeight: 40, padding: 8, display: 'flex', flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 10, color: colors.primary, textDecoration: 'none' }}
+                    aria-label={language === 'ar' ? 'الموقع' : 'Location'}
+                    style={{ backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderStyle: 'solid', borderColor: colors.primary, boxSizing: 'border-box', height: 48, minHeight: 48, padding: 8, display: 'flex', flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 10, color: colors.primary, textDecoration: 'none' }}
                   >
-                    <Feather name="map" size={20} color={colors.primary} />
+                    <Image source={require('@/assets/icons/property-location.png')} resizeMode="contain" accessible={false} style={{ width: 28, height: 28 }} />
                     <Text style={{ color: colors.primary, fontFamily: fonts.bold, fontSize: 14 }}>
-                      {language === 'ar' ? 'عرض على الخريطة' : 'View on map'}
+                      {language === 'ar' ? 'الموقع' : 'Location'}
                     </Text>
                   </a>
                 ) : (
@@ -1723,18 +1725,23 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
                     testID="property-maps-action"
                     accessibilityRole="button"
                     accessibilityState={{ disabled: true }}
-                    style={{ backgroundColor: '#FFFFFF', borderRadius: 10, minHeight: 40, padding: 8, flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 10, opacity: 0.55 }}
+                    style={{ backgroundColor: '#FFFFFF', borderRadius: 10, minHeight: 48, padding: 8, flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 10, opacity: 0.55 }}
                   >
-                    <Feather name="map" size={20} color={colors.primary} />
+                    <Image source={require('@/assets/icons/property-location.png')} resizeMode="contain" accessible={false} style={{ width: 28, height: 28 }} />
                     <Text style={{ color: colors.primary, fontFamily: fonts.bold, fontSize: 14 }}>
-                      {language === 'ar' ? 'عرض على الخريطة' : 'View on map'}
+                      {language === 'ar' ? 'الموقع' : 'Location'}
                     </Text>
                   </View>
                 ) : (
-                  <TouchableOpacity onPress={openDetailMapsLink} accessibilityRole="button" testID="property-maps-action" style={{ minHeight: 40, direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}>
-                    <Feather name="map" size={20} color={colors.primary} /><Text style={{ color: colors.primary, fontFamily: fonts.semiBold, fontSize: 14 }}>{language === 'ar' ? 'عرض على الخريطة' : 'View on map'}</Text>
+                  <TouchableOpacity onPress={openDetailMapsLink} accessibilityRole="button" testID="property-maps-action" style={{ backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.primary, height: 48, minHeight: 48, direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}>
+                    <Image source={require('@/assets/icons/property-location.png')} resizeMode="contain" accessible={false} style={{ width: 28, height: 28 }} /><Text style={{ color: colors.primary, fontFamily: fonts.semiBold, fontSize: 14 }}>{language === 'ar' ? 'الموقع' : 'Location'}</Text>
                   </TouchableOpacity>
                 )}
+
+              </View>
+              ) : null}
+                  <ApprovedAction title={language === 'ar' ? 'متابعة' : 'Follow-up'} variant="outline" imageSource={require('@/assets/icons/property-followup.png')} compact testID="property-add-followup" onPress={() => router.push({ pathname: '/', params: { followupPropertyId: property.core.id } } as never)} />
+                </View>
                 {mapsActionError ? (
                   <Text
                     accessibilityRole="alert"
@@ -1744,8 +1751,13 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
                     {mapsActionError}
                   </Text>
                 ) : null}
+                <View testID="property-management-actions" style={{ direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', gap: colors.spacing, alignItems: 'stretch' }}>
+                  <ApprovedAction testID="property-status-action" title={language === 'ar' ? 'الحالة' : 'Status'} imageSource={require('@/assets/icons/property-status.png')} variant="outline" compact onPress={() => setStatusVisible(true)} disabled={deleting || statusSaving} />
+                  {canPermanentlyDelete ? (
+                    <ApprovedAction testID="property-delete-action" title={t('detail.delete')} icon="trash-2" variant="danger" compact onPress={() => setDeleteVisible(true)} disabled={deleting || statusSaving} />
+                  ) : null}
+                </View>
               </View>
-              ) : null}
 
               {(availableFeatures.length > 0 || featureSummaryDetails.length > 0) && <View style={{ backgroundColor: '#FFFFFF', borderRadius: 14, padding: 9, borderWidth: 1, borderColor: '#E2E8F0', gap: 7 }}>
                 <Text style={{ color: '#203568', fontFamily: fonts.bold, fontSize: 15, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'خدمات العقار' : 'Property services'}</Text>
@@ -1761,7 +1773,6 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
               </View>}
 
               <CompactPropertySpecs specs={compactSpecs} propertyType={property.core.propertyType} />
-              <ApprovedAction title={language === 'ar' ? 'إضافة متابعة للعقار' : 'Add property follow-up'} variant="outline" icon="calendar" layout="block" testID="property-add-followup" onPress={() => router.push({ pathname: '/', params: { followupPropertyId: property.core.id } } as never)} />
 
 
 
@@ -1794,10 +1805,7 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
               </View>
             )}
 
-              <ApprovedAction testID="property-status-action" title={language === 'ar' ? 'تغيير حالة العقار' : 'Change property status'} icon="edit-2" variant="outline" layout="block" onPress={() => setStatusVisible(true)} disabled={deleting || statusSaving} />
-              {canPermanentlyDelete ? (
-                <ApprovedAction testID="property-delete-action" title={t('detail.delete')} icon="trash-2" variant="danger" onPress={() => setDeleteVisible(true)} disabled={deleting || statusSaving} style={{ flex: 0 }} />
-              ) : null}
+
             </View>
           </>
         ) : choices ? (

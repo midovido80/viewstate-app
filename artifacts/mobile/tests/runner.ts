@@ -4718,8 +4718,8 @@ test("Completed mobile batch source contracts remain localized, keyboard-safe, a
 
   // EN/AR action labels are user-facing translations, including destructive
   // deletion and the unified WhatsApp destination.
-  sourceMatch(translations, /'detail\.delete': 'Delete property permanently'/);
-  sourceMatch(translations, /'detail\.delete': 'حذف العقار نهائيًا'/);
+  sourceMatch(translations, /'detail\.delete': 'Delete'/);
+  sourceMatch(translations, /'detail\.delete': 'حذف'/);
   sourceMatch(translations, /'share\.whatsapp': 'WhatsApp'/);
   sourceMatch(translations, /'share\.whatsapp': 'واتساب'/);
   sourceDoesNotMatch(translations, /share\.whatsapp_business/);
