@@ -1740,7 +1740,9 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
 
               </View>
               ) : null}
-                  <ApprovedAction title={language === 'ar' ? 'متابعة' : 'Follow-up'} variant="outline" imageSource={require('@/assets/icons/property-followup.png')} compact testID="property-add-followup" onPress={() => router.push({ pathname: '/', params: { followupPropertyId: property.core.id } } as never)} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <ApprovedAction title={language === 'ar' ? 'متابعة' : 'Follow-up'} variant="outline" imageSource={require('@/assets/icons/property-followup.png')} compact layout="block" testID="property-add-followup" onPress={() => router.push({ pathname: '/', params: { followupPropertyId: property.core.id } } as never)} />
+                  </View>
                 </View>
                 {mapsActionError ? (
                   <Text
