@@ -10,6 +10,7 @@ import { usePathname, useRouter } from "expo-router";
 import { Text } from "@/components/AppText";
 import { useI18n } from "@/contexts/I18nContext";
 import { useColors } from "@/hooks/useColors";
+import { navigateHome } from "@/services/homeNavigation";
 
 export function HomeButton({
   onHome,
@@ -41,7 +42,7 @@ export function HomeButton({
         Keyboard.dismiss();
         if (disabled) return;
         if (onHome) onHome();
-        else router.dismissTo("/");
+        else navigateHome(router);
       }}
       style={[
         styles.button,

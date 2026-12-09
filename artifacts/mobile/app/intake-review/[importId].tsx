@@ -1,3 +1,4 @@
+import { navigateHome } from '@/services/homeNavigation';
 import { Text } from "@/components/AppText";
 import { ImportWizardPage } from '@/components/ImportWizardPage';
 import { ImportCancelActions } from '@/components/ImportCancelActions';
@@ -689,7 +690,7 @@ function ImportReview({ initial }: { initial: ImportEntry }) {
       }
       back={back}
       homeDisabled={busy}
-      onHome={() => importExit(() => router.dismissTo("/"))}
+      onHome={() => importExit(() => navigateHome(router))}
       subtitle={
         complete
           ? undefined

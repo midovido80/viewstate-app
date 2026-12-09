@@ -1,3 +1,4 @@
+import { navigateHome } from '@/services/homeNavigation';
 import { HomeButton } from "@/components/navigation/HomeButton";
 import { ViewStateMark } from "@/components/brand/ViewStateBrand";
 import { Text } from "@/components/AppText";
@@ -218,7 +219,7 @@ export function CaptureHeader({
             {(review || !showProgress) && (
               <HomeButton
                 disabled={importBusy || importPending}
-                onHome={() => safeExit(() => router.dismissTo("/"))}
+                onHome={() => safeExit(() => navigateHome(router))}
               />
             )}
             {!importId && (

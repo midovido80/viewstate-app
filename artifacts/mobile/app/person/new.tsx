@@ -1,3 +1,4 @@
+import { navigateHome } from '@/services/homeNavigation';
 import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
 import { useDraftBack, useLocalFormDraft } from "@/hooks/useDraftBack";
@@ -354,7 +355,7 @@ export default function NewPersonScreen() {
         >
           {t("people.add")}
         </Text>
-        <HomeButton onHome={() => personExit(() => router.dismissTo("/"))} />
+        <HomeButton onHome={() => personExit(() => navigateHome(router))} />
       </View>
       <KeyboardAwareScrollViewCompat
         contentContainerStyle={[

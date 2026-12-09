@@ -1,5 +1,7 @@
 # Unified Back policy
 
+Home dismissal and selection are separate operations: the shared `navigateHome` helper queues `dismissTo('/')` followed by `navigate('/')` in the same guarded callback. A standard tab navigator does not select Home in response to a stack `POP_TO` action alone. The explicit navigation selects the Home tab after child screens are dismissed; no timer or asynchronous gap is inserted between the actions.
+
 Approved 2026-11-05. Continues on `fix/offline-session-sync-20261104`; no production branch or APK build.
 
 | Context | Back behavior |

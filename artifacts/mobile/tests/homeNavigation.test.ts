@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { navigateHome } from "../services/homeNavigation";
 
 const source = (file: string) => readFileSync(file, "utf8");
 
@@ -38,6 +39,7 @@ test("rendered Home control localizes its label, mirrors RTL, and delegates guar
   ).outputText;
   const module = { exports: {} as any };
   const mockRequire = (id: string) => {
+    if (id.includes("/services/homeNavigation")) return { navigateHome };
     if (id === "react/jsx-runtime") return { jsx: element, jsxs: element };
     if (id === "react-native")
       return {
@@ -48,7 +50,10 @@ test("rendered Home control localizes its label, mirrors RTL, and delegates guar
     if (id === "expo-router")
       return {
         usePathname: () => pathname,
-        useRouter: () => ({ dismissTo: (value: string) => calls.push(value) }),
+        useRouter: () => ({
+          dismissTo: (value: string) => calls.push(`dismiss:${value}`),
+          navigate: (value: string) => calls.push(`navigate:${value}`),
+        }),
       };
     if (id === "@expo/vector-icons") return { Feather: "Feather" };
     if (id.includes("AppText")) return { Text: "Text" };
@@ -81,7 +86,12 @@ test("rendered Home control localizes its label, mirrors RTL, and delegates guar
   const english = HomeButton({});
   assert.equal(english.props.children[1].props.children, "Home");
   english.props.onPress();
-  assert.equal(calls.at(-1), "/");
+  assert.deepEqual(calls.slice(-3), ["keyboard", "dismiss:/", "navigate:/"]);
+  assert.equal(
+    calls.at(-1),
+    "navigate:/",
+    "Home must explicitly select the Home tab after dismissing child screens",
+  );
   const disabled = HomeButton({
     disabled: true,
     onHome: () => calls.push("unsafe"),
@@ -106,6 +116,7 @@ test("editable route families wire Home through their draft exit rather than wor
       new RegExp(`onHome=\\{\\(\\) => ${exit}\\(`),
       file,
     );
+    assert.doesNotMatch(source(file), /router\.dismissTo\(['"]\/['"]\)/, file);
   }
   assert.match(source("app/property/[propertyCoreId]/share.tsx"), /HomeButton/);
 });

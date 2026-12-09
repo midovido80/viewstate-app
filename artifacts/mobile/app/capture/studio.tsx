@@ -1,4 +1,5 @@
 import { HomeButton } from "@/components/navigation/HomeButton";
+import { navigateHome } from '@/services/homeNavigation';
 import { Text } from "@/components/AppText";
 import { ImportCancelActions } from '@/components/ImportCancelActions';
 import { withActiveImport } from '@/services/importLifecycle';
@@ -1551,7 +1552,7 @@ function StudioCaptureForm() {
           <Feather name={isRTL ? 'arrow-right' : 'arrow-left'} size={18} color={navigationButtonTextStyle.color} />
           <Text style={[navigationButtonTextStyle, { fontFamily: fonts.semiBold }]}>{mode==='offered'?(language==='ar'?'السابق':'Previous'):t('studio.back')}</Text>
         </TouchableOpacity>
-        {!savedProperty && !savedRequirement && <HomeButton disabled={saving || !!uncertainRequirement.current || !!propertyRecovery} onHome={() => studioExit(() => router.dismissTo('/'))} />}
+        {!savedProperty && !savedRequirement && <HomeButton disabled={saving || !!uncertainRequirement.current || !!propertyRecovery} onHome={() => studioExit(() => navigateHome(router))} />}
         <Text style={[styles.title, { color: colors.foreground, fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' }]}>
           {propertyReview ? (language === 'ar' ? 'مراجعة العقار' : 'Property review') : editing ? t('studio.edit_title') : t(mode === 'offered' ? 'studio.title.offered' : 'studio.title.wanted')}
         </Text>
