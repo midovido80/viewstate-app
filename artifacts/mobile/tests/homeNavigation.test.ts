@@ -6,6 +6,14 @@ import { navigateHome } from "../services/homeNavigation";
 
 const source = (file: string) => readFileSync(file, "utf8");
 
+test("invalid Studio deep links retain a guarded Home escape", () => {
+  const studio = source("app/capture/studio.tsx");
+  const start = studio.indexOf("if (!isValidRoute)");
+  const fallback = studio.slice(start, studio.indexOf("\n  return (", start));
+  assert.match(fallback, /testID="studio-fallback-home"/);
+  assert.match(fallback, /studioExit\(\(\) => navigateHome\(router\)\)/);
+});
+
 test("shared headers expose a visible Home shortcut, including review and account screens", () => {
   const button = source("components/navigation/HomeButton.tsx");
   assert.match(button, /الرئيسية/);
