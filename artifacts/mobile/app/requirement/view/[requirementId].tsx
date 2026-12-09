@@ -199,7 +199,7 @@ export default function RequirementDetailsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: 0 }]} >
-      <WorkspaceHeader />
+      <WorkspaceHeader showHome={false} />
       <View style={[styles.header, { flexDirection: direction, borderBottomColor: colors.border }]}>
         <TouchableOpacity testID="requirement-details-back" accessibilityRole="button" accessibilityLabel={t('capture.back')}
           onPress={back} disabled={!record} style={[styles.headerAction, navigationButtonStyle]}>
@@ -279,9 +279,30 @@ export default function RequirementDetailsScreen() {
                 <Button title={language==='ar'?'رجوع':'Back'} variant="outline" disabled={deleting} onPress={()=>setDeleteOpen(false)}/>
                 <Button title={language==='ar'?'حذف الطلب':'Delete request'} testID="requirement-delete-confirm" style={{backgroundColor:colors.destructive,borderColor:colors.destructive}} loading={deleting} disabled={deleting} onPress={()=>void(async()=>{
                   if(deleting)return;setDeleting(true);setDeleteError('');
-                  try{const result=await deleteRequirementRecord(store,record);if(result==='stale'){setDeleteError(language==='ar'?'الطلب تغيّر. أعد فتح التفاصيل وراجع النسخة الحالية قبل الحذف.':'The request changed. Reopen its details before deleting.');return;}setDeleteOpen(false);router.replace('/properties' as never);}
-                  catch{setDeleteError(language==='ar'?'ما اكتمل الحذف. الطلب ما زال محفوظًا؛ حاول مرة ثانية.':'Could not finish deletion. The request is retained; retry.');}
-                  finally{setDeleting(false);}
+                  try {
+                    const result = await deleteRequirementRecord(store, record);
+                    if (result === "stale") {
+                      setDeleteError(
+                        language === "ar"
+                          ? "الطلب تغيّر. أعد فتح التفاصيل وراجع النسخة الحالية قبل الحذف."
+                          : "The request changed. Reopen its details before deleting.",
+                      );
+                      return;
+                    }
+                    setDeleteOpen(false);
+                    router.replace({
+                      pathname: "/properties",
+                      params: { tab: "requests" },
+                    } as never);
+                  } catch {
+                    setDeleteError(
+                      language === "ar"
+                        ? "ما اكتمل الحذف. الطلب ما زال محفوظًا؛ حاول مرة ثانية."
+                        : "Could not finish deletion. The request is retained; retry.",
+                    );
+                  } finally {
+                    setDeleting(false);
+                  }
                 })()}/>
               </View>
             </View>

@@ -1,3 +1,4 @@
+import { HomeButton } from "@/components/navigation/HomeButton";
 import { ViewStateMark } from "@/components/brand/ViewStateBrand";
 import { Text } from "@/components/AppText";
 import { useDraftBack } from "@/hooks/useDraftBack";
@@ -214,6 +215,12 @@ export function CaptureHeader({
               { alignItems: isRTL ? "flex-start" : "flex-end" },
             ]}
           >
+            {(review || !showProgress) && (
+              <HomeButton
+                disabled={importBusy || importPending}
+                onHome={() => safeExit(() => router.dismissTo("/"))}
+              />
+            )}
             {!importId && (
               <TouchableOpacity
                 onPress={handleCancel}

@@ -1,3 +1,4 @@
+import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
 import { useDraftBack, useLocalFormDraft } from "@/hooks/useDraftBack";
 import { useFocusEffect } from "expo-router";
@@ -353,7 +354,7 @@ export default function NewPersonScreen() {
         >
           {t("people.add")}
         </Text>
-        <View style={{ width: 45 }} />
+        <HomeButton onHome={() => personExit(() => router.dismissTo("/"))} />
       </View>
       <KeyboardAwareScrollViewCompat
         contentContainerStyle={[

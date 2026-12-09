@@ -688,6 +688,8 @@ function ImportReview({ initial }: { initial: ImportEntry }) {
               : copy('تأكيد المراجعة', 'Confirm review')
       }
       back={back}
+      homeDisabled={busy}
+      onHome={() => importExit(() => router.dismissTo("/"))}
       subtitle={
         complete
           ? undefined

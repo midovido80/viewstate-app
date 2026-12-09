@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
+import * as editRecovery from "../services/propertyUpdateRecovery.ts";
 import "./platformModuleStubs.ts";
 import { DatabaseSync } from "node:sqlite";
 import type { SQLiteDatabase } from "expo-sqlite";
@@ -34,7 +37,20 @@ import {
 } from "../services/dailyAssistant.ts";
 import { createAssistantRepository } from "../services/dailyAssistantRepository.ts";
 import { createMatchNoticeRepository } from "../services/matchNotifications.ts";
-import { propertyEditDraftKey } from "../services/propertyUpdateRecovery.ts";
+import {
+  createEditDraft,
+  createPropertyUpdateOperation,
+  executePropertyUpdateRecovery,
+  persistPropertyUpdateOperation,
+  propertyEditDraftKey,
+  savePropertyEditDraft,
+  PROPERTY_UPDATE_OPERATION_KEY,
+} from "../services/propertyUpdateRecovery.ts";
+import { PROPERTY_SAVE_OPERATION_KEY } from "../services/propertySaveRecovery.ts";
+import {
+  discardPropertyDraftForAction,
+  propertyActionBlocker,
+} from "../services/propertyActionRecovery.ts";
 import { propertyOfferStatus } from "../services/propertyVisualPresentation.ts";
 const property: Property = {
   core: {
@@ -83,6 +99,505 @@ function memory() {
 const locks = {
   request: async <T>(_n: string, _o: unknown, work: () => Promise<T>) => work(),
 };
+
+test("the account-bound editor discards only its reviewed draft without replacing the expected argument", async () => {
+  const storage = memory(),
+    other = memory();
+  const compiled = ts.transpileModule(
+    readFileSync("contexts/UserDataContext.tsx", "utf8"),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    },
+  ).outputText;
+  const module = { exports: {} as any };
+  const require = (id: string): any => {
+    if (id === "react") return { createContext: () => null };
+    if (id === "react-native") return { Platform: { OS: "web" } };
+    if (id === "@/services/propertyUpdateRecovery") return editRecovery;
+    if (id === "@/services/dailyAssistantRepository")
+      return { createAssistantRepository: () => ({}) };
+    if (id === "@/services/matchNotifications")
+      return { createMatchNoticeRepository: () => ({}) };
+    if (id === "@/services/draft") return { createDraftRepository: () => ({}) };
+    return {};
+  };
+  new Function("require", "module", "exports", compiled)(
+    require,
+    module,
+    module.exports,
+  );
+  const bound = module.exports.buildUserData({
+    scope: { assertActive: () => undefined },
+    storage,
+    store: {},
+    syncAccess: {
+      storage,
+      store: {},
+      exclusive: async (work: () => Promise<void>) => work(),
+    },
+    subscribeSync: () => () => {},
+  });
+  const draft = bound.recovery.createEditDraft(property);
+  const otherDraft = createEditDraft(property, other);
+  await bound.recovery.savePropertyEditDraft(draft);
+  await savePropertyEditDraft(otherDraft, other);
+  assert.equal(
+    await bound.recovery.discardPropertyEditDraft(property.core.id, draft),
+    true,
+  );
+  assert.equal(
+    await storage.getItem(propertyEditDraftKey(property.core.id)),
+    null,
+  );
+  assert.equal(
+    await other.getItem(propertyEditDraftKey(property.core.id)),
+    JSON.stringify(otherDraft),
+  );
+});
+
+test("property action dialog offers explicit discard only for an edit draft", () => {
+  const element = (type: unknown, props: any) => ({ type, props });
+  const compiled = ts.transpileModule(
+    readFileSync("components/PropertyActionRecoveryDialog.tsx", "utf8"),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    },
+  ).outputText;
+  const module = { exports: {} as any };
+  const require = (id: string) => {
+    if (id === "react/jsx-runtime") return { jsx: element, jsxs: element };
+    if (id === "react-native")
+      return {
+        Modal: "Modal",
+        View: "View",
+        StyleSheet: { create: (v: unknown) => v },
+      };
+    if (id.includes("AppText")) return { Text: "Text" };
+    if (id.includes("/Button")) return { Button: "Button" };
+    if (id.includes("useColors")) return { useColors: () => ({}) };
+    if (id.includes("I18nContext"))
+      return { useI18n: () => ({ language: "ar", isRTL: true, fonts: {} }) };
+    throw Error(id);
+  };
+  new Function("require", "module", "exports", compiled)(
+    require,
+    module,
+    module.exports,
+  );
+  const { PropertyActionRecoveryDialog } = module.exports;
+  let discarded = 0,
+    continued = 0,
+    cancelled = 0;
+  const props = {
+    deleting: true,
+    busy: false,
+    onDiscard: () => discarded++,
+    onContinue: () => continued++,
+    onCancel: () => cancelled++,
+  };
+  const nodes = (node: any): any[] =>
+    !node || typeof node !== "object"
+      ? []
+      : [
+          node,
+          ...(Array.isArray(node.props?.children)
+            ? node.props.children
+            : [node.props?.children]
+          ).flatMap(nodes),
+        ];
+  const draft = PropertyActionRecoveryDialog({ ...props, reason: "draft" });
+  const buttons = nodes(draft).filter((n) => n.type === "Button");
+  assert.equal(buttons.length, 3);
+  assert.equal(buttons[1].props.title, "تجاهل المسودة وحذف العقار");
+  buttons[1].props.onPress();
+  buttons[0].props.onPress();
+  draft.props.onRequestClose();
+  assert.deepEqual([discarded, continued, cancelled], [1, 1, 1]);
+  const status = nodes(
+    PropertyActionRecoveryDialog({
+      ...props,
+      deleting: false,
+      reason: "draft",
+    }),
+  );
+  assert.ok(
+    status.some((n) => n.props.title === "تجاهل المسودة وتغيير الحالة"),
+  );
+  for (const reason of ["save", "update"]) {
+    const pending = nodes(PropertyActionRecoveryDialog({ ...props, reason }));
+    assert.ok(
+      !pending.some((n) => n.props.testID === "property-action-discard"),
+    );
+  }
+  const busy = PropertyActionRecoveryDialog({
+    ...props,
+    reason: "draft",
+    busy: true,
+  });
+  assert.ok(
+    nodes(busy)
+      .filter((n) => n.type === "Button")
+      .every((n) => n.props.disabled),
+  );
+  busy.props.onRequestClose();
+  assert.equal(cancelled, 1);
+  assert.equal(
+    PropertyActionRecoveryDialog({ ...props, reason: null }).props.visible,
+    false,
+  );
+});
+
+test("property actions distinguish drafts from pending save and update work", () => {
+  assert.equal(
+    propertyActionBlocker(new Error("PENDING_PROPERTY_EDIT_DRAFT")),
+    "draft",
+  );
+  assert.equal(
+    propertyActionBlocker(new Error("PENDING_PROPERTY_SAVE")),
+    "save",
+  );
+  assert.equal(
+    propertyActionBlocker(new Error("PENDING_PROPERTY_UPDATE")),
+    "update",
+  );
+  assert.equal(propertyActionBlocker(new Error("other")), null);
+  assert.equal(propertyActionBlocker(null), null);
+});
+
+test("confirmed draft discard retains the saved record and permits deletion", async () => {
+  const storage = memory(),
+    store = new WebStore(storage, locks);
+  await store.init();
+  await store.saveProperty(property);
+  const draft = createEditDraft(property, storage);
+  draft.choices.priceAmount = 500;
+  await savePropertyEditDraft(draft, storage);
+  assert.equal(
+    (
+      await deleteSavedProperty({
+        expected: property,
+        store,
+        evidenceStorage: storage,
+      })
+    ).status,
+    "evidence_blocked",
+  );
+  assert.equal(
+    await discardPropertyDraftForAction({
+      expected: property,
+      draft,
+      store,
+      storage,
+    }),
+    "discarded",
+  );
+  assert.deepEqual(await store.getProperty(property.core.id), property);
+  assert.equal(
+    (
+      await deleteSavedProperty({
+        expected: property,
+        store,
+        evidenceStorage: storage,
+      })
+    ).status,
+    "deleted",
+  );
+});
+
+test("confirmed draft discard permits the intended listing status change", async () => {
+  const storage = memory(),
+    store = new WebStore(storage, locks);
+  await store.init();
+  await store.saveProperty(property);
+  const draft = createEditDraft(property, storage);
+  await savePropertyEditDraft(draft, storage);
+  assert.equal(
+    await discardPropertyDraftForAction({
+      expected: property,
+      draft,
+      store,
+      storage,
+    }),
+    "discarded",
+  );
+  const saved = await changeListingStatus({
+    expected: property,
+    status: "paused",
+    store,
+    storage,
+  });
+  assert.equal(listingStatus(saved), "paused");
+});
+
+test("draft resolution preserves a newer draft and a changed saved property", async () => {
+  const storage = memory(),
+    store = new WebStore(storage, locks);
+  await store.init();
+  await store.saveProperty(property);
+  const draft = createEditDraft(property, storage);
+  await savePropertyEditDraft(draft, storage);
+  const newer = {
+    ...draft,
+    writeGeneration: draft.writeGeneration + 1,
+    choices: { ...draft.choices, priceAmount: 550 },
+  };
+  await savePropertyEditDraft(newer, draft, storage);
+  assert.equal(
+    await discardPropertyDraftForAction({
+      expected: property,
+      draft,
+      store,
+      storage,
+    }),
+    "changed",
+  );
+  assert.equal(
+    await storage.getItem(propertyEditDraftKey(property.core.id)),
+    JSON.stringify(newer),
+  );
+  await store.compareAndUpdate(property, {
+    ...property,
+    listingTitle: "newer saved record",
+  });
+  assert.equal(
+    await discardPropertyDraftForAction({
+      expected: property,
+      draft: newer,
+      store,
+      storage,
+    }),
+    "changed",
+  );
+  assert.equal(
+    await storage.getItem(propertyEditDraftKey(property.core.id)),
+    JSON.stringify(newer),
+  );
+});
+
+test("draft resolution refuses corrupt or unresolved update evidence without removing the draft", async () => {
+  const storage = memory(),
+    store = new WebStore(storage, locks);
+  await store.init();
+  await store.saveProperty(property);
+  const draft = createEditDraft(property, storage);
+  await savePropertyEditDraft(draft, storage);
+  await storage.setItem(PROPERTY_UPDATE_OPERATION_KEY, "unreadable journal");
+  await assert.rejects(
+    discardPropertyDraftForAction({
+      expected: property,
+      draft,
+      store,
+      storage,
+    }),
+  );
+  assert.equal(
+    await storage.getItem(propertyEditDraftKey(property.core.id)),
+    JSON.stringify(draft),
+  );
+});
+
+for (const kind of ["save", "update"] as const) {
+  test(`draft resolution preserves pending ${kind} work and the reviewed draft`, async () => {
+    const storage = memory(),
+      store = new WebStore(storage, locks);
+    await store.init();
+    await store.saveProperty(property);
+    const draft = createEditDraft(property, storage);
+    await savePropertyEditDraft(draft, storage);
+    if (kind === "update") {
+      await persistPropertyUpdateOperation(
+        createPropertyUpdateOperation({
+          operationId: "pending-update",
+          baseline: property,
+          candidate: { ...property, listingTitle: "pending change" },
+          draftSnapshot: draft,
+          preparedAt: "2026-12-09T00:00:00Z",
+        }),
+        storage,
+      );
+    } else {
+      await storage.setItem(
+        PROPERTY_SAVE_OPERATION_KEY,
+        JSON.stringify({
+          version: 1,
+          operationId: "pending-save",
+          draftGeneration: {
+            propertyCoreId: property.core.id,
+            offerId: property.activeOffer.id,
+          },
+          draftSnapshot: {
+            propertyCoreId: property.core.id,
+            offerId: property.activeOffer.id,
+          },
+          targetProperty: property,
+          preparedAt: "2026-12-09T00:00:00Z",
+        }),
+      );
+    }
+    const before = new Map(storage.map);
+    assert.equal(
+      await discardPropertyDraftForAction({
+        expected: property,
+        draft,
+        store,
+        storage,
+      }),
+      "pending",
+    );
+    assert.deepEqual(storage.map, before);
+    assert.deepEqual(await store.getProperty(property.core.id), property);
+  });
+}
+
+test("draft resolution verifies removal before allowing another action", async () => {
+  const storage = memory(),
+    store = new WebStore(storage, locks);
+  await store.init();
+  await store.saveProperty(property);
+  const draft = createEditDraft(property, storage);
+  await savePropertyEditDraft(draft, storage);
+  const failing = { ...storage, removeItem: async () => undefined };
+  await assert.rejects(
+    discardPropertyDraftForAction({
+      expected: property,
+      draft,
+      store,
+      storage: failing,
+    }),
+    /PROPERTY_DRAFT_DISCARD_UNCONFIRMED/,
+  );
+  assert.deepEqual(await store.getProperty(property.core.id), property);
+  assert.equal(
+    await storage.getItem(propertyEditDraftKey(property.core.id)),
+    JSON.stringify(draft),
+  );
+});
+
+for (const commit of [false, true]) {
+  test(`draft resolution retains a concurrent ${commit ? "committed" : "prepared"} update`, async () => {
+    const storage = memory(),
+      store = new WebStore(storage, locks);
+    await store.init();
+    await store.saveProperty(property);
+    const draft = createEditDraft(property, storage);
+    await savePropertyEditDraft(draft, storage);
+    const candidate = { ...property, listingTitle: "concurrent update" };
+    const operation = createPropertyUpdateOperation({
+      operationId: "concurrent-update",
+      baseline: property,
+      candidate,
+      draftSnapshot: draft,
+      preparedAt: "2026-12-09T00:00:00Z",
+    });
+    let firstRead = true;
+    const racing = {
+      getProperty: async (id: string) => {
+        const before = await store.getProperty(id);
+        if (firstRead) {
+          firstRead = false;
+          await persistPropertyUpdateOperation(operation, storage);
+          if (commit)
+            assert.equal(
+              (
+                await executePropertyUpdateRecovery({
+                  operation,
+                  allowUpdate: true,
+                  getProperty: (value) => store.getProperty(value),
+                  compareAndUpdate: (before, after) =>
+                    store.compareAndUpdate(before, after),
+                  storage,
+                })
+              ).status,
+              "complete",
+            );
+        }
+        return before;
+      },
+    };
+    const result = await discardPropertyDraftForAction({
+      expected: property,
+      draft,
+      store: racing,
+      storage,
+    });
+    assert.equal(result, commit ? "changed" : "pending");
+    assert.deepEqual(
+      await store.getProperty(property.core.id),
+      commit ? candidate : property,
+    );
+    if (!commit) {
+      assert.equal(
+        await storage.getItem(propertyEditDraftKey(property.core.id)),
+        JSON.stringify(draft),
+      );
+      assert.notEqual(
+        await storage.getItem(PROPERTY_UPDATE_OPERATION_KEY),
+        null,
+      );
+    }
+  });
+}
+
+test("draft resolution rechecks pending evidence while holding the update and draft locks", async () => {
+  const storage = memory(),
+    store = new WebStore(storage, locks);
+  await store.init();
+  await store.saveProperty(property);
+  const draft = createEditDraft(property, storage);
+  await savePropertyEditDraft(draft, storage);
+  const operation = createPropertyUpdateOperation({
+    operationId: "lock-race",
+    baseline: property,
+    candidate: { ...property, listingTitle: "pending" },
+    draftSnapshot: draft,
+    preparedAt: "2026-12-09T00:00:00Z",
+  });
+  const held = new Set<string>();
+  let inject = true;
+  const guarded = {
+    ...storage,
+    withExclusiveLock: async <T>(
+      name: string,
+      work: () => Promise<T>,
+    ): Promise<T> => {
+      if (inject && name.startsWith("viewstate-property-edit-draft:")) {
+        inject = false;
+        await persistPropertyUpdateOperation(operation, guarded);
+      }
+      held.add(name);
+      try {
+        return await work();
+      } finally {
+        held.delete(name);
+      }
+    },
+  };
+  const reader = {
+    getProperty: async (id: string) => {
+      if (!inject) assert.equal(held.size, 2);
+      return store.getProperty(id);
+    },
+  };
+  assert.equal(
+    await discardPropertyDraftForAction({
+      expected: property,
+      draft,
+      store: reader,
+      storage: guarded,
+    }),
+    "pending",
+  );
+  assert.equal(
+    await storage.getItem(propertyEditDraftKey(property.core.id)),
+    JSON.stringify(draft),
+  );
+});
 function sqlite() {
   const db = new DatabaseSync(":memory:");
   const adapter = {

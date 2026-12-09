@@ -275,25 +275,47 @@ export async function discardPropertyEditDraft(
   propertyCoreId: string,
   expected: PropertyEditDraftV1,
   storage: UpdateStorage = AsyncStorage,
+  beforeDiscard?: () => Promise<boolean>,
 ): Promise<boolean> {
   if (expected.propertyCoreId !== propertyCoreId) return false;
   const expectedGeneration = expected.writeGeneration;
-  const nextGeneration = Math.max(generationsFor(storage).get(propertyCoreId) ?? 0, expectedGeneration) + 1;
+  const nextGeneration =
+    Math.max(
+      generationsFor(storage).get(propertyCoreId) ?? 0,
+      expectedGeneration,
+    ) + 1;
   generationsFor(storage).set(propertyCoreId, nextGeneration);
   let discarded = false;
   await draftWrites.enqueue(async () => {
-    await withStorageLock(storage, `viewstate-property-edit-draft:${propertyCoreId}`, async () => {
-      const key = propertyEditDraftKey(propertyCoreId);
-      const raw = await storage.getItem(key);
-      if (raw !== JSON.stringify(expected)) return;
-      try {
-        assertDraft(JSON.parse(raw), propertyCoreId);
-      } catch (error) {
-        throw new PropertyEditReadError('The stored property edit draft could not be read.', error);
-      }
-      await storage.removeItem(key);
-      discarded = true;
-    });
+    await withStorageLock(
+      storage,
+      `viewstate-property-edit-draft:${propertyCoreId}`,
+      async () => {
+        const discard = async () => {
+          const key = propertyEditDraftKey(propertyCoreId);
+          const raw = await storage.getItem(key);
+          if (raw !== JSON.stringify(expected)) return;
+          try {
+            assertDraft(JSON.parse(raw), propertyCoreId);
+          } catch (error) {
+            throw new PropertyEditReadError(
+              "The stored property edit draft could not be read.",
+              error,
+            );
+          }
+          if (beforeDiscard && !(await beforeDiscard())) return;
+          await storage.removeItem(key);
+          discarded = true;
+        };
+        if (beforeDiscard)
+          await withStorageLock(
+            storage,
+            "viewstate-property-update-evidence",
+            discard,
+          );
+        else await discard();
+      },
+    );
   });
   return discarded;
 }

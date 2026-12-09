@@ -1,3 +1,4 @@
+import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
 import { TextInput } from "@/components/FormField";
 import React, { useEffect, useRef, useState } from "react";
@@ -34,6 +35,7 @@ export function AccountProfileForm({
   photo: initialPhoto = "",
   onSave,
   onCancel,
+  onHome,
   email,
   onDraftChange,
   onDiscard,
@@ -45,6 +47,7 @@ export function AccountProfileForm({
   onSave(value: ContactInput, photo: string): Promise<void>;
   onCancel?(): void;
   onDiscard?(): void;
+  onHome?(): void;
   onDraftChange?(value: ContactInput, photo: string): void;
 }) {
   const { language, isRTL } = useI18n();
@@ -210,6 +213,7 @@ export function AccountProfileForm({
         >
           <View style={s.top}>
             <IdentityBrand compact />
+            {onHome && <HomeButton onHome={onHome} disabled={busy} />}
             {onCancel ? (
               <Pressable
                 accessibilityRole="button"

@@ -1,3 +1,4 @@
+import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
 import React from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
@@ -12,11 +13,13 @@ export function NextPage({
   subtitle,
   children,
   back,
+  showHome = true,
 }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   back?: () => void;
+  showHome?: boolean;
 }) {
   const { isRTL, fonts, language } = useI18n(),
     insets = useScreenInsets(),
@@ -56,6 +59,7 @@ export function NextPage({
         >
           {title}
         </Text>
+        {showHome && <HomeButton />}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={language === "ar" ? "رجوع" : "Back"}

@@ -2169,7 +2169,7 @@ function RequirementForm() {
         { backgroundColor: colors.background, paddingTop: 0 },
       ]}
     >
-      <WorkspaceHeader onBack={formBack} />
+      <WorkspaceHeader onBack={formBack} homeDisabled={saving || !!uncertainRequirement.current} onHome={() => formExit(() => router.dismissTo("/"))} />
       <View
         style={[
           styles.header,

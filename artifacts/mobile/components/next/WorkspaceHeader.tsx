@@ -1,3 +1,4 @@
+import { HomeButton } from "@/components/navigation/HomeButton";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -12,7 +13,17 @@ import { circleUnreadCount } from "@/services/notificationFeed";
 import { useScreenInsets } from "@/hooks/useScreenInsets";
 import { pilot2Theme as theme } from "@/constants/pilot2Theme";
 
-export function WorkspaceHeader({ onBack }: { onBack?: () => void }) {
+export function WorkspaceHeader({
+  onBack,
+  onHome,
+  homeDisabled = false,
+  showHome = true,
+}: {
+  onBack?: () => void;
+  onHome?: () => void;
+  homeDisabled?: boolean;
+  showHome?: boolean;
+}) {
   const router = useRouter(),
     insets = useScreenInsets();
   const { language, fonts, isRTL } = useI18n();
@@ -53,7 +64,11 @@ export function WorkspaceHeader({ onBack }: { onBack?: () => void }) {
         <View style={s.wordmark}>
           <ViewStateMark size={24} color={theme.color.primary} />
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.65}
             style={{
+              flexShrink: 1,
               fontFamily: fonts.bold,
               fontSize: 20,
               color: theme.color.text,
@@ -75,6 +90,7 @@ export function WorkspaceHeader({ onBack }: { onBack?: () => void }) {
         </Text>
       </View>
       <View style={s.tools}>
+        {showHome && <HomeButton onHome={onHome} disabled={homeDisabled} />}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={ar ? "إشعارات" : "Notifications"}
@@ -112,13 +128,14 @@ const s = StyleSheet.create({
     paddingBottom: 4,
     backgroundColor: theme.color.background,
   },
-  brand: { flex: 1, gap: 1, paddingHorizontal: 8 },
+  brand: { flex: 1, minWidth: 0, gap: 1, paddingHorizontal: 8 },
   wordmark: {
     flexDirection: "row",
     direction: "ltr",
     gap: 5,
     alignItems: "center",
     alignSelf: "flex-end",
+    maxWidth: "100%",
   },
   tools: { flexDirection: "row-reverse", direction: "ltr" },
   tool: {

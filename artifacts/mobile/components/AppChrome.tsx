@@ -1,3 +1,4 @@
+import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
 import { VisualThemeContext } from "@/contexts/VisualThemeContext";
 import {
@@ -26,7 +27,6 @@ import { usePathname, useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { useI18n } from "@/contexts/I18nContext";
 import { useMatchNotifications } from "@/contexts/MatchNotificationsContext";
-import { ViewStateBrand } from "@/components/brand/ViewStateBrand";
 import { useColors } from "@/hooks/useColors";
 import { nextDesign as n } from "@/constants/nextDesign";
 const ChromeContext = createContext(false);
@@ -130,7 +130,6 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
                   })}
                 </View>
                 <View
-                  pointerEvents="none"
                   style={{
                     position: "absolute",
                     left: 96,
@@ -138,7 +137,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
                     alignItems: "center",
                   }}
                 >
-                  <ViewStateBrand inverse compact />
+                  <HomeButton color="white" />
                 </View>
                 <HomeQuickAdd
                   compact

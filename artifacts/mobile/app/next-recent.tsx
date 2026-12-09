@@ -39,6 +39,7 @@ export default function RecentPage() {
   }, [store, attempt]);
   return (
     <NextPage
+      showHome={false}
       title={language === "ar" ? "آخر ما عملت عليه" : "Recently worked on"}
     >
       {data ? (

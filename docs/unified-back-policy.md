@@ -19,6 +19,10 @@ Existing offered capture and property edit repositories remain authoritative for
 
 A Back exit preserves a local draft, not a cloud backup. This change does not promise recovery after OS termination before any persistence boundary. Studio media referenced by a retained draft is kept rather than deleted by the old unmount cleanup.
 
+## Home shortcut
+
+Headers expose a visible localized Home shortcut alongside Back. Home closes the active route stack to the Home destination; it does not discard form entries. Editable routes pass their existing `useDraftBack.exit` action explicitly so Home persists the draft and skips workflow Previous behavior. A failed local write keeps the editor open for retry. Back and Android hardware Back retain the policy above. Home is unavailable during the save/recovery operations already represented by each header's busy state.
+
 ## Verification
 
 - Pinned pnpm 10.26.1 frozen-lockfile install succeeded (local lifecycle scripts skipped); no resolution/version change. The already-resolved React Navigation native package is now an explicit mobile dependency.

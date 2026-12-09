@@ -14,6 +14,7 @@ export default function NextGuide() {
   const copy = (a: string, e: string) => (ar ? a : e);
   return (
     <NextPage
+      showHome={false}
       title={copy("كيف تستخدم فيوستيت؟", "How ViewState works")}
       subtitle={copy(
         "رحلة واحدة من العرض إلى المتابعة.",
