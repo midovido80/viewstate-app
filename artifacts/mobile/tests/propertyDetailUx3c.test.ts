@@ -664,6 +664,23 @@ test('All property editors wire verified Maps opening, platform-specific attachm
   assert.match(capture, /persistCaptureDetails/);
 });
 
+test('Property Details groups location/follow-up and status/delete into separate compact rows', async () => {
+  const screen = await readFile('app/property/[propertyCoreId].tsx', 'utf8');
+  const utility = screen.slice(screen.indexOf('testID="property-utility-actions"'), screen.indexOf('testID="property-management-actions"'));
+  const management = screen.slice(screen.indexOf('testID="property-management-actions"'), screen.indexOf('{(availableFeatures.length'));
+  assert.match(utility, /property-maps-action/);
+  assert.match(utility, /property-add-followup/);
+  assert.match(management, /property-status-action/);
+  assert.match(management, /property-delete-action/);
+  assert.match(utility, /property-location\.png/);
+  assert.match(utility, /property-followup\.png/);
+  assert.match(management, /property-status\.png/);
+  assert.match(utility, /'الموقع'/);
+  assert.match(utility, /'متابعة'/);
+  assert.match(management, /'الحالة'/);
+  assert.match(management, /icon="trash-2" variant="danger"/);
+});
+
 test('Property Details displays the persisted source role, not the role-picker default', async () => {
   const screen = await readFile('app/property/[propertyCoreId].tsx', 'utf8');
   const sourceCard = screen.slice(
