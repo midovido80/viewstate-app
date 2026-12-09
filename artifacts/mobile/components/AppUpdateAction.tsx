@@ -7,12 +7,20 @@ import { Row, useL } from "@/components/account/ui";
 import { accountColors as colors } from "@/components/account/accountTheme";
 import { useAppUpdate } from "@/contexts/AppUpdateContext";
 import { useScreenInsets } from "@/hooks/useScreenInsets";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-export function AppUpdateAction({ mode }: { mode: "banner" | "settings" }) {
-  const { supported, available, state, check, install } = useAppUpdate();
+export function AppUpdateAction({
+  mode,
+}: {
+  mode: "banner" | "settings" | "prompt";
+}) {
+  const { supported, available, updateKey, state, check, install } =
+    useAppUpdate();
   const { L, fonts, row, align } = useL();
   const insets = useScreenInsets();
+  const safeArea = useSafeAreaInsets();
   const [confirm, setConfirm] = useState(false);
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
   const ready = available || state === "available";
   const busy = state === "checking" || state === "installing";
   const status =
@@ -32,6 +40,7 @@ export function AppUpdateAction({ mode }: { mode: "banner" | "settings" }) {
 
   if (
     !supported ||
+    (mode === "prompt" && (!ready || dismissedKey === updateKey)) ||
     (mode === "banner" &&
       !ready &&
       state !== "installing" &&
@@ -41,8 +50,15 @@ export function AppUpdateAction({ mode }: { mode: "banner" | "settings" }) {
 
   return (
     <>
-      {mode === "banner" ? (
-        <View style={styles.banner}>
+      {mode === "banner" || mode === "prompt" ? (
+        <View
+          testID={mode === "prompt" ? "app-update-prompt" : undefined}
+          accessibilityLiveRegion="polite"
+          style={[
+            styles.banner,
+            mode === "prompt" && [styles.prompt, { top: safeArea.top + 8 }],
+          ]}
+        >
           <View style={[styles.bannerRow, { flexDirection: row }]}>
             <Feather name="download" size={22} color={colors.blue} />
             <Text
@@ -55,6 +71,19 @@ export function AppUpdateAction({ mode }: { mode: "banner" | "settings" }) {
                 ? L("تحديث جديد متاح", "New update available")
                 : updateLabel}
             </Text>
+            {mode === "prompt" && (
+              <Pressable
+                testID="app-update-dismiss"
+                accessibilityRole="button"
+                accessibilityLabel={L("تأجيل التحديث", "Dismiss update")}
+                onPress={() => setDismissedKey(updateKey)}
+                style={styles.close}
+              >
+                <Feather name="x" size={20} color={colors.muted} />
+              </Pressable>
+            )}
+          </View>
+          <View style={{ flexDirection: row }}>
             <Action
               label={ready ? updateLabel : L("تحقق مرة ثانية", "Check again")}
               kind="primary"
@@ -154,6 +183,27 @@ export function AppUpdateAction({ mode }: { mode: "banner" | "settings" }) {
 }
 
 const styles = StyleSheet.create({
+  prompt: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    alignSelf: "center",
+    maxWidth: 480,
+    zIndex: 1000,
+    elevation: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: "#000000",
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  close: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   banner: {
     backgroundColor: colors.soft,
     borderRadius: 14,

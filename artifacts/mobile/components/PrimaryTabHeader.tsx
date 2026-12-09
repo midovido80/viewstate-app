@@ -1,8 +1,6 @@
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
-import { useAppUpdate } from "@/contexts/AppUpdateContext";
-import { circleUnreadCount } from "@/services/notificationFeed";
-import { useCircleNotifications } from "@/contexts/CircleNotificationsContext";
 import { useAppChrome } from "@/components/AppChrome";
 import { WorkspaceHeader } from "@/components/next/WorkspaceHeader";
 import React from "react";
@@ -13,7 +11,6 @@ import { useColors } from "@/hooks/useColors";
 import { useScreenInsets } from "@/hooks/useScreenInsets";
 import { useI18n } from "@/contexts/I18nContext";
 import { ViewStateBrand } from "@/components/brand/ViewStateBrand";
-import { useMatchNotifications } from "@/contexts/MatchNotificationsContext";
 
 const touchSize = Platform.OS === "android" ? 48 : 44;
 
@@ -30,13 +27,7 @@ export function PrimaryTabHeader({
   const router = useRouter(),
     colors = useColors(),
     insets = useScreenInsets();
-  const { t, isRTL, fonts, language } = useI18n(),
-    notices = useMatchNotifications();
-  const { inbox } = useCircleNotifications();
-  const unread =
-    circleUnreadCount(inbox.unread, inbox.entries) +
-    notices.unread +
-    Number(useAppUpdate().available);
+  const { t, isRTL, fonts, language } = useI18n();
   const row = isRTL ? "row-reverse" : "row";
   if (colors.pilot2)
     return (
@@ -90,31 +81,7 @@ export function PrimaryTabHeader({
                 <Feather name="search" size={21} color={colors.text} />
               </TouchableOpacity>
             )}
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel={
-                language === "ar"
-                  ? `الإشعارات، ${notices.historyReady || unread ? unread : "—"}`
-                  : `Notifications, ${notices.historyReady || unread ? unread : "—"}`
-              }
-              onPress={() => router.push("/notifications" as never)}
-              style={styles.tool}
-            >
-              <Feather name="bell" size={21} color={colors.text} />
-              {unread > 0 ? (
-                <View style={styles.badge}>
-                  <Text
-                    style={{
-                      color: "white",
-                      fontSize: 10,
-                      fontFamily: fonts.bold,
-                    }}
-                  >
-                    {unread > 99 ? "99+" : unread}
-                  </Text>
-                </View>
-              ) : null}
-            </TouchableOpacity>
+            <NotificationBell color={colors.text} />
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel={
@@ -211,19 +178,5 @@ const styles = StyleSheet.create({
     height: touchSize,
     alignItems: "center",
     justifyContent: "center",
-  },
-  badge: {
-    position: "absolute",
-    top: 1,
-    right: 1,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    paddingHorizontal: 3,
-    backgroundColor: "#D73C4A",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderColor: "white",
   },
 });

@@ -1,3 +1,4 @@
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
 import { accountColors as n } from "./accountTheme";
@@ -125,15 +126,11 @@ export function AccountHeader({
       <HomeButton onHome={onHome} />
       {trailing ?? (
         <View style={{ flexDirection: row }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={L("الإشعارات", "Notifications")}
+          <NotificationBell
+            color={n.ink}
+            size={20}
             testID="account-header-notices"
-            style={s.iconBtn}
-            onPress={() => router.push("/notifications")}
-          >
-            <Feather name="bell" size={20} color={n.ink} />
-          </Pressable>
+          />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={L("إعدادات التطبيق", "App settings")}
