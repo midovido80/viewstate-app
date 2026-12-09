@@ -5,6 +5,8 @@ Branch: `fix/offline-session-sync-20261104`. Main/pilot and the UX work branch a
 
 ## Account continuity
 
+The account-copy status details show a selectable support code from an exact allowlist and guidance specific to unfinished writes, damaged progress, invalid records, missing media, access failures or server failures. Unrecognized exceptions use a generic code; raw messages, credentials and record contents are not shown. Retry and Close remain available. A generic code alone does not identify a device failure's root cause or authorize clearing its stored progress.
+
 Access-token expiry no longer revokes a local account scope. A timeout, missing network or temporary Auth server error does not unmount the route or discard its in-memory editor. Resume triggers auto-refresh and revalidation. Explicit sign-out, a different account or a confirmed terminal Auth rejection still closes that account's scope; account data are retained in its own namespace.
 
 After an online Google verification and completed contact profile, a project-specific receipt is saved in native SecureStore using the existing chunked sensitive-storage adapter. Web uses the existing sessionStorage security boundary. Cold offline startup uses this receipt only if the SDK's stored session owner and the last observed Auth identity match it. A callback/new Google identity bypasses an old receipt. The receipt grants local access only: every cloud run is revalidated, every HTTP request captures an owner-checked JWT and Postgres/Storage enforce ownership independently.

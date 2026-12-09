@@ -1,3 +1,4 @@
+import { HomeButton } from "@/components/navigation/HomeButton";
 import {
   PersonIdentity,
   PeopleContactButton,
@@ -212,7 +213,7 @@ export default function PersonDetailScreen() {
       if (saved.baseline) setPerson(saved.baseline);
     },
   });
-  const { back: editBack } = useDraftBack({
+  const { back: editBack, exit: editExit } = useDraftBack({
     enabled: mode === "edit",
     persist: persistPersonEdit,
     fallback: "/people",
@@ -674,7 +675,7 @@ export default function PersonDetailScreen() {
           >
             {mode === "edit" ? t("people.edit") : t("people.detail")}
           </Text>
-          <View style={{ width: 48 }} />
+          <HomeButton onHome={() => editExit(() => router.dismissTo("/"))} />
         </View>
       )}
       <KeyboardAwareScrollViewCompat

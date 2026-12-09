@@ -4,9 +4,54 @@ export type SyncProblem =
   | "missing_media"
   | "media_access"
   | "damaged_state"
+  | "storage"
   | "invalid_data"
   | "server"
   | "unknown";
+
+const supportCodes = new Set([
+  "ACCOUNT_CONNECTION_UNAVAILABLE",
+  "SYNC_REAUTHENTICATE",
+  "SYNC_LOCAL_CHANGED",
+  "SYNC_RETRY_AFTER_CONCURRENT_EDIT",
+  "SYNC_MEDIA_MISSING",
+  "MEDIA_OWNER_MISMATCH",
+  "SYNC_MEDIA_HASH",
+  "SYNC_MEDIA_HASH_MISMATCH",
+  "SYNC_MEDIA_REFERENCE",
+  "SYNC_STATE_DAMAGED",
+  "SYNC_RECOVERY_NEEDS_REVIEW",
+  "SYNC_JOURNAL_DAMAGED",
+  "SYNC_JOURNAL_CONCURRENT_CHANGE",
+  "SYNC_STATE_WRITE_FAILED",
+  "SYNC_JOURNAL_FAILED",
+  "SYNC_ASSISTANT_READBACK_FAILED",
+  "SYNC_UNREADABLE_LOCAL_DATA",
+  "SYNC_INVALID_WORKSPACE",
+  "SYNC_INVALID_DELETION",
+  "SYNC_INVALID_REQUIREMENT",
+  "SYNC_INVALID_PROPERTY",
+  "SYNC_INVALID_SOURCE",
+  "SYNC_INVALID_LINK",
+  "SYNC_INVALID_RECORD_ID",
+  "SYNC_CONTACT_CONFLICT",
+  "SYNC_ID_MISMATCH",
+  "SYNC_UNKNOWN_RECORD_KIND",
+  "SYNC_CLOUD_FORMAT",
+  "SYNC_HTTP_400",
+  "SYNC_HTTP_401",
+  "SYNC_HTTP_403",
+  "SYNC_HTTP_404",
+  "SYNC_HTTP_409",
+  "SYNC_HTTP_413",
+  "SYNC_HTTP_422",
+]);
+
+export function workspaceSyncSupportCode(error: unknown): string {
+  return error instanceof Error && supportCodes.has(error.message)
+    ? error.message
+    : "SYNC_UNKNOWN_ERROR";
+}
 
 export function workspaceSyncProblem(error: unknown): SyncProblem {
   const code = error instanceof Error ? error.message : "";
@@ -21,8 +66,25 @@ export function workspaceSyncProblem(error: unknown): SyncProblem {
     )
   )
     return "media_access";
-  if (code === "SYNC_STATE_DAMAGED" || code === "SYNC_RECOVERY_NEEDS_REVIEW")
+  if (
+    [
+      "SYNC_STATE_DAMAGED",
+      "SYNC_RECOVERY_NEEDS_REVIEW",
+      "SYNC_JOURNAL_DAMAGED",
+      "SYNC_JOURNAL_CONCURRENT_CHANGE",
+    ].includes(code)
+  )
     return "damaged_state";
+  if (
+    [
+      "SYNC_STATE_WRITE_FAILED",
+      "SYNC_JOURNAL_FAILED",
+      "SYNC_ASSISTANT_READBACK_FAILED",
+    ].includes(code)
+  )
+    return "storage";
+  if (["SYNC_ID_MISMATCH", "SYNC_UNKNOWN_RECORD_KIND"].includes(code))
+    return "invalid_data";
   if (/^SYNC_(UNREADABLE_LOCAL_DATA|INVALID_|CONTACT_CONFLICT)/.test(code))
     return "invalid_data";
   if (/^SYNC_(HTTP_|CLOUD_FORMAT)/.test(code)) return "server";
@@ -57,6 +119,10 @@ export function workspaceSyncProblemMessage(
     invalid_data: [
       "يوجد سجل محلي أو ارتباط يحتاج تصحيحًا قبل الحفظ في حسابك. بيانات الجهاز محفوظة؛ راجع السجل ولا تمسح بيانات التطبيق.",
       "A local record or link needs correction before saving to your account. Device data is preserved; do not clear app data.",
+    ],
+    storage: [
+      "تعذّر تأكيد حفظ معلومات متابعة نسخة الحساب على هذا الجهاز. أعد المحاولة، وإذا استمرت المشكلة أبلغ الدعم مع رمز المشكلة. لا تمسح بيانات التطبيق.",
+      "Synchronization progress could not be confirmed on this device. Retry; if it persists, contact support with the problem code. Do not clear app data.",
     ],
     server: [
       "تعذّر حفظ نسخة حسابك الخاصة على الخادم. يمكنك متابعة العمل على الجهاز وإعادة المحاولة.",

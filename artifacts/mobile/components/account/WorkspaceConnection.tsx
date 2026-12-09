@@ -37,6 +37,7 @@ import { WorkspaceBannerContext } from "@/contexts/WorkspaceBannerContext";
 import {
   workspaceSyncProblem,
   workspaceSyncProblemMessage,
+  workspaceSyncSupportCode,
   type SyncProblem,
 } from "@/services/workspaceSyncStatus";
 type Device = Awaited<ReturnType<typeof createGoogleAccountDevice>>;
@@ -60,6 +61,7 @@ export function WorkspaceConnection({
   const [resolutionError, setResolutionError] = useState("");
   const [damagedState, setDamagedState] = useState(false);
   const [problem, setProblem] = useState<SyncProblem>("unknown");
+  const [supportCode, setSupportCode] = useState<string | null>(null);
   const [statusDetails, setStatusDetails] = useState(false);
   const [status, setStatus] = useState<
       "local" | "synced" | "offline" | "error" | "conflict"
@@ -93,7 +95,10 @@ export function WorkspaceConnection({
       // Keep the last visible state during background checks to avoid moving the screen.
       try {
         if (!(await revalidate())) {
-          if (alive) setStatus("offline");
+          if (alive) {
+            setSupportCode(null);
+            setStatus("offline");
+          }
           return;
         }
         resources.scope.assertActive();
@@ -114,13 +119,15 @@ export function WorkspaceConnection({
         const state = await sync.sync();
         if (!alive) return;
         setConflicts(state.conflicts);
+        setSupportCode(null);
         setDamagedState(false);
         setStatus(state.conflicts.length ? "conflict" : "synced");
         ready.current = true;
       } catch (error) {
         if (!alive) return;
-        const code = (error as Error).message;
+        const code = workspaceSyncSupportCode(error);
         const reason = workspaceSyncProblem(error);
+        setSupportCode(code);
         setProblem(reason);
         setDamagedState(code === "SYNC_STATE_DAMAGED");
         setStatus(
@@ -388,6 +395,16 @@ export function WorkspaceConnection({
                       ar,
                     )}
             </Text>
+            {supportCode && status !== "synced" && (
+              <Text
+                style={text}
+                selectable
+                testID="workspace-sync-support-code"
+              >
+                {ar ? "رمز المشكلة للدعم: " : "Support problem code: "}
+                {supportCode}
+              </Text>
+            )}
             <Button
               title={
                 ar

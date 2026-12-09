@@ -9,6 +9,7 @@ Scope: `work/viewstate-next-20261107`, based on the message-import release `a27c
 - Existing records default to active unless their existing rental-availability field says rented. Status persists through the original property editor and workspace snapshots.
 - The original domain matching eligibility gate rejects paused/sold/rented offers. Cards and detail show the corresponding text and status color.
 - Permanent deletion requires confirmation identifying type, area, and record ID. Cancel has no side effect. A stale confirmation or unfinished save/edit recovery does not silently delete a changed property or its draft.
+- A blocked delete or status change distinguishes an edit draft from an unfinished save/update. A draft offers Continue editing, Cancel, or explicit Discard draft and perform the intended action. Discard checks the reviewed saved record and exact draft generation and verifies removal before retrying the action. Newer drafts, changed records and pending save/update journals remain protected. A pending write instead opens its existing recovery path.
 - SQLite deletes the exact record, its source and person-property links, and writes an ID-only deletion fence in the same transaction. Browser single-record deletion uses the existing exclusive-lock/CAS/verified workspace journal. Browser bulk deletion remains unsupported.
 - People, their contact information, and client requests are retained. Property-linked follow-ups, availability confirmations, and match notices are cleaned; unrelated work is preserved.
 

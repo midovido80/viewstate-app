@@ -375,6 +375,58 @@ test("reopening inline editor resets guard; local Back closes edit without chang
   await h.settle();
   assert.deepEqual(h.calls, ["detail", "detail"]);
 });
+
+test("Home skips review steps, waits for persistence and never falls through to inline Back", async () => {
+  const h = harness();
+  let writes = 0,
+    steps = 0;
+  let release!: () => void;
+  const api = h.render(() =>
+    h.hooks.useDraftBack({
+      persist: () => {
+        writes++;
+        return new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      },
+      step: () => {
+        steps++;
+        return true;
+      },
+      localExit: () => h.calls.push("detail"),
+    }),
+  );
+  api.exit(() => h.calls.push("home"));
+  api.exit(() => h.calls.push("home"));
+  assert.equal(writes, 1);
+  assert.equal(steps, 0);
+  assert.deepEqual(h.calls, []);
+  release();
+  await h.settle();
+  assert.deepEqual(h.calls, ["home"]);
+});
+
+test("Home persistence failure leaves the draft open and retry keeps the explicit destination", async () => {
+  const h = harness();
+  let fail = true;
+  let api = h.render(() =>
+    h.hooks.useDraftBack({
+      persist: async () => {
+        if (fail) throw Error("disk full");
+      },
+      step: () => true,
+    }),
+  );
+  api.exit(() => h.calls.push("home"));
+  api = await h.settle();
+  assert.equal(h.blocked, true);
+  assert.equal(h.calls.length, 1);
+  assert.equal((h.calls[0] as any)[0], "alert");
+  fail = false;
+  api.exit(() => h.calls.push("home"));
+  await h.settle();
+  assert.equal(h.calls[1], "home");
+});
 test("immediate Back during hydration retains existing draft rather than overwriting with defaults", async () => {
   const h = harness();
   let value = { name: "" };
@@ -500,7 +552,10 @@ test("a structurally invalid draft is kept for recovery and cannot replace form 
 
 test("saving a requirement exits the review without consuming the budget step", async () => {
   const route = readFileSync("app/requirement/[requirementId].tsx", "utf8");
-  assert.match(route, /confirmedRequirement\.current = requirement;\s*formExit\(/);
+  assert.match(
+    route,
+    /confirmedRequirement\.current = requirement;\s*formExit\(/,
+  );
   assert.match(route, /leaveSavedRequirement\(result\.value, \(\) => \{/);
   const h = harness();
   let confirmed = false;

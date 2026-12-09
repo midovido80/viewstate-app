@@ -102,7 +102,7 @@ export default function ImportInbox() {
         ),
       ),
   );
-  const { back } = useDraftBack({
+  const { back, exit: intakeExit } = useDraftBack({
     persist: async () => {
       await persist();
       await persistPerson();
@@ -320,6 +320,8 @@ export default function ImportInbox() {
     <ImportWizardPage
       title={copy("التقاط سريع واستيراد", "Quick capture and import")}
       back={back}
+      homeDisabled={busy}
+      onHome={() => intakeExit(() => router.dismissTo("/"))}
       subtitle={copy(
         "احفظ المتوفر الآن، وكمل التفاصيل لاحقًا. المسودة خاصة ولا تدخل المطابقة قبل حفظ السجل.",
         "Keep what you have now and complete it later. Drafts are private and stay outside matching until the record is saved.",

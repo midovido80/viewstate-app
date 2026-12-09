@@ -4,6 +4,7 @@ import { textDirectionStyle } from "../services/textDirection";
 import {
   workspaceSyncProblem,
   workspaceSyncProblemMessage,
+  workspaceSyncSupportCode,
 } from "../services/workspaceSyncStatus";
 import { readFile, readdir } from "node:fs/promises";
 import { URL } from "node:url";
@@ -76,6 +77,40 @@ test("sync status distinguishes background edits, missing attachments and connec
   const message = workspaceSyncProblemMessage("unknown", true);
   assert.match(message, /نسخة حسابك الخاصة/);
   assert.equal(message.includes(privateError), false);
+});
+
+test("known sync storage and record failures explain the required review without claiming data loss", () => {
+  for (const code of ["SYNC_JOURNAL_DAMAGED", "SYNC_JOURNAL_CONCURRENT_CHANGE"])
+    assert.equal(workspaceSyncProblem(Error(code)), "damaged_state", code);
+  for (const code of ["SYNC_ID_MISMATCH", "SYNC_UNKNOWN_RECORD_KIND"])
+    assert.equal(workspaceSyncProblem(Error(code)), "invalid_data", code);
+  for (const code of [
+    "SYNC_STATE_WRITE_FAILED",
+    "SYNC_JOURNAL_FAILED",
+    "SYNC_ASSISTANT_READBACK_FAILED",
+  ])
+    assert.equal(workspaceSyncProblem(Error(code)), "storage", code);
+  const storage = workspaceSyncProblemMessage("storage", true);
+  assert.match(storage, /لا تمسح بيانات التطبيق/);
+});
+
+test("sync support codes accept only exact known failures and redact unexpected messages", () => {
+  for (const code of [
+    "SYNC_JOURNAL_FAILED",
+    "SYNC_ID_MISMATCH",
+    "SYNC_MEDIA_MISSING",
+    "SYNC_HTTP_413",
+  ])
+    assert.equal(workspaceSyncSupportCode(Error(code)), code);
+  for (const error of [
+    Error("private@example.test"),
+    Error("SYNC_JOURNAL_FAILED private@example.test"),
+    Error("SYNC_PRIVATE_ACCOUNT_123"),
+    { message: "SYNC_MEDIA_MISSING", token: "secret" },
+    null,
+    "secret",
+  ])
+    assert.equal(workspaceSyncSupportCode(error), "SYNC_UNKNOWN_ERROR");
 });
 
 test("the real text wrapper preserves center alignment, explicit phone direction and native props", async () => {

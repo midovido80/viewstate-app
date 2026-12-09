@@ -1,4 +1,6 @@
 import { WorkspaceHeader } from '@/components/next/WorkspaceHeader';
+import { discardPropertyDraftForAction, propertyActionBlocker } from '@/services/propertyActionRecovery';
+import { PropertyActionRecoveryDialog } from '@/components/PropertyActionRecoveryDialog';
 import { pilot2Theme as theme } from '@/constants/pilot2Theme';
 import { Text } from "@/components/AppText";
 import { changeListingStatus, listingStatus, type ListingStatus } from '@/services/propertyLifecycle';
@@ -178,6 +180,14 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
   const [deleting, setDeleting] = useState(false);
   const [statusVisible, setStatusVisible] = useState(false);
   const [statusSaving, setStatusSaving] = useState(false);
+  const [actionRecovery, setActionRecovery] = useState<{
+    intent: { kind: 'delete' } | { kind: 'status'; status: ListingStatus };
+    reason: 'draft' | 'save' | 'update';
+    expected: Property;
+    draft: PropertyEditDraftV1 | null;
+  } | null>(null);
+  const [resolvingAction, setResolvingAction] = useState(false);
+  const actionResolutionFlight = useRef(false);
   const [source, setSource] = useState<PropertySource | null>(null);
   const [sourcePerson, setSourcePerson] = useState<Person | null>(null);
   const [sourcePeople, setSourcePeople] = useState<Person[]>([]);
@@ -1127,47 +1137,176 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
     router.replace(withMatchingReturn(`/property/${encodeURIComponent(property.core.id)}`, matchingReturnToken) as never);
   };
 
-  const saveListingStatus = async (next: ListingStatus) => {
-    if (!property || statusSaving || deleting) return;
-    setStatusSaving(true); setError('');
+  const offerActionRecovery = async (
+    cause: unknown,
+    intent: { kind: "delete" } | { kind: "status"; status: ListingStatus },
+    expected: Property,
+  ) => {
+    const reason = propertyActionBlocker(cause);
+    if (!reason) return false;
     try {
-      const saved = await changeListingStatus({expected: property, status: next, store, storage});
-      setProperty(saved); setStatusVisible(false);
-    } catch (error) {
-      setStatusVisible(false);
-      const reason = error instanceof Error ? error.message : '';
-      setError(reason.startsWith('PENDING_PROPERTY_')
-        ? (language === 'ar' ? 'احفظ أو ألغِ مسودة تعديل العقار أولاً، ثم حاول مجددًا.' : 'Save or discard this property’s edit draft, then retry.')
-        : reason === 'LISTING_CHANGED'
-          ? (language === 'ar' ? 'تغيّرت بيانات العقار. أعد فتحه ثم حاول مجددًا.' : 'This property changed. Reopen it and retry.')
-          : (language === 'ar' ? 'تعذّر حفظ الحالة. بياناتك محفوظة؛ حاول مجددًا.' : 'Could not save the status. Your data is safe; please retry.'));
-    } finally { setStatusSaving(false); }
+      const draft =
+        reason === "draft"
+          ? await loadPropertyEditDraft(expected.core.id, storage, false)
+          : null;
+      if (reason === "draft" && !draft) {
+        setError(
+          language === "ar"
+            ? "تغيّرت المسودة. أعد محاولة العملية."
+            : "The draft changed. Retry the action.",
+        );
+        return true;
+      }
+      setError("");
+      setActionRecovery({ intent, reason, expected, draft });
+    } catch {
+      setError(t("edit.draft_unreadable"));
+    }
+    return true;
   };
 
-  const confirmDelete = async () => {
-    if (!property || deleting) return;
+  const saveListingStatus = async (
+    next: ListingStatus,
+    expected = property,
+  ) => {
+    if (!expected || statusSaving || deleting) return;
+    setStatusSaving(true);
+    setError("");
+    try {
+      const saved = await changeListingStatus({
+        expected,
+        status: next,
+        store,
+        storage,
+      });
+      setProperty(saved);
+      setStatusVisible(false);
+    } catch (error) {
+      setStatusVisible(false);
+      if (
+        await offerActionRecovery(
+          error,
+          { kind: "status", status: next },
+          expected,
+        )
+      )
+        return;
+      const reason = error instanceof Error ? error.message : "";
+      setError(
+        reason.startsWith("PENDING_PROPERTY_")
+          ? language === "ar"
+            ? "احفظ أو ألغِ مسودة تعديل العقار أولاً، ثم حاول مجددًا."
+            : "Save or discard this property’s edit draft, then retry."
+          : reason === "LISTING_CHANGED"
+            ? language === "ar"
+              ? "تغيّرت بيانات العقار. أعد فتحه ثم حاول مجددًا."
+              : "This property changed. Reopen it and retry."
+            : language === "ar"
+              ? "تعذّر حفظ الحالة. بياناتك محفوظة؛ حاول مجددًا."
+              : "Could not save the status. Your data is safe; please retry.",
+      );
+    } finally {
+      setStatusSaving(false);
+    }
+  };
+
+  const confirmDelete = async (expected = property) => {
+    if (!expected || deleting) return;
     if (!store.canPermanentlyDelete()) {
       setDeleteVisible(false);
-      setError(t('delete.failed'));
+      setError(t("delete.failed"));
       return;
     }
     setDeleting(true);
-    setError('');
-    const expected = property;
+    setError("");
     try {
       const result = await deleteSavedProperty({ expected, store });
-      if (result.status !== 'deleted') {
+      if (result.status !== "deleted") {
         setDeleteVisible(false);
-        setError(result.status === 'evidence_blocked' ? (language === 'ar' ? 'احفظ أو ألغِ مسودة تعديل هذا العقار أولاً، ثم أعد محاولة الحذف.' : 'Save or discard this property’s edit draft before deleting.') : t('delete.failed'));
+        if (
+          result.status === "evidence_blocked" &&
+          (await offerActionRecovery(
+            result.error,
+            { kind: "delete" },
+            expected,
+          ))
+        )
+          return;
+        setError(
+          result.status === "evidence_blocked"
+            ? language === "ar"
+              ? "احفظ أو ألغِ مسودة تعديل هذا العقار أولاً، ثم أعد محاولة الحذف."
+              : "Save or discard this property’s edit draft before deleting."
+            : t("delete.failed"),
+        );
         return;
       }
       setDeleteVisible(false);
-      router.replace('/(tabs)/properties' as never);
+      router.replace("/(tabs)/properties" as never);
     } catch {
       setDeleteVisible(false);
-      setError(t('delete.failed'));
+      setError(t("delete.failed"));
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const discardDraftAndRetryAction = async () => {
+    const pending = actionRecovery;
+    if (!pending?.draft || actionResolutionFlight.current) return;
+    actionResolutionFlight.current = true;
+    setResolvingAction(true);
+    try {
+      const retainedUris = new Set([
+        ...(pending.expected.attachments ?? []).map((item) => item.managedUri),
+        ...(pending.draft.baseline.attachments ?? []).map(
+          (item) => item.managedUri,
+        ),
+      ]);
+      const discarded =
+        await discardPropertyEditDraftAndCleanupOwnedAttachments({
+          draft: pending.draft,
+          transientOwnedUris: [],
+          discardDraft: async (reviewed) => {
+            const resolution = await discardPropertyDraftForAction({
+              expected: pending.expected,
+              draft: reviewed,
+              store,
+              storage,
+            });
+            return resolution === "discarded";
+          },
+          deleteAttachment: async (uri) => {
+            if (!retainedUris.has(uri))
+              await deleteOwnedAttachmentForCleanup(uri);
+          },
+        });
+      setActionRecovery(null);
+      if (discarded.status !== "discarded") {
+        setError(
+          discarded.status === "cleanup_failed"
+            ? language === "ar"
+              ? "أُلغيت المسودة. تعذّر تنظيف بعض المرفقات المؤقتة؛ أعد محاولة العملية."
+              : "Draft discarded. Some temporary files could not be cleaned up; retry the action."
+            : language === "ar"
+              ? "تغيّرت بيانات العقار أو مسودته، أو توجد عملية حفظ معلقة. راجع العقار ثم أعد المحاولة."
+              : "The property or draft changed, or a save is pending. Review the property and retry.",
+        );
+        return;
+      }
+      if (pending.intent.kind === "delete")
+        await confirmDelete(pending.expected);
+      else await saveListingStatus(pending.intent.status, pending.expected);
+    } catch {
+      setActionRecovery(null);
+      setError(
+        language === "ar"
+          ? "تعذّر تأكيد إلغاء المسودة. لم ننفذ العملية؛ أعد المحاولة."
+          : "Could not confirm draft removal. The action was not performed; retry.",
+      );
+    } finally {
+      actionResolutionFlight.current = false;
+      setResolvingAction(false);
     }
   };
 
@@ -2034,6 +2173,21 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
           <ApprovedAction layout="block" title={t('capture.cancel')} variant="outline" onPress={() => setStatusVisible(false)} disabled={statusSaving} />
         </View></View>
       </Modal>
+
+      <PropertyActionRecoveryDialog
+        reason={actionRecovery?.reason ?? null}
+        deleting={actionRecovery?.intent.kind === 'delete'}
+        busy={resolvingAction}
+        onCancel={() => setActionRecovery(null)}
+        onDiscard={() => void discardDraftAndRetryAction()}
+        onContinue={() => {
+          const pending = actionRecovery;
+          setActionRecovery(null);
+          if (pending?.reason === 'save') router.push('/capture' as never);
+          else if (pending?.reason === 'update') void load();
+          else handleEdit();
+        }}
+      />
 
       <Modal
         visible={deleteVisible && canPermanentlyDelete}

@@ -18,6 +18,8 @@ export function ImportWizardPage({
   title,
   subtitle,
   back,
+  onHome,
+  homeDisabled,
   footer,
   pageKey,
   children,
@@ -25,6 +27,8 @@ export function ImportWizardPage({
   title: string;
   subtitle?: string;
   back: () => void;
+  onHome?: () => void;
+  homeDisabled?: boolean;
   footer?: React.ReactNode;
   pageKey?: number;
   children: React.ReactNode;
@@ -45,7 +49,9 @@ export function ImportWizardPage({
       }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      {colors.pilot2 && <WorkspaceHeader />}
+      {colors.pilot2 && (
+        <WorkspaceHeader onHome={onHome} homeDisabled={homeDisabled} />
+      )}
       <View
         style={{
           direction: "ltr",

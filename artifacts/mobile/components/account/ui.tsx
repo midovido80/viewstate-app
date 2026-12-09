@@ -1,3 +1,4 @@
+import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
 import { accountColors as n } from "./accountTheme";
 import { SettingsNavigation } from "./SettingsNavigation";
@@ -65,11 +66,13 @@ export function AccountHeader({
   onBack,
   root,
   trailing,
+  onHome,
 }: {
   title: string;
   onBack?: () => void;
   root?: boolean;
   trailing?: React.ReactNode;
+  onHome?: () => void;
 }) {
   const insets = useScreenInsets();
   const router = useRouter();
@@ -89,15 +92,13 @@ export function AccountHeader({
       <StatusBar style="dark" backgroundColor={n.background} />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={root ? L("الرئيسية", "Home") : L("رجوع", "Back")}
+        accessibilityLabel={L("رجوع", "Back")}
         onPress={
-          root
-            ? () => router.replace("/")
-            : (onBack ??
-              (() =>
-                router.canGoBack()
-                  ? router.back()
-                  : router.replace("/account" as never)))
+          onBack ??
+          (() =>
+            router.canGoBack()
+              ? router.back()
+              : router.replace(root ? "/" : "/account"))
         }
         style={s.iconBtn}
         testID="account-back"
@@ -121,6 +122,7 @@ export function AccountHeader({
       >
         {title}
       </Text>
+      <HomeButton onHome={onHome} />
       {trailing ?? (
         <View style={{ flexDirection: row }}>
           <Pressable
@@ -151,12 +153,14 @@ export function AccountScreen({
   subtitle,
   children,
   onBack,
+  onHome,
   footer,
 }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   onBack?: () => void;
+  onHome?: () => void;
   footer?: React.ReactNode;
 }) {
   const colors = useColors();
@@ -164,7 +168,7 @@ export function AccountScreen({
   const { fonts, align } = useL();
   return (
     <View style={{ flex: 1, backgroundColor: n.background }}>
-      <AccountHeader title={title} onBack={onBack} />
+      <AccountHeader title={title} onBack={onBack} onHome={onHome} />
       <ReadyBanner />
       <KeyboardAwareScrollViewCompat
         bottomOffset={24}

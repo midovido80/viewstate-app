@@ -1,3 +1,4 @@
+import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
 import { TextInput } from "@/components/FormField";
 import React, { useEffect, useRef, useState } from "react";
@@ -20,6 +21,7 @@ export function GuestProfileForm({
   phone: initialPhone = "",
   onSave,
   onCancel,
+  onHome,
   onDraftChange,
   onDiscard,
 }: {
@@ -28,6 +30,7 @@ export function GuestProfileForm({
   onSave(name: string, phone: string): Promise<void>;
   onCancel(): void;
   onDiscard?(): void;
+  onHome?(): void;
   onDraftChange?(name: string, phone: string): void;
 }) {
   const { language, isRTL } = useI18n();
@@ -92,6 +95,7 @@ export function GuestProfileForm({
           ]}
         >
           <IdentityBrand compact />
+          {onHome && <HomeButton onHome={onHome} disabled={busy} />}
           <Text style={s.title}>{L("استخدام بدون حساب", "Use as guest")}</Text>
           <Text style={s.description}>
             {L(

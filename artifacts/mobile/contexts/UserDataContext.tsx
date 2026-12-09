@@ -42,7 +42,7 @@ export function buildUserData(resources: UserResources) {
     createEditDraft: at(edit.createEditDraft, 1),
     loadPropertyEditDraft: at(edit.loadPropertyEditDraft, 1),
     savePropertyEditDraft: at(edit.savePropertyEditDraft, 2),
-    discardPropertyEditDraft: at(edit.discardPropertyEditDraft, 1),
+    discardPropertyEditDraft: at(edit.discardPropertyEditDraft, 2),
     loadPropertyUpdateOperation: at(edit.loadPropertyUpdateOperation, 0),
     persistPropertyUpdateOperation: at(edit.persistPropertyUpdateOperation, 1),
     executePropertyUpdateRecovery: options(edit.executePropertyUpdateRecovery),

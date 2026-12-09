@@ -1,3 +1,4 @@
+import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
 import { useAppUpdate } from "@/contexts/AppUpdateContext";
 import { circleUnreadCount } from "@/services/notificationFeed";
@@ -77,6 +78,7 @@ export function PrimaryTabHeader({
         <View style={[styles.brandRow, { flexDirection: row }]}>
           <ViewStateBrand />
           <View style={{ flexDirection: row, gap: 4 }}>
+            <HomeButton />
             {compactSearch && (
               <TouchableOpacity
                 testID="global-search-open"

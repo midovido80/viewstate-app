@@ -1,10 +1,27 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import "./platformModuleStubs";
 import { WebStore } from "../services/persistence";
 import { readBusiness } from "../services/workspaceSnapshot";
 import { deleteRequirementRecord } from "../services/requirementDeletion";
 import type { SeekerRequirement } from "@workspace/property-domain";
+
+test("deleting a request returns to the Requests inventory tab", async () => {
+  const detail = await readFile(
+    "app/requirement/view/[requirementId].tsx",
+    "utf8",
+  );
+  const start = detail.search(
+    /const result\s*=\s*await deleteRequirementRecord/,
+  );
+  assert.notEqual(start, -1);
+  const success = detail.slice(start, detail.indexOf("catch", start));
+  assert.match(
+    success,
+    /router\.replace\(\{\s*pathname:\s*['"]\/properties['"],\s*params:\s*\{\s*tab:\s*['"]requests['"]/,
+  );
+});
 
 test("saved request deletion uses the exact reviewed record, preserves others and rejects a stale confirmation", async () => {
   const values = new Map<string, string>();
