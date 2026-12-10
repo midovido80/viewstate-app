@@ -40,7 +40,7 @@ import { Feather } from '@expo/vector-icons';
 import { buildPropertySharePreview, createPropertyShareSelection, type Property, type PropertyAttachmentMetadata, type SeekerRequirement, type Transaction } from '@workspace/property-domain';
 import { propertyMessageStyle } from '@/services/propertyShareMessage';
 import { Button } from '@/components/Button';
-import { ChoiceTile as ChoiceChip, ChoiceGrid } from '@/components/FormChoices';
+import { ChoiceTile as ChoiceChip, ChoiceGrid, CompactDropdown } from '@/components/FormChoices';
 import { KuwaitAreaSelector } from '@/components/KuwaitAreaSelector';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { useColors } from '@/hooks/useColors';
@@ -209,7 +209,6 @@ function StudioCaptureForm() {
     ),
   );
   const [formPage,setFormPage]=useState<PropertyPage>(0);
-  const [cadenceOpen, setCadenceOpen] = useState(false);
   const [shareDraft, setShareDraft] = useState<string | null>(null);
   const [step, setStep] = useState<'form' | 'review'>('form');
   const [baselineProperty, setBaselineProperty] = useState<Property | null>(null);
@@ -1271,9 +1270,11 @@ function StudioCaptureForm() {
                 <View style={styles.half}>{textInput('price', language === 'ar' ? (values.transaction === 'rent' ? 'الإيجار (د.ك)' : 'السعر (د.ك)') : 'Price (KWD)', { keyboardType: 'decimal-pad' })}</View>
                 {values.transaction === 'rent' ? <View ref={setFocusTarget('cadence')} style={[styles.half, styles.field]}>
                   <Text style={[styles.label, labelStyle]}>{catalogLabel('rentalPeriodId')}</Text>
-                  <Pressable accessibilityRole="button" testID="studio-cadence-select" onPress={() => setCadenceOpen(true)} style={[studioInputStyle, { paddingHorizontal: 12, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
-                    <Text style={labelStyle}>{formatRentalCadence(values.rentalPeriodId, t)}</Text><Feather name="chevron-down" size={16} color={pilot2Theme.color.text} />
-                  </Pressable>
+                  <CompactDropdown title={catalogLabel('rentalPeriodId')} testID="studio-cadence-select" options={(getStudioCatalogField('rentalPeriodId').quickPicks ?? []).flatMap(choice => {
+                    const period = choice.modeValues[mode];
+                    if (!period) return [];
+                    return [{ value: period, label: getStudioCatalogChoiceLabel(choice, mode)[language === 'ar' ? 1 : 0], selected: values.rentalPeriodId === period, testID: `studio-cadence-${period}`, onPress: () => update('rentalPeriodId', period as StudioFormValues['rentalPeriodId']) }];
+                  })} />
                   {getError('rentalPeriodId') ? <FieldError message={localizedFieldError('rentalPeriodId')!} /> : null}
                 </View> : null}
               </View>
@@ -1566,7 +1567,6 @@ function StudioCaptureForm() {
       {mode === 'wanted' && <View testID="requirement-pinned-property-type" style={{ paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#EDF4FF', borderBottomWidth: 1, borderBottomColor: '#C6D8F1' }}><Text style={{ color: '#173F78', fontFamily: fonts.semiBold, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'العقار المطلوب: شقة · استوديو' : 'Required property: Apartment · Studio'}</Text></View>}
       <ImportCancelActions importId={firstParam(params.importId)} busy={saving} pending={!!uncertainRequirement.current||!!propertyRecovery} saved={!!savedProperty||!!savedRequirement||editing} discard={persistStudio.discard} exit={studioExit} onEdit={step==='review'||formPage===2?()=>{setStep('form');setFormPage(0);}:undefined}/>
       {mode !== 'offered' && !firstParam(params.importId) && !savedProperty && !savedRequirement && <Button title={language === 'ar' ? 'إلغاء المسودة' : 'Discard draft'} variant="outline" disabled={saving || !!uncertainRequirement.current || !!propertyRecovery} onPress={() => persistStudio.confirmDiscard(() => studioExit(() => router.canGoBack() ? router.back() : router.replace('/properties' as never)))} testID="studio-discard-draft" />}
-      {cadenceOpen ? <AssistantSheet title={catalogLabel('rentalPeriodId')} onClose={() => setCadenceOpen(false)}>{renderCadence()}<Button title={language === 'ar' ? 'تم' : 'Done'} onPress={() => setCadenceOpen(false)} /></AssistantSheet> : null}
       {shareDraft !== null ? <AssistantSheet title={language === 'ar' ? 'معاينة المشاركة' : 'Share preview'} onClose={() => setShareDraft(null)}><StudioShareCard text={shareDraft} testID="studio-share-draft" /><Button title={language === 'ar' ? 'الموقع والمرفقات' : 'Location & attachments'} onPress={() => { setShareDraft(null); setFormPage(2); }} /></AssistantSheet> : null}
       {loading ? (
         <View style={styles.loading}><ActivityIndicator color={colors.primary} /></View>
