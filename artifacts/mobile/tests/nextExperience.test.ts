@@ -147,13 +147,12 @@ test("message capture cannot overwrite any original capture values or details", 
   assert.equal(canBeginMessageCapture(scaffold, { attachments: [] }), false);
 });
 test("kitchen presentation follows approved types while old apartment/shop/floor records round-trip", () => {
-  for (const type of ["house", "villa", "chalet", "office"] as const)
+  for (const type of ["house", "villa", "chalet", "office", "shop"] as const)
     assert.equal(showsNextKitchenFields(type), true);
   assert.equal(showsNextKitchenFields("apartment", "duplex"), true);
   assert.equal(showsNextKitchenFields("floor", undefined, "commercial"), true);
   for (const type of [
     "apartment",
-    "shop",
     "floor",
     "whole_building",
     "warehouse",

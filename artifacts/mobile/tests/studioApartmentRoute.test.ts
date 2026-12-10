@@ -462,20 +462,15 @@ test('production Wanted Floor gets its use before the form for both transactions
   }
 });
 
-test('production All exposes both named Floor choices and opens the correct form without another use selection', async () => {
+test('production sector selection exposes only its named Floor and opens the existing form', async () => {
   const route = await import('../app/capture/property-type.tsx');
   for (const mode of ['offered', 'wanted']) for (const transaction of ['sale', 'rent']) for (const use of ['residential', 'commercial']) {
     const harness = routeHarness({ mode, transaction });
     let screen = renderRoute(route, harness);
-    if (mode === 'wanted') {
-      assert.throws(() => findByTestId(screen, 'select-type-residential_floor'));
-      (findByTestId(screen, `request-sector-${use}`).props.onPress as () => void)();
-      screen = renderRoute(route, harness);
-      assert.throws(() => findByTestId(screen, `select-type-${use === 'residential' ? 'commercial' : 'residential'}_floor`));
-    } else {
-      findByTestId(screen, 'select-type-residential_floor');
-      findByTestId(screen, 'select-type-commercial_floor');
-    }
+    assert.throws(() => findByTestId(screen, 'select-type-residential_floor'));
+    (findByTestId(screen, `${mode === 'wanted' ? 'request' : 'capture'}-sector-${use}`).props.onPress as () => void)();
+    screen = renderRoute(route, harness);
+    assert.throws(() => findByTestId(screen, `select-type-${use === 'residential' ? 'commercial' : 'residential'}_floor`));
     assert.throws(() => findByTestId(screen, 'select-type-floor'));
     (findByTestId(screen, `select-type-${use}_floor`).props.onSelect as () => void)();
     screen = renderRoute(route, harness);
@@ -528,29 +523,47 @@ test('production sector Floor transition preserves the old draft until confirmat
   assert.equal(harness.pushes[0].pathname, '/capture');
 });
 
-test('Wanted filters property types after explicit sector selection; Offered keeps its grouped dropdowns', async () => {
+test('Offered and Wanted share explicit sector buttons and one filtered type dropdown', async () => {
  const route=await import('../app/capture/property-type.tsx');
- for(const mode of ['offered','wanted']) {
-  const harness=routeHarness({mode,transaction:'rent'});let screen=renderRoute(route,harness);
-  if (mode === 'wanted') {
-    assert.equal(findByTestId(screen,'btn-next').props.disabled,true);
-    assert.throws(()=>findByTestId(screen,'request-property-type'));
-    (findByTestId(screen,'request-sector-residential').props.onPress as ()=>void)();
-    screen=renderRoute(route,harness);
-    assert.ok(findByTestId(screen,'request-property-type'));
-    assert.throws(()=>findByTestId(screen,'select-type-shop'));
-  } else {
-    assert.ok(findByTestId(screen,'property-type-residential'));
-    assert.ok(findByTestId(screen,'property-type-commercial'));
-  }
-  (findByTestId(screen,'select-type-villa').props.onSelect as ()=>void)();
-  if (mode === 'wanted') (findByTestId(renderRoute(route,harness),'request-sector-commercial').props.onPress as ()=>void)();
+ for(const language of ['ar','en'] as const) for(const mode of ['offered','wanted']) for(const transaction of ['sale','rent']) {
+  const harness=routeHarness({mode,transaction});harness.language=language;
+  const prefix=mode==='wanted'?'request':'capture';
+  let screen=renderRoute(route,harness);
+  assert.equal(findByTestId(screen,'btn-next').props.disabled,true);
+  assert.throws(()=>findByTestId(screen,prefix+'-property-type'));
+  assert.throws(()=>findByTestId(screen,'property-type-residential'));
+  assert.throws(()=>findByTestId(screen,'property-type-commercial'));
+  (findByTestId(screen,prefix+'-sector-residential').props.onPress as ()=>void)();
   screen=renderRoute(route,harness);
-  assert.throws(()=>findByTestId(screen,'select-type-commercial_complex'));
+  assert.ok(findByTestId(screen,prefix+'-property-type'));
+  assert.throws(()=>findByTestId(screen,'select-type-shop'));
+  (findByTestId(screen,'select-type-villa').props.onSelect as ()=>void)();
+  (findByTestId(renderRoute(route,harness),prefix+'-sector-residential').props.onPress as ()=>void)();
+  assert.ok(findByTestId(renderRoute(route,harness),prefix+'-property-type'));
+  assert.equal(findByTestId(renderRoute(route,harness),'btn-next').props.disabled,false);
+  (findByTestId(renderRoute(route,harness),prefix+'-sector-commercial').props.onPress as ()=>void)();
+  screen=renderRoute(route,harness);
+  assert.equal(findByTestId(screen,'btn-next').props.disabled,true);
+  assert.throws(()=>findByTestId(screen,'select-type-villa'));
+  if(transaction==='rent')assert.throws(()=>findByTestId(screen,'select-type-commercial_complex'));
+  else assert.ok(findByTestId(screen,'select-type-commercial_complex'));
   (findByTestId(screen,'select-type-shop').props.onSelect as ()=>void)();
   assert.equal(findByTestId(renderRoute(route,harness),'select-type-shop').props.selected,true);
-  if(mode==='wanted') assert.throws(()=>findByTestId(renderRoute(route,harness),'select-type-villa'));
+  assert.equal(findByTestId(renderRoute(route,harness),'btn-next').props.disabled,false);
  }
- const sale=routeHarness({mode:'offered',transaction:'sale'});
- assert.ok(findByTestId(renderRoute(route,sale),'select-type-commercial_complex'));
+});
+
+test('Home Add property allows Offered or Wanted before sale/rent while linked client requests stay Wanted', async () => {
+ const route=await import('../app/capture/transaction.tsx');
+ const harness=routeHarness({mode:'offered',entry:'listing'});
+ let screen=renderRoute(route,harness);
+ findByTestId(screen,'select-offered');
+ (findByTestId(screen,'select-wanted').props.onSelect as ()=>void)();
+ (findByTestId(renderRoute(route,harness),'select-rent').props.onSelect as ()=>void)();
+ screen=renderRoute(route,harness);
+ (findByTestId(screen,'btn-next').props.onPress as ()=>void)();
+ assert.equal(harness.pushes[0].params?.mode,'wanted');
+ assert.equal(harness.pushes[0].params?.transaction,'rent');
+ const linked=routeHarness({mode:'wanted',seekerId:'exact-client'});
+ assert.throws(()=>findByTestId(renderRoute(route,linked),'select-offered'));
 });

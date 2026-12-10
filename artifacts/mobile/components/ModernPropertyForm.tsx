@@ -114,8 +114,86 @@ const styles = StyleSheet.create({ demo: { gap: 10, marginTop: 12 }, input: { mi
 
 export function ModernPropertyForm(props: ModernPropertyFormProps) {
   let kitchens: readonly KitchenSpec[] | undefined;
-  try { const parsed=JSON.parse(props.values.kitchens ?? 'null'); if (validKitchens(parsed)) kitchens=parsed; } catch { /* Validation retains invalid imported drafts. */ }
-  const applicable = showsNextKitchenFields(props.propertyType, props.values.apartmentSubtype, props.values.floorUse ?? props.values.propertyUse);
-  const controls = (part: 'count' | 'details') => applicable ? <KitchenFields part={part} value={kitchens} scopeKey={`${props.recordScopeKey}:kitchens`} commercial={getBuiltPropertySector(props.propertyType,props.values.floorUse ?? props.values.propertyUse)==='commercial'} onInvalidChange={invalid=>props.onInvalidQuickPickChange?.('kitchens',props.recordScopeKey,invalid)} onChange={value=>props.onChange('kitchens',value===undefined?'':JSON.stringify(value))} /> : null;
-  return <KitchenCountContext.Provider value={controls('count')}><KitchenSlotContext.Provider value={controls('details')}><View><PropertyFormBody {...props} />{hasOfficeRequirementServices(props.propertyType, props.values.floorUse as 'commercial' | 'residential' | undefined) && <CommercialOfferedServices recordScopeKey={props.recordScopeKey} values={props.values} onChange={props.onChange} onInvalidChange={props.onInvalidQuickPickChange} />}</View></KitchenSlotContext.Provider></KitchenCountContext.Provider>;
+  try {
+    const parsed = JSON.parse(props.values.kitchens ?? "null");
+    if (validKitchens(parsed)) kitchens = parsed;
+  } catch {
+    /* Validation retains invalid imported drafts. */
+  }
+  const commercial =
+    getBuiltPropertySector(
+      props.propertyType,
+      props.values.floorUse ?? props.values.propertyUse,
+    ) === "commercial";
+  if (
+    commercial &&
+    kitchens === undefined &&
+    props.values.hasKitchen !== undefined &&
+    props.values.hasKitchen !== ""
+  ) {
+    kitchens =
+      props.values.hasKitchen === "true"
+        ? [
+            props.values.kitchenAccess === "private" ||
+            props.values.kitchenAccess === "shared"
+              ? { access: props.values.kitchenAccess }
+              : {},
+          ]
+        : [];
+  }
+  const applicable = showsNextKitchenFields(
+    props.propertyType,
+    props.values.apartmentSubtype,
+    props.values.floorUse ?? props.values.propertyUse,
+  );
+  const controls = (part: "count" | "details") =>
+    applicable ? (
+      <KitchenFields
+        part={part}
+        value={kitchens}
+        scopeKey={`${props.recordScopeKey}:kitchens`}
+        commercial={commercial}
+        onInvalidChange={(invalid) =>
+          props.onInvalidQuickPickChange?.(
+            "kitchens",
+            props.recordScopeKey,
+            invalid,
+          )
+        }
+        onChange={(value) => {
+          props.onChange(
+            "kitchens",
+            value === undefined ? "" : JSON.stringify(value),
+          );
+          if (commercial && props.values.hasKitchen !== undefined) {
+            props.onChange(
+              "hasKitchen",
+              value === undefined ? "" : value.length ? "true" : "false",
+            );
+            props.onChange("kitchenAccess", value?.[0]?.access ?? "");
+          }
+        }}
+      />
+    ) : null;
+  return (
+    <KitchenCountContext.Provider value={controls("count")}>
+      <KitchenSlotContext.Provider value={controls("details")}>
+        <View>
+          <PropertyFormBody {...props} />
+          {hasOfficeRequirementServices(
+            props.propertyType,
+            props.values.floorUse as "commercial" | "residential" | undefined,
+          ) && (
+            <CommercialOfferedServices
+              showKitchenControls={!applicable}
+              recordScopeKey={props.recordScopeKey}
+              values={props.values}
+              onChange={props.onChange}
+              onInvalidChange={props.onInvalidQuickPickChange}
+            />
+          )}
+        </View>
+      </KitchenSlotContext.Provider>
+    </KitchenCountContext.Provider>
+  );
 }

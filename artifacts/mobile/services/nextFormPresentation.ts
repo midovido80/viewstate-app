@@ -9,7 +9,9 @@ export function showsNextKitchenFields(
     ["house", "villa", "chalet"].includes(type) ||
     (type === "apartment" && subtype === "duplex") ||
     type === "office" ||
-    (type === "floor" && use === "commercial")
+    type === "shop" ||
+    ((type === "floor" || type === "other_built_property") &&
+      use === "commercial")
   );
 }
 /** Intake must never replace a resumed or partially completed capture. */

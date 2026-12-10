@@ -63,7 +63,7 @@ export default function TransactionScreen() {
       ? "معروض أم مطلوب؟ قل معروض أو مطلوب، ثم للبيع أو للإيجار، ثم التالي."
       : "قل للبيع أو للإيجار، ثم التالي.",
     actions: [
-      ...(!listingEntry && !seekerEntry
+      ...(!seekerEntry
         ? (["offered", "wanted"] as const).map((value) => ({
             phrases: value === "offered" ? ["معروض"] : ["مطلوب"],
             run: () => {
@@ -112,7 +112,7 @@ export default function TransactionScreen() {
         <Text style={[styles.title, { color: colors.foreground, fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' }]}>
           {listingEntry ? label('Add a property', 'إضافة عقار') : seekerEntry ? label('Add a client request', 'إضافة طلب للعميل') : t('transaction.title')}
         </Text>
-        {!listingEntry && !seekerEntry && <>
+        {!seekerEntry && <>
         <Text style={[styles.groupTitle, { color: colors.foreground, fontFamily: fonts.semiBold, textAlign: isRTL ? 'right' : 'left' }]}>
           {label('Offered or Wanted', 'معروض أم مطلوب')}
         </Text>

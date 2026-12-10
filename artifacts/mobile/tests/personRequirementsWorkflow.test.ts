@@ -230,7 +230,9 @@ test('Requirement area selector uses the canonical six-governorate source and bi
   sourceMatch(selector, /searchAreasSorted/);
   sourceMatch(selector, /accessibilityState=\{\{ expanded \}\}/);
   sourceMatch(selector, /selectedIds\.includes/);
-   sourceMatch(requirement, /<KuwaitAreaSelector selectedIds=\{areas\} onChange=\{ids =>/);
+   sourceMatch(requirement, /<RequirementAreaFields mode=\{areaMode\} selectedIds=\{areas\}/);
+  const areas = await readFile("components/RequirementAreaFields.tsx", "utf8");
+  sourceMatch(areas, /<KuwaitAreaSelector/);
 });
 
 test('Requirement save serializes direct invocations while preserving sequential distinct requirements', async () => {

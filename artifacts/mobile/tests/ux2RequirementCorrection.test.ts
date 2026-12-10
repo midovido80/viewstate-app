@@ -13,7 +13,8 @@ test("Requirement correction has one canonical owner for duplicated meanings", a
   const source = await readFile("app/requirement/[requirementId].tsx", "utf8");
   const map = await readFile("services/requirementFieldMap.ts", "utf8");
   sourceMatch(source, /preferredAreaMode/);
-  sourceMatch(source, /requirement-all-kuwait/);
+  sourceMatch(source, /<RequirementAreaFields/);
+  sourceMatch(await readFile("components/RequirementAreaFields.tsx", "utf8"), /requirement-all-kuwait/);
   sourceMatch(source, /requirement-master-bedrooms/);
   sourceMatch(source, /localizedRequirementIssue/);
   sourceMatch(source, /getAreaById/);

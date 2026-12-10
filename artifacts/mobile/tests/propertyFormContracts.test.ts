@@ -141,3 +141,37 @@ test('legacy kitchen presence remains unspecified; clearing the kitchen removes 
   const facts = (cleared.typeDetails ?? {}) as unknown as Record<string, unknown>;
   assert.equal(facts.hasKitchen, undefined); assert.equal(facts.kitchenAccess, undefined); assert.equal(facts.automaticNumberCount, undefined);
 });
+
+test("commercial kitchen presence and private/shared survive create, edit, save and reload without invented residential details", () => {
+  for (const type of [
+    "office",
+    "shop",
+    "floor",
+    "other_built_property",
+  ] as const) {
+    for (const transaction of ["sale", "rent"] as const) {
+      for (const kitchens of [
+        [],
+        [{}],
+        [{ access: "private" }],
+        [{ access: "shared" }],
+      ]) {
+        const fields: CaptureDetailValues = {
+          kitchens: JSON.stringify(kitchens),
+          ...(type === "floor"
+            ? { floorUse: "commercial" }
+            : type === "other_built_property"
+              ? { propertyUse: "commercial", clarification: "Workshop" }
+              : {}),
+        };
+        const { facts } = roundTrip(type, transaction, fields);
+        assert.deepEqual(facts.kitchens, kitchens);
+        assert.ok(
+          (facts.kitchens as any[]).every(
+            (k) => k.layout === undefined && k.equipment === undefined,
+          ),
+        );
+      }
+    }
+  }
+});
