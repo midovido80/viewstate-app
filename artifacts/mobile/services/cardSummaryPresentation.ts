@@ -204,7 +204,7 @@ function getPropertySubtype(property: Property, formatters: CardSummaryFormatter
     : String(value ?? '');
   const canonical = subtype === 'standard' ? 'standard_apartment' : subtype;
   if (canonical === 'studio' && isOfferedStudio(property)) return formatters.translate('enrich.apartment_subtype.studio');
-  if (canonical === 'standard_apartment') return formatters.language === 'ar' ? 'عادية' : 'Standard';
+  if (canonical === 'standard_apartment') return undefined;
   if (canonical === 'duplex' || canonical === 'studio') {
     return formatters.translate(`enrich.apartment_subtype.${canonical}`);
   }
@@ -221,7 +221,7 @@ function getRequirementCardSubtypeLabel(
       && preference.kind === 'choice'
       && (preference.value === 'standard' || preference.value === 'standard_apartment'),
     ) === true;
-  if (hasStandardApartmentSubtype) return language === 'ar' ? 'عادية' : 'Standard';
+  if (hasStandardApartmentSubtype) return undefined;
   return getWantedApartmentSubtypeLabel(requirement, language);
 }
 
