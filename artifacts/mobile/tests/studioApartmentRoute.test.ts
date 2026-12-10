@@ -538,6 +538,9 @@ test('Offered and Wanted share explicit sector buttons and one filtered type dro
   assert.ok(findByTestId(screen,prefix+'-property-type'));
   assert.throws(()=>findByTestId(screen,'select-type-shop'));
   (findByTestId(screen,'select-type-villa').props.onSelect as ()=>void)();
+  (findByTestId(renderRoute(route,harness),prefix+'-sector-residential').props.onPress as ()=>void)();
+  assert.ok(findByTestId(renderRoute(route,harness),prefix+'-property-type'));
+  assert.equal(findByTestId(renderRoute(route,harness),'btn-next').props.disabled,false);
   (findByTestId(renderRoute(route,harness),prefix+'-sector-commercial').props.onPress as ()=>void)();
   screen=renderRoute(route,harness);
   assert.equal(findByTestId(screen,'btn-next').props.disabled,true);

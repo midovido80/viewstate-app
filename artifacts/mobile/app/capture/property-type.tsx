@@ -35,7 +35,6 @@ import {
   getPropertyTypeChoiceLabel,
   parseFloorUse,
   parsePropertySector,
-  togglePropertySector,
   type PropertySectorFilter,
   type PropertyTypeChoice,
 } from "@/services/propertySectorSelection";
@@ -148,7 +147,7 @@ export default function PropertyTypeScreen() {
   const isFloor = selectedCanonical?.propertyType === "floor";
   const floorUse = selectedCanonical?.floorUse;
   const chooseSector = (pressed: PropertySectorFilter) => {
-    const next = togglePropertySector(sector, pressed);
+    const next = pressed;
     setSector(next);
     setSelectedPropertyUse(undefined);
     const keepType =
@@ -343,7 +342,7 @@ export default function PropertyTypeScreen() {
                 !mode ||
                 otherUseRequired ||
                 (isFloor && !floorUse) ||
-                (mode === "wanted" && sector === "all")
+                sector === "all"
               )
                 return "أكمل فئة العقار ونوعه أولًا.";
               handleNext();
@@ -548,7 +547,7 @@ export default function PropertyTypeScreen() {
           title={t("capture.next")}
           onPress={handleNext}
           disabled={
-            (mode === "wanted" && sector === "all") ||
+            sector === "all" ||
             !propertyType ||
             !visibleTypes.includes(propertyType) ||
             (isFloor && !floorUse) ||
