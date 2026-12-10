@@ -24,6 +24,7 @@ import { useRealAccount } from "@/contexts/RealAccountContext";
 import { setCircleRequirementMatching } from "@/services/circleMatchingApi";
 import { importedSessionIdentity } from "@/services/importFormSessions";
 import { useDraftBack, useLocalFormDraft } from "@/hooks/useDraftBack";
+import { RequirementAreaFields } from "@/components/RequirementAreaFields";
 import { KitchenFields } from "@/components/KitchenFields";
 import { kitchensApply, type KitchenSpec } from "@workspace/property-domain";
 import {
@@ -2631,39 +2632,8 @@ function RequirementForm() {
                   >
                     {t("requirements.areas")}
                   </Text>
-                  <View
-                    style={[styles.wrap, { direction: isRTL ? "rtl" : "ltr" }]}
-                  >
-                    <ChoiceChip
-                      label={label("All Kuwait", "كل مناطق الكويت")}
-                      selected={areaMode === "all_kuwait"}
-                      onPress={() => {
-                        setAreaMode("all_kuwait");
-                        setAreas([]);
-                      }}
-                      testID="requirement-all-kuwait"
-                      role="radio"
-                    />
-                    <ChoiceChip
-                      label={label("Specific areas", "مناطق محددة")}
-                      selected={areaMode !== "all_kuwait"}
-                      onPress={() => setAreaMode("specific_areas")}
-                      testID="requirement-specific-areas"
-                      role="radio"
-                    />
-                  </View>
-                  {areaMode !== "all_kuwait" && (
-                    <KuwaitAreaSelector
-                      selectedIds={areas}
-                      onChange={(ids) => {
-                        setAreas(ids);
-                        if (ids.length) setAreaMode("specific_areas");
-                      }}
-                      multiSelect
-                      testID="requirement-area-selector"
-                    />
-                  )}
-                </RequiredField>
+                  <RequirementAreaFields mode={areaMode} selectedIds={areas} onChange={(mode,ids)=>{setAreaMode(mode);setAreas(ids);}} />
+</RequiredField>
               )}
               {step === 3 && (
                 <View testID="requirement-core-step">
@@ -3201,42 +3171,8 @@ function RequirementForm() {
                         >
                           {t("requirements.areas")}
                         </Text>
-                        <View
-                          style={[
-                            styles.wrap,
-                            { direction: isRTL ? "rtl" : "ltr" },
-                          ]}
-                        >
-                          <ChoiceChip
-                            label={label("All Kuwait", "كل مناطق الكويت")}
-                            selected={areaMode === "all_kuwait"}
-                            onPress={() => {
-                              setAreaMode("all_kuwait");
-                              setAreas([]);
-                            }}
-                            testID="requirement-all-kuwait"
-                            role="radio"
-                          />
-                          <ChoiceChip
-                            label={label("Specific areas", "مناطق محددة")}
-                            selected={areaMode === "specific_areas"}
-                            onPress={() => setAreaMode("specific_areas")}
-                            testID="requirement-specific-areas"
-                            role="radio"
-                          />
-                        </View>
-                        {areaMode !== "all_kuwait" && (
-                          <KuwaitAreaSelector
-                            selectedIds={areas}
-                            onChange={(ids) => {
-                              setAreas(ids);
-                              if (ids.length) setAreaMode("specific_areas");
-                            }}
-                            multiSelect
-                            testID="requirement-area-selector"
-                          />
-                        )}
-                      </RequiredField>
+                        <RequirementAreaFields mode={areaMode} selectedIds={areas} onChange={(mode,ids)=>{setAreaMode(mode);setAreas(ids);}} />
+</RequiredField>
                     }
                   </RequestSection>
                   <RequestSection

@@ -109,7 +109,7 @@ test('paired kitchen count preserves each kitchen and keeps details separate in 
  for (const rtl of [false, true]) {
   env.rtl = rtl; env.states = [];
   let value: any = [{layout:'american', equipment:'equipped'}, {layout:'regular', access:'shared'}];
-  const props = () => ({value, scopeKey:'kitchens', commercial:true, onChange:(next:any)=>{value=next;}});
+  const props = () => ({value, scopeKey:'kitchens', commercial:false, onChange:(next:any)=>{value=next;}});
   let count = render(KitchenFields, {...props(), part:'count'});
   const dropdown = nodes(count).find(n => n.type === CompactDropdown)!;
   assert.deepEqual(dropdown.props.options.map((o:any)=>o.value),['0','1','2','3']);
@@ -117,7 +117,7 @@ test('paired kitchen count preserves each kitchen and keeps details separate in 
   assert.equal(value.length,3);assert.equal(value[0].layout,'american');assert.equal(value[1].access,'shared');assert.deepEqual(value[2],{});
   const details = render(KitchenFields, {...props(), part:'details'});
   assert.equal(nodes(details).some(n=>n.props.testID==='kitchen-count'), false);
-  assert.equal(nodes(details).filter(n=>n.type===CompactDropdown).length,9);
+  assert.equal(nodes(details).filter(n=>n.type===CompactDropdown).length,6);
   const residential = render(KitchenFields, {...props(), commercial:false, part:'details'});
   assert.equal(nodes(residential).filter(n=>n.type===CompactDropdown).length,6);
   assert.deepEqual(value[1],{layout:'regular',access:'shared'},'presentation must not silently strip a legacy value');

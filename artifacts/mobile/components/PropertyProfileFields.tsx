@@ -96,8 +96,45 @@ export function PropertyProfileFields({ propertyType, transaction, values, onCha
   const detailGroups = AMENITY_DETAIL_GROUPS.filter(group => profile.fields.includes(group[0]));
   const groupedFields = new Set<string>(detailGroups.flat());
   const amenityEntries = [
-    ...profile.amenities.filter(field => !groupedFields.has(field) && !(field === 'hasFacilityCleaning' || field === 'hasKitchen' && (propertyType === 'office' || propertyType === 'floor' && values.floorUse === 'commercial'))).map(field => ({ field, content: <ChoiceTile key={field} optionId={field} label={fieldLabel(field)} role="checkbox" selected={values[field] === 'true'} onPress={() => onChange(field, values[field] === 'true' ? '' : 'true')} /> })),
-    ...detailGroups.map(group => ({ field: group[0], details: true, content: <>{group.filter(field => profile.fields.includes(field)).map(renderField)}</> })),
+    ...profile.amenities
+      .filter(
+        (field) =>
+          !groupedFields.has(field) &&
+          !(
+            field === "hasFacilityCleaning" ||
+            (field === "hasKitchen" &&
+              (propertyType === "office" ||
+                (propertyType === "other_built_property" &&
+                  values.propertyUse === "commercial") ||
+                (propertyType === "floor" && values.floorUse === "commercial")))
+          ),
+      )
+      .map((field) => ({
+        field,
+        content: (
+          <ChoiceTile
+            key={field}
+            optionId={field}
+            label={fieldLabel(field)}
+            role="checkbox"
+            selected={values[field] === "true"}
+            onPress={() =>
+              onChange(field, values[field] === "true" ? "" : "true")
+            }
+          />
+        ),
+      })),
+    ...detailGroups.map((group) => ({
+      field: group[0],
+      details: true,
+      content: (
+        <>
+          {group
+            .filter((field) => profile.fields.includes(field))
+            .map(renderField)}
+        </>
+      ),
+    })),
   ];
   const yieldPercent = transaction === 'sale' && propertyType === 'whole_building' ? grossAnnualRentalYield(salePrice, values.monthlyIncome?.trim() ? Number(values.monthlyIncome) : undefined) : undefined;
   return <View style={{ gap: 12 }}>

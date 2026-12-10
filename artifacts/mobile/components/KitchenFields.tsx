@@ -1,7 +1,7 @@
 import { Text } from "@/components/AppText";
 import { View, useWindowDimensions } from "react-native";
 import type { KitchenSpec } from "@workspace/property-domain";
-import { CompactDropdown } from "./FormChoices";
+import { CompactDropdown, ChoiceTile } from "./FormChoices";
 
 import { useI18n } from "@/contexts/I18nContext";
 const COUNT_OPTIONS = [0, 1, 2, 3] as const;
@@ -38,6 +38,56 @@ export function KitchenFields({
       value?.map((item, i) =>
         i === index ? { ...item, [field]: selected } : item,
       ),
+    );
+  }
+  if (commercial) {
+    const exists = Boolean(value?.length);
+    const presence = (
+      <ChoiceTile
+        label={ar ? "يوجد مطبخ" : "Kitchen available"}
+        selected={exists}
+        role="checkbox"
+        testID="commercial-kitchen-exists"
+        onPress={() => {
+          onInvalidChange?.(false);
+          onChange(exists ? [] : [{}]);
+        }}
+      />
+    );
+    if (part === "count") return presence;
+    return (
+      <View style={{ gap: 10 }}>
+        {part === "all" && presence}
+        {exists && (
+          <View style={[row, { direction: "ltr" }]}>
+            {(["private", "shared"] as const).map((access) => (
+              <View key={access} style={{ flex: 1, minWidth: 0 }}>
+                <ChoiceTile
+                  role="radio"
+                  testID={`commercial-kitchen-${access}`}
+                  label={
+                    access === "private"
+                      ? ar
+                        ? "خاص"
+                        : "Private"
+                      : ar
+                        ? "مشترك"
+                        : "Shared"
+                  }
+                  selected={
+                    value?.every((kitchen) => kitchen.access === access) ===
+                    true
+                  }
+                  onPress={() => {
+                    onInvalidChange?.(false);
+                    onChange([{ access }]);
+                  }}
+                />
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
     );
   }
   const count = (
