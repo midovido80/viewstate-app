@@ -169,7 +169,7 @@ test('Explicit legacy Apartment category agrees with saved display without migra
     const before = JSON.stringify(p);
     const normalized = normalizeMyPropertyCandidate(p)!;
     assert.equal((normalized.property.typeDetails as any).apartmentSubtype, expected);
-    assert.notEqual(getSavedPropertyTypeLabel(p, 'en', 'Apartment'), 'Apartment');
+    assert.equal(getSavedPropertyTypeLabel(p, 'en', 'Apartment'), expected === 'duplex' ? 'Duplex' : 'Apartment');
     assert.equal(JSON.stringify(p), before);
   }
   const p = { ...property(), demoCapture: { categoryId: 'duplex' as const } };

@@ -9,9 +9,9 @@ const wanted = (subtype: string, propertyType = 'apartment') => ({
   catalogPreferences: [{ field: 'apartmentSubtype', kind: 'choice', value: subtype }],
 }) as Parameters<typeof getWantedApartmentSubtypeLabel>[0];
 
-test('wanted apartment subtype labels distinguish Standard Apartment, Studio, and Duplex in English and Arabic', () => {
-  assert.equal(getWantedApartmentSubtypeLabel(wanted('standard_apartment'), 'en'), 'Standard Apartment');
-  assert.equal(getWantedApartmentSubtypeLabel(wanted('standard_apartment'), 'ar'), 'شقة عادية');
+test('wanted apartment subtype labels distinguish Apartment, Studio, and Duplex in English and Arabic', () => {
+  assert.equal(getWantedApartmentSubtypeLabel(wanted('standard_apartment'), 'en'), 'Apartment');
+  assert.equal(getWantedApartmentSubtypeLabel(wanted('standard_apartment'), 'ar'), 'شقة');
   assert.equal(getWantedApartmentSubtypeLabel(wanted('studio'), 'en'), 'Studio');
   assert.equal(getWantedApartmentSubtypeLabel(wanted('studio'), 'ar'), 'استوديو');
   assert.equal(getWantedApartmentSubtypeLabel(wanted('duplex'), 'en'), 'Duplex');
@@ -19,8 +19,8 @@ test('wanted apartment subtype labels distinguish Standard Apartment, Studio, an
 });
 
 test('wanted subtype display preserves legacy standard values and omits non-apartment or absent subtypes', () => {
-  assert.equal(getWantedApartmentSubtypeLabel(wanted('standard'), 'en'), 'Standard Apartment');
-  assert.equal(getWantedApartmentSubtypeLabel(wanted('standard'), 'ar'), 'شقة عادية');
+  assert.equal(getWantedApartmentSubtypeLabel(wanted('standard'), 'en'), 'Apartment');
+  assert.equal(getWantedApartmentSubtypeLabel(wanted('standard'), 'ar'), 'شقة');
   assert.equal(getWantedApartmentSubtypeLabel(wanted('studio', 'villa'), 'en'), undefined);
   assert.equal(getWantedApartmentSubtypeLabel({
     propertyType: 'apartment',

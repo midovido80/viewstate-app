@@ -4,7 +4,7 @@ import type { PropertyEditChoices } from './propertyUpdateRecovery';
 
 const subtypeLabels = {
   studio: ['Studio', 'استوديو'],
-  standard_apartment: ['Standard apartment', 'شقة عادية'],
+  standard_apartment: ['Apartment', 'شقة'],
   duplex: ['Duplex', 'دوبلكس'],
 } as const;
 

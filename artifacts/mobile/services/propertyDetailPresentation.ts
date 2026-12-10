@@ -193,7 +193,7 @@ export function formatPropertyDetailValue(
     if (localized && localized !== key) return localized;
     const labels = {
       studio: ["Studio", "استوديو"],
-      standard_apartment: ["Standard Apartment", "شقة عادية"],
+      standard_apartment: ["Apartment", "شقة"],
       duplex: ["Duplex", "دوبلكس"],
     };
     return labels[value as keyof typeof labels][language === "ar" ? 1 : 0];
@@ -287,8 +287,8 @@ export function getWantedApartmentSubtypeLabel(
   );
   if (!preference || preference.kind !== "choice") return undefined;
   const labels: Record<string, readonly [string, string]> = {
-    standard: ["Standard Apartment", "شقة عادية"],
-    standard_apartment: ["Standard Apartment", "شقة عادية"],
+    standard: ["Apartment", "شقة"],
+    standard_apartment: ["Apartment", "شقة"],
     studio: ["Studio", "استوديو"],
     duplex: ["Duplex", "دوبلكس"],
   };

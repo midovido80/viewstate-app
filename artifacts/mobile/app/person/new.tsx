@@ -1,4 +1,4 @@
-import { navigateHome } from '@/services/homeNavigation';
+import { navigateHome } from "@/services/homeNavigation";
 import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
 import { useDraftBack, useLocalFormDraft } from "@/hooks/useDraftBack";
@@ -27,6 +27,7 @@ import {
 
 import {
   normalizePhoneForCountry,
+  inferPhoneCountry,
   PHONE_COUNTRIES,
   PhoneCountryCode,
 } from "@/services/phoneEntry";
@@ -76,10 +77,7 @@ export default function NewPersonScreen() {
         : [],
   );
   const [entryMode, setEntryMode] = useState<"choose" | "manual">(
-    returnRequirementId ||
-      fromProperty ||
-      params.returnImportId ||
-      params.quickImportId
+    fromProperty || params.returnImportId || params.quickImportId
       ? "manual"
       : "choose",
   );
@@ -539,12 +537,24 @@ export default function NewPersonScreen() {
         {classifications.length > 0 && entryMode === "choose" ? (
           <View style={styles.entryChoices}>
             <Button
-              title={t("people.manual_entry")}
+              title={
+                returnRequirementId
+                  ? language === "ar"
+                    ? "إضافة يدوي"
+                    : "Add manually"
+                  : t("people.manual_entry")
+              }
               onPress={() => setEntryMode("manual")}
               testID="person-manual-entry"
             />
             <Button
-              title={t("people.import_contact")}
+              title={
+                returnRequirementId
+                  ? language === "ar"
+                    ? "من سجل الهاتف"
+                    : "Phone contacts"
+                  : t("people.import_contact")
+              }
               onPress={importContact}
               variant="outline"
               testID="person-import-entry"
@@ -694,6 +704,26 @@ export default function NewPersonScreen() {
         <BatchContactImportModal
           visible={batchImportOpen}
           classifications={classifications}
+          singleSelection={!!returnRequirementId}
+          onSaveDrafts={
+            returnRequirementId
+              ? async (entries) => {
+                  const contact = entries[0];
+                  if (entries.length !== 1 || !contact)
+                    throw new Error(
+                      language === "ar"
+                        ? "اختر شخصًا واحدًا لصاحب الطلب."
+                        : "Choose one request owner.",
+                    );
+                  setName(contact.name);
+                  setPhone(contact.normalizedPhone);
+                  setPhoneCountry(
+                    inferPhoneCountry(contact.normalizedPhone) ?? "KW",
+                  );
+                  setEntryMode("manual");
+                }
+              : undefined
+          }
           onClose={() => setBatchImportOpen(false)}
           onImported={(result) => {
             setBatchImportOpen(false);

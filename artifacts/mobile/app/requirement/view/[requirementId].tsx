@@ -269,7 +269,6 @@ export default function RequirementDetailsScreen() {
               </View>
             );
           })}
-          <Button title={language==='ar'?'حذف الطلب':'Delete request'} variant="outline" style={{borderColor:colors.destructive}} textStyle={{color:colors.destructive}} testID="requirement-delete-action" disabled={deleting||linkBusy} onPress={()=>{setDeleteError('');setDeleteOpen(true);}}/>
           <Modal visible={deleteOpen} transparent animationType="none" onRequestClose={()=>!deleting&&setDeleteOpen(false)}>
             <View style={{flex:1,justifyContent:'center',padding:24,paddingTop:insets.top+24,paddingBottom:insets.bottom+24,backgroundColor:'#00000066'}}>
               <View style={{backgroundColor:colors.card,borderRadius:16,padding:24,gap:16}} accessibilityViewIsModal>
@@ -310,23 +309,28 @@ export default function RequirementDetailsScreen() {
           {!record.seekerId ? (
             <View style={styles.linkActions}>
               {linkError ? <Text style={{ color: colors.destructive, fontFamily: fonts.medium }}>{linkError}</Text> : null}
-              <Button title={caption('Link existing Person', 'ربط بشخص موجود')} onPress={() => void openLink()} testID="requirement-link-existing" />
+              <View style={styles.linkRow}>
               <Button
-                title={caption('Add Person and link', 'إضافة شخص وربطه')}
+                title={caption('Request owner', 'صاحب الطلب')}
                 onPress={() => router.push({ pathname: '/person/new', params: { returnRequirementId: record.id } } as never)}
                 variant="outline"
+                style={{ flex: 1 }}
                 testID="requirement-add-person"
               />
-              {postSave ? (
                 <Button
-                  title={caption('Link later', 'الربط لاحقاً')}
-                  onPress={() => router.replace('/properties' as never)}
+                  title={caption('Skip', 'تخطي')}
+                  onPress={() => router.replace({ pathname: '/properties', params: { tab: 'requests' } } as never)}
                   variant="outline"
+                  style={{ flex: 1 }}
                   testID="requirement-link-later"
                 />
-              ) : null}
+              </View>
             </View>
           ) : null}
+          <View style={styles.linkRow}>
+            <Button title={caption('Delete request', 'حذف الطلب')} variant="outline" style={{ flex: 1 }} testID="requirement-delete-action" disabled={deleting||linkBusy} onPress={()=>{setDeleteError('');setDeleteOpen(true);}}/>
+            <View style={{ flex: 1 }} />
+          </View>
           <CircleRequirementAction key={record.id} requirement={record} unconfirmedCircle={params.unconfirmedCircle} />
           <Button title={caption('Match now', 'مطابقة الآن')} onPress={() => router.push(matchingTarget({ kind: 'requirement', id: record.id }) as never)} testID="requirement-match-now" />
           {!postSave || record.seekerId ? (
@@ -382,6 +386,7 @@ const styles = StyleSheet.create({
   skeletonTitle: { width: '50%', height: 26, borderRadius: 6 },
   skeletonLine: { width: '100%', height: 72, borderRadius: 12 },
   linkActions: { gap: 10 },
+  linkRow: { flexDirection: 'row', gap: 10 },
   modalBackdrop: { flex: 1, backgroundColor: '#00000066', justifyContent: 'center', padding: 20 },
   linkSheet: { borderWidth: 1, borderRadius: 16, padding: 18, gap: 12 },
   seekerChoice: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, justifyContent: 'center' },

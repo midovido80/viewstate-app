@@ -2,6 +2,7 @@ import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
 import { VisualThemeContext } from "@/contexts/VisualThemeContext";
+import { DeviceInsetsContext } from "@/contexts/DeviceInsetsContext";
 import {
   isRequirementEditorPath,
   isCircleWorkspacePath,
@@ -174,20 +175,22 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
             </View>
           </>
         )}
-        <SafeAreaInsetsContext.Provider
-          value={{ ...insets, top: standalone ? insets.top : 0 }}
-        >
-          <VisualThemeContext.Provider
-            value={
-              isPropertyWorkspacePath(pathname) ||
-              isCollaborationWorkspacePath(pathname)
-                ? "pilot2"
-                : "classic"
-            }
+        <DeviceInsetsContext.Provider value={insets}>
+          <SafeAreaInsetsContext.Provider
+            value={{ ...insets, top: standalone ? insets.top : 0 }}
           >
-            {children}
-          </VisualThemeContext.Provider>
-        </SafeAreaInsetsContext.Provider>
+            <VisualThemeContext.Provider
+              value={
+                isPropertyWorkspacePath(pathname) ||
+                isCollaborationWorkspacePath(pathname)
+                  ? "pilot2"
+                  : "classic"
+              }
+            >
+              {children}
+            </VisualThemeContext.Provider>
+          </SafeAreaInsetsContext.Provider>
+        </DeviceInsetsContext.Provider>
         <Modal
           visible={sheet && !standalone}
           transparent

@@ -52,7 +52,7 @@ test('capture routes save first and offer one authoritative post-save linking de
   sourceDoesNotMatch(studio, /mode === 'wanted' && !selectedPersonId/);
   sourceMatch(generic, /pathname: '\/requirement\/view\/\[requirementId\]'/);
   sourceMatch(generic, /postSave: '1'/);
-  sourceMatch(details, /requirement-link-existing/);
+  sourceDoesNotMatch(details, /testID="requirement-link-existing"/);
   sourceMatch(details, /requirement-add-person/);
   sourceMatch(details, /requirement-link-later/);
   sourceMatch(details, /Not linked to a Person yet/);

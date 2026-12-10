@@ -90,7 +90,7 @@ test('Legacy missing classifications remain unspecified and curated categories a
 test('Saved classification labels use the public subtype and Floor use in Arabic and English', () => {
   assert.equal(getSavedPropertyTypeLabel(property('apartment', { apartmentSubtype: 'duplex' }), 'ar', 'شقة'), 'دوبلكس');
   assert.equal(getSavedPropertyTypeLabel(property('apartment', { apartmentSubtype: 'studio' }), 'en', 'Apartment'), 'Studio');
-  assert.equal(getSavedPropertyTypeLabel(property('apartment', { apartmentSubtype: 'standard_apartment' }), 'ar', 'شقة'), 'شقة عادية');
+  assert.equal(getSavedPropertyTypeLabel(property('apartment', { apartmentSubtype: 'standard_apartment' }), 'ar', 'شقة'), 'شقة');
   assert.equal(getSavedPropertyTypeLabel(property('floor', { floorUse: 'commercial' }), 'ar', 'دور'), 'دور تجاري');
   assert.equal(getSavedPropertyTypeLabel(property('floor', { floorUse: 'residential' }), 'en', 'Floor'), 'Residential floor');
   assert.equal(getSavedPropertyTypeLabel(property('villa'), 'ar', 'فيلا'), 'فيلا');

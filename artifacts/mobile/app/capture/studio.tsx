@@ -1569,6 +1569,7 @@ function StudioCaptureForm() {
         <>
           {mode==='offered' && !savedProperty && <PropertyWizardProgress page={formPage} />}
           <PropertyPageContext.Provider value={mode==='offered'&&!savedProperty?formPage:null}><KeyboardAwareScrollViewCompat
+            key={`${step}:${formPage}`}
             ref={scrollRef}
             style={styles.scroll}
             contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: bottomInset + 28, gap: 16 }}
@@ -1611,30 +1612,28 @@ function StudioCaptureForm() {
             ) : null}
             {savedRequirement ? (
               <View style={[styles.successActions, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
                 <Button
-                  title={language === 'ar' ? 'ربط بشخص موجود' : 'Link existing Person'}
-                  onPress={() => router.replace({
-                    pathname: '/requirement/view/[requirementId]',
-                    params: { requirementId: savedRequirement.id, link: '1' },
-                  } as never)}
-                  testID="studio-link-existing-person"
-                />
-                <Button
-                  title={language === 'ar' ? 'إضافة شخص وربطه' : 'Add Person and link'}
+                  title={language === 'ar' ? 'صاحب الطلب' : 'Request owner'}
                   onPress={() => router.replace({
                     pathname: '/person/new',
                     params: { returnRequirementId: savedRequirement.id },
                   } as never)}
                   testID="studio-add-person-and-link"
+                  variant="outline"
+                  style={{ flex: 1 }}
                 />
                 <Button
-                  title={language === 'ar' ? 'الربط لاحقاً' : 'Link later'}
+                  title={language === 'ar' ? 'تخطي' : 'Skip'}
                   onPress={() => router.replace({
                     pathname: '/requirement/view/[requirementId]',
                     params: { requirementId: savedRequirement.id },
                   } as never)}
                   testID="studio-link-later"
+                  variant="outline"
+                  style={{ flex: 1 }}
                 />
+                </View>
                 <Button title={language === 'ar' ? 'الرئيسية' : 'Home'} onPress={() => router.replace('/' as never)} testID="studio-home" />
               </View>
             ) : null}

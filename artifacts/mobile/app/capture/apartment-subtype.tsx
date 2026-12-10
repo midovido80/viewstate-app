@@ -138,7 +138,7 @@ export default function ApartmentSubtypeScreen() {
         </Text>
         <ChoiceGrid>
         <SelectCard
-          title={languageLabel('Studio apartment', 'شقة استوديو')}
+          title={t('enrich.apartment_subtype.studio')}
           selected={apartmentSubtype === 'studio'}
           onSelect={() => {
             setApartmentSubtype('studio');
@@ -147,7 +147,7 @@ export default function ApartmentSubtypeScreen() {
           testID="select-apartment-studio"
         />
         <SelectCard
-          title={languageLabel('Standard apartment', 'شقة عادية')}
+          title={t('enrich.apartment_subtype.standard_apartment')}
           selected={apartmentSubtype === 'standard'}
           onSelect={() => {
             setApartmentSubtype('standard');
