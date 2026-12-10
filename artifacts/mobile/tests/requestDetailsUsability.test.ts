@@ -248,6 +248,7 @@ test("the production Studio save projection retains with-kitchen and without-kit
     const requirement = buildStudioRequirement(
       project(values),
       "44444444-4444-4444-8444-444444444444",
+      undefined,
     );
     assert.equal(readStudioRequirement(requirement).kitchen, kitchen);
   }
