@@ -5,6 +5,11 @@ import ts from "typescript";
 import { screenInsets } from "../services/screenInsets";
 import { kitchensApply } from "@workspace/property-domain";
 import { STUDIO_FORM_FIELD_ORDER } from "../services/studioCatalog";
+import {
+  createStudioFormValues,
+  buildStudioRequirement,
+  readStudioRequirement,
+} from "../services/studioFormModel";
 
 test("modal controls clear device edges even when the toolbar or sync banner consumed the screen top", async () => {
   const source = await readFile(
@@ -219,4 +224,31 @@ test("the Wanted Studio form renders its existing kitchen preference", async () 
   assert.ok(fields.includes("kitchen"));
   assert.ok(fields.includes("hall"));
   assert.ok(!fields.includes("mapsLink"));
+});
+
+test("the production Studio save projection retains with-kitchen and without-kitchen choices", async () => {
+  const source = await readFile("app/capture/studio.tsx", "utf8");
+  const { node, file } = findNode(
+    source,
+    (n) =>
+      ts.isCallExpression(n) &&
+      n.expression.getText() === "buildStudioRequirement",
+  );
+  const project = new Function(
+    "values",
+    `return (${(node as ts.CallExpression).arguments[0].getText(file)});`,
+  );
+  for (const kitchen of ["required", "must_not_have"] as const) {
+    const values = {
+      ...createStudioFormValues("wanted", "rent"),
+      kitchen,
+      preferredAreaMode: "all_kuwait" as const,
+      budgetMaximum: "500",
+    };
+    const requirement = buildStudioRequirement(
+      project(values),
+      "44444444-4444-4444-8444-444444444444",
+    );
+    assert.equal(readStudioRequirement(requirement).kitchen, kitchen);
+  }
 });

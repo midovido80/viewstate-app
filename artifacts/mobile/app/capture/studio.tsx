@@ -818,7 +818,7 @@ function StudioCaptureForm() {
       } else {
         const ownerId = baselineRequirement?.seekerId ?? (selectedPersonId || undefined);
         const candidate = buildStudioRequirement(
-          { ...values, kitchens: undefined, kitchen: 'not_important' },
+          values,
           baselineRequirement?.id ?? draftRequirementId.current,
           ownerId,
         );
