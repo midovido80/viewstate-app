@@ -10,9 +10,11 @@ import {
 import {
   fieldSurface,
   formFieldColors,
+  pilot2FormFieldColors,
   isFieldErrorBorder,
 } from "@/constants/formFields";
 import { useI18n } from "@/contexts/I18nContext";
+import { useColors } from "@/hooks/useColors";
 
 /** Required-field groups pass presentation state without changing their validation rules. */
 export const FieldValidationContext = createContext(false);
@@ -37,6 +39,9 @@ export const TextInput = forwardRef<NativeTextInput, FormTextInputProps>(
     ref,
   ) {
     const { isRTL } = useI18n();
+    const palette = useColors().pilot2
+      ? pilot2FormFieldColors
+      : formFieldColors;
     const [focused, setFocused] = useState(false);
     const groupInvalid = useContext(FieldValidationContext);
     const existing = StyleSheet.flatten(style);
@@ -61,7 +66,7 @@ export const TextInput = forwardRef<NativeTextInput, FormTextInputProps>(
         }}
         style={[
           {
-            color: formFieldColors.text,
+            color: palette.text,
             textAlign: isRTL ? "right" : "left",
             writingDirection:
               props.keyboardType === "decimal-pad" ||
@@ -75,11 +80,14 @@ export const TextInput = forwardRef<NativeTextInput, FormTextInputProps>(
             minHeight: existing?.minHeight ?? existing?.height ?? 48,
           },
           style,
-          fieldSurface({
-            active: focused,
-            invalid: error,
-            disabled: editable === false || props.readOnly === true,
-          }),
+          fieldSurface(
+            {
+              active: focused,
+              invalid: error,
+              disabled: editable === false || props.readOnly === true,
+            },
+            palette,
+          ),
         ]}
       />
     );
@@ -104,6 +112,7 @@ export const FieldSelect = forwardRef<
   ref,
 ) {
   const [focused, setFocused] = useState(false);
+  const palette = useColors().pilot2 ? pilot2FormFieldColors : formFieldColors;
   const groupInvalid = useContext(FieldValidationContext);
   const error =
     invalid ||
@@ -132,11 +141,14 @@ export const FieldSelect = forwardRef<
       style={[
         { minHeight: 48, paddingHorizontal: 14, justifyContent: "center" },
         style,
-        fieldSurface({
-          active: active || focused,
-          invalid: error,
-          disabled: Boolean(disabled),
-        }),
+        fieldSurface(
+          {
+            active: active || focused,
+            invalid: error,
+            disabled: Boolean(disabled),
+          },
+          palette,
+        ),
       ]}
     />
   );

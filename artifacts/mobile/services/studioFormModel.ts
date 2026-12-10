@@ -107,7 +107,7 @@ export function createStudioFormValues(
     areaSquareMeters: '',
     bathrooms: STUDIO_BATHROOM_FIXED_VALUE,
     floorNumber: '',
-    kitchen: mode === 'offered' ? 'unknown' : 'not_important',
+    kitchen: mode === 'offered' ? 'no' : 'not_important',
     hall: mode === 'offered' ? 'unknown' : 'not_important',
     parking: mode === 'offered' ? 'unknown' : 'not_important',
     amenitySelections: Object.fromEntries(STUDIO_FEATURES.map(item => [item.field, mode === 'offered' ? 'unknown' : 'not_important'])),

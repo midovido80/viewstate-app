@@ -503,7 +503,7 @@ test('cards and refinements handle repeated taps in both languages without chang
       render().find(item => item.props.optionId === 'budget')!.props.onPress(); assert.deepEqual(policy.strictFields, []);
       render().find(item => item.props.optionId === 'location')!.props.onPress(); assert.deepEqual(policy.strictFields, ['location']);
       const refinementCopy = JSON.stringify(render());
-      assert.ok(refinementCopy.includes(ar ? 'المناطق خارج المحددة بدائل للمناقشة' : 'Outside-area suggestions are for discussion unless location is strict'));
+      assert.ok(refinementCopy.includes(ar ? 'بدائل هذه الجولة: سعر +10٪' : 'This run: price +10%'));
       render().find(item => item.props.optionId === 'location')!.props.onPress(); assert.deepEqual(policy.strictFields, []);
 
       const emptyGroup: import('../services/matchingUi.ts').MatchAllPersonGroup = {
@@ -611,7 +611,6 @@ test('Reverse grouping counts distinct people and properties, preserving separat
   const invalidGroups = [{ person, requirementGroups: [{ requirement: r1, evaluatedCandidateCount: 2, matches: [{ ...m1, engineVersion: 'old' }, { ...m1, requirementId: 'wrong' }, { ...m1, eligible: false }, { ...pending, qualifies: false }], needsConfirmation: [{ ...m1 }] }] }];
   assert.deepEqual(groupMatchingByProperty(invalidGroups as never), []);
 });
-
 
 test('Apartment subtype comparison localizes both requested and actual values', async () => {
   const { formatPropertyDetailValue } = await import('../services/propertyDetailPresentation.ts');

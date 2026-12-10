@@ -415,15 +415,7 @@ export default function NewPersonScreen() {
             >
               {t("people.classifications")}
             </Text>
-            <Text
-              style={{
-                color: colors.mutedForeground,
-                fontFamily: fonts.regular,
-                textAlign,
-              }}
-            >
-              {t("people.classification_hint")}
-            </Text>
+
           </View>
           {PERSON_CLASSIFICATION_GROUPS.map((group) => (
             <View

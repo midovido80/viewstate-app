@@ -155,12 +155,7 @@ export function CircleCooperationRequest({
               </View>
             ))}
           </View>
-          <AssistantText>
-            {L(
-              "قبول الطلب يُبقي بيانات العميل ومصدر العقار خاصة.",
-              "Accepting keeps client and property-source details private.",
-            )}
-          </AssistantText>
+
           <Action
             label={L("إرسال طلب التعاون", "Send request")}
             disabled={busy}

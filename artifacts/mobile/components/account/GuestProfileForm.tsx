@@ -97,12 +97,7 @@ export function GuestProfileForm({
           <IdentityBrand compact />
           {onHome && <HomeButton onHome={onHome} disabled={busy} />}
           <Text style={s.title}>{L("استخدام بدون حساب", "Use as guest")}</Text>
-          <Text style={s.description}>
-            {L(
-              "مساعدك الشخصي، دون تسجيل دخول. الاسم مطلوب والهاتف اختياري؛ لا نرسلهما إلى الإنترنت.",
-              "Your personal assistant, without sign-in. Name is required and phone is optional; neither is sent online.",
-            )}
-          </Text>
+
           <Text style={s.label}>
             {L("الاسم", "Name")}
             <Text style={s.red}> *</Text>
@@ -149,12 +144,7 @@ export function GuestProfileForm({
               field === "phone" && s.invalid,
             ]}
           />
-          <Text style={s.description}>
-            {L(
-              "البيانات محلية وليست نسخة احتياطية سحابية. حذف التطبيق أو بيانات المتصفح قد يفقدها. يستطيع من يستخدم هذا الجهاز فتح مساحة الضيف.",
-              "Data is local, not a cloud backup. Uninstalling the app or clearing browser data may lose it. Anyone using this device can open its guest workspace.",
-            )}
-          </Text>
+
           {error ? (
             <Text accessibilityRole="alert" style={s.red}>
               {error}

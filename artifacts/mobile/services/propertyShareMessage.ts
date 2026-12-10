@@ -1,4 +1,19 @@
 import type { Property, PropertyDetailField, PropertyShareSelection } from '@workspace/property-domain';
+import { getPropertyShareDetails } from '@workspace/property-domain';
+
+const studioMessageFields = new Set<PropertyDetailField>([
+  'occupancy', 'studioRoomCount', 'bathroomCount', 'builtUpAreaSquareMeters',
+  'kitchens', 'hasKitchen', 'hasElevator', 'hasSharedPool', 'hasSecurityGuard',
+  'hasSharedGym', 'hasParking', 'hasCentralAC', 'hasSplitAC', 'hasHall', 'hasBalcony', 'hasSeaView',
+]);
+
+/** Only offers controls for facts rendered by the compact Studio message. */
+export function propertyMessageSelectableDetails(property: Property) {
+  const details = getPropertyShareDetails(property);
+  if (property.typeDetails?.propertyType !== 'apartment' || property.typeDetails.apartmentSubtype !== 'studio') return details;
+  const hasKitchenCount = details.some(item => item.field === 'kitchens');
+  return details.filter(item => studioMessageFields.has(item.field) && !(hasKitchenCount && item.field === 'hasKitchen'));
+}
 
 const detailIcons: Partial<Record<PropertyDetailField, string>> = {
   plotAreaSquareMeters: '📐', builtUpAreaSquareMeters: '📐', availableAreaSquareMeters: '📐',
@@ -50,11 +65,13 @@ export function propertyMessageStyle(
   const sale = property.activeOffer.transaction === 'sale';
   const transaction = sale ? (arabic ? 'للبيع' : 'For sale') : (arabic ? 'للإيجار' : 'For rent');
   const fields = selection.normalFields;
+  const studio = property.typeDetails?.propertyType === 'apartment' && property.typeDetails.apartmentSubtype === 'studio';
   const icon = propertyIcons[property.core.propertyType] ?? '🏢';
   const location = fields.includes('area') ? ` ${arabic ? 'في' : 'in'} ${areaName}` : '';
   const title = fields.includes('transaction') && fields.includes('property_type')
     ? `${icon} ${transaction} – ${typeName}${location}` : '';
   return {
+    ...(studio ? { compactStudio: language } : {}),
     title, detailIcons, excludedDetails, detailOrder,
     priceLabel: sale ? (arabic ? 'سعر البيع' : 'Sale price') : (arabic ? 'الإيجار' : 'Rent'),
   };

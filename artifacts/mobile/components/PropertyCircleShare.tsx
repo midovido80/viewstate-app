@@ -202,12 +202,7 @@ export function PropertyCircleShare({
           </AssistantText>
         </View>
       </View>
-      <AssistantText muted size={13}>
-        {L(
-          "تشارك الدوائر المختارة المواصفات العامة، مثل المنطقة والسعر والمساحة. يظهر اسمك ومكتبك ورقم تواصلك لأعضاء الدائرة. الصور ومصدر العقار وبيانات العميل والعنوان الدقيق والملاحظات الخاصة تظل خاصة.",
-          "Selected circles can see public facts such as the area, price and size. Your name, company and contact number are visible to circle members. Photos, source, client details, exact address and private notes stay private.",
-        )}
-      </AssistantText>
+
       {!account ? (
         <>
           <AssistantText>

@@ -141,7 +141,7 @@ export const STUDIO_FORM_CATALOG: readonly StudioCatalogField[] = [
   },
   {
     id: 'studioRoomCount',
-    label: ['Open room', 'غرفة مفتوحة'],
+    label: ['Room', 'غرفة'],
     modes: ['offered', 'wanted'],
     fixedValue: '1',
   },
@@ -150,10 +150,6 @@ export const STUDIO_FORM_CATALOG: readonly StudioCatalogField[] = [
     label: ['Bathrooms', 'الحمامات'],
     modes: ['offered', 'wanted'],
     fixedValue: '1',
-    helpText: [
-      'Studio records use one bathroom. Legacy values may need confirmation before replacing them.',
-      'يحتوي قالب الاستوديو على حمام واحد. قد تتطلب القيم القديمة تأكيداً قبل استبدالها.',
-    ],
   },
   {
     id: 'kitchen',

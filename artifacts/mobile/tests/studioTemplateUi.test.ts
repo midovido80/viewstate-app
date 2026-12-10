@@ -60,7 +60,7 @@ test('STRUCTURAL: Wanted Studio shows its prior transaction read-only and return
   assert.match(form, /testID="studio-transaction-change"/);
   assert.match(studio, /const personId = selectedPersonId \|\| seekerParam/);
   assert.match(studio, /params: \{ mode: 'wanted', \.\.\.\(personId \? \{ seekerId: personId \} : \{\}\) \}/);
-  assert.match(studio, /if \(mode === 'wanted'\) return null/);
+  assert.match(studio, /case 'transaction':\s*return null/);
   assert.match(studio, /\{!editing \? \([\s\S]*testID="studio-transaction-change"[\s\S]*\) : null\}/);
   const review = studio.slice(studio.indexOf('const renderReview ='));
   assert.match(review, /mode === 'wanted' \? reviewItem\(catalogLabel\('transaction'\), studioReviewIntent\(\)\.label\)/);
@@ -127,8 +127,8 @@ test('BEHAVIOR: only two visible binary choices preserve untouched Offered and W
     price: '100',
   };
   const property = buildStudioProperty(offered, 'studio-ui-offer', 'studio-ui-active-offer');
-  assert.equal(property.typeDetails?.propertyType === 'apartment' ? property.typeDetails.hasKitchen : true, undefined);
-  assert.equal(readStudioProperty(property).kitchen, 'unknown');
+  assert.equal(property.typeDetails?.propertyType === 'apartment' ? property.typeDetails.hasKitchen : true, false);
+  assert.equal(readStudioProperty(property).kitchen, 'no');
 
   const wanted = {
     ...createStudioFormValues('wanted', 'sale'),
@@ -209,7 +209,7 @@ test('BEHAVIOR: actual Studio field errors resolve to distinct English and Arabi
 
 test('Studio Offered and Wanted Review summaries share the canonical record-intent label', async () => {
   const studio = await readFile(resolveSourcePath('../app/capture/studio.tsx', import.meta.url), 'utf8');
-  const review = studio.slice(studio.indexOf('const renderReviewCatalogField ='));
+  const review = studio.slice(studio.indexOf('const renderReviewCatalogField ='), studio.indexOf('  if (!isValidRoute)'));
   assert.match(studio, /projectRecordIntent\(\s*mode,\s*mode === 'wanted' && values\.transaction === 'sale' \? 'buy' : values\.transaction,\s*language,\s*\)/);
   assert.match(review, /case 'transaction': \{[\s\S]*?studioReviewIntent\(\)\.label/);
   assert.match(review, /mode === 'wanted' \? reviewItem\(catalogLabel\('transaction'\), studioReviewIntent\(\)\.label\)/);

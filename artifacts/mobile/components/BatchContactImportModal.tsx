@@ -466,15 +466,7 @@ export function BatchContactImportModal({
           <>
             {permissionState === "idle" ? (
               <View style={styles.center}>
-                <Text
-                  style={{
-                    color: colors.foreground,
-                    fontFamily: fonts.regular,
-                    textAlign: isRTL ? "right" : "left",
-                  }}
-                >
-                  {t("people.import_privacy")}
-                </Text>
+
                 <Button
                   title={t("people.import_open_contacts")}
                   onPress={() => void loadContacts()}

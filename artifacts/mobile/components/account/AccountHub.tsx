@@ -92,7 +92,7 @@ export default function AccountHub() {
           />
           <Row
             icon="shield"
-            title={L("خصوصية", "Privacy")}
+            title={L("الخصوصية والأمان", "Privacy & security")}
             onPress={() => go("privacy")}
           />
           <Row

@@ -270,12 +270,7 @@ export function CircleInviteComposer({
         variant="outline"
         onPress={model.addManual}
       />
-      <Text style={text}>
-        {L(
-          "قراءة سجل الهاتف لا تضيف الأشخاص لسجلاتك ولا ترفع السجل للخادم. تُرسل الأرقام المختارة فقط عند طلب الدعوة.",
-          "Reading phone contacts does not import people or upload your address book. Only selected numbers are sent when you request invitations.",
-        )}
-      </Text>
+
     </View>
   );
   const reviewHeader = (
@@ -307,8 +302,8 @@ export function CircleInviteComposer({
       />
       <Text style={text}>
         {L(
-          "نستخدم رقم التواصل للوصول لحساب جوجل الحالي. يقبل الزميل مشاركة اسمه وبريده معك، ثم توافق أنت على انضمامه. لا يحتاج تأكيد هاتف. الحد 10 محاولات يوميًا؛ المعالجة لا تؤكد تسجيل الرقم أو وصول الدعوة. إذا لم تصله، استخدم واتساب.",
-          "The contact phone routes the invitation to an existing Google account. Your colleague agrees to share their name and email, then you approve membership. No phone verification needed. Limit: 10 attempts per day. Processing does not confirm registration or delivery. Use WhatsApp if needed.",
+          "حد الدعوات: 10 يوميًا.",
+          "Invitation limit: 10 per day.",
         )}
       </Text>
       {model.chosen.some(

@@ -54,11 +54,7 @@ export function TrustCircleHero() {
           </Text>
         </View>
       </View>
-      <Text style={label}>
-        {ar
-          ? 'شارك عقاراتك مع زملائك، وخل المطابقة تربطها بطلبات العملاء. كل طرف يقدر يتابع الفرصة ويتواصل مع زميله.'
-          : 'Share listings with trusted colleagues and match them with client requests. Both brokers can follow up and connect.'}
-      </Text>
+
       <View
         style={{
           direction: 'ltr',

@@ -860,12 +860,7 @@ export function CircleMatchingPanel({
                 "Share your listing and discover suitable requests",
               )}
             </AssistantText>
-            <AssistantText>
-              {L(
-                "المطابقة تربط مواصفات العقارات بطلبات العملاء داخل دائرتك. بيانات العميل والمالك تبقى خاصة، وتقدر تطلب التعاون من فرصة المطابقة.",
-                "Matching connects shared listings to client requests in your circle. Client and owner details stay private; request cooperation from a match.",
-              )}
-            </AssistantText>
+
           </>
         )}
         {!busy && !failed && !circles.length && (
@@ -1714,12 +1709,7 @@ export function CircleMatchingPanel({
                       <AssistantText>
                         {listingLabel(selectedProperty)}
                       </AssistantText>
-                      <AssistantText muted>
-                        {L(
-                          "المشاركة تشمل المواصفات العامة فقط. بيانات العميل والمالك والملاحظات الخاصة ما تنعرض.",
-                          "Only public matching facts are shared. Client/owner details and private notes stay private.",
-                        )}
-                      </AssistantText>
+
                       <Action
                         label={L(
                           "معاينة المواصفات المشاركة",
@@ -1811,12 +1801,7 @@ export function CircleMatchingPanel({
                   />
                   {selectedRequest && (
                     <>
-                      <AssistantText muted>
-                        {L(
-                          "اسم العميل ورقمه بيانات خاصة. عند مشاركة الطلب يظهر اسمك ومكتبك ورقم تواصلك لأعضاء الدائرة.",
-                          "Client name and phone stay private. Sharing displays your name, company and contact number to circle members.",
-                        )}
-                      </AssistantText>
+
                       <Action
                         label={L(
                           "مشاركة المواصفات وتشغيل المطابقة",

@@ -1,9 +1,12 @@
 import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
+import { StudioShareCard } from '@/components/studio/StudioShareCard';
+import { VisualThemeContext } from '@/contexts/VisualThemeContext';
+import { pilot2Colors } from '@/constants/pilot2Colors';
 import { useGuestAccount } from '@/contexts/GuestAccountContext';
 import { useRealAccount } from '@/contexts/RealAccountContext';
 import { accountShareSignature } from '@/services/accountOnboarding';
-import { propertyMessageStyle, propertyMessageFooter, propertyMessageDetailValue, isPropertyDownloadUrl } from '@/services/propertyShareMessage';
+import { propertyMessageStyle, propertyMessageFooter, propertyMessageDetailValue, propertyMessageSelectableDetails, isPropertyDownloadUrl } from '@/services/propertyShareMessage';
 import { useUserData } from '@/contexts/UserDataContext';
 import { useMatchNotifications } from '@/contexts/MatchNotificationsContext';
 import { viewStateTextCard } from '@/services/matchNoticePresentation';
@@ -93,6 +96,7 @@ export default function PropertyShareScreen() {
   const account = useRealAccount(), guest = useGuestAccount();
   const signature = (include: boolean) => account ? accountShareSignature(account.profile, include, language) : include && guest ? '\n\n' + [language === 'ar' ? 'للتواصل' : 'Contact', guest.identity.name, guest.identity.phone].filter(Boolean).join('\n') : '';
   const [includeMyDetails, setIncludeMyDetails] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [excludedDetails, setExcludedDetails] = useState<PropertyDetailField[]>([]);
   const [recipientPicker, setRecipientPicker] = useState(false);
   const [recipientQuery, setRecipientQuery] = useState('');
@@ -109,8 +113,10 @@ export default function PropertyShareScreen() {
   const [shareFormat, setShareFormat] = useState<'viewstate' | 'message'>('message');
   const shareFlight = useRef(false);
   const id = Array.isArray(rawId) ? rawId[0] : rawId;
-  const router = useRouter(); const colors = useColors(); const insets = useScreenInsets(); const { t, language, fonts, isRTL } = useI18n();
+  const router = useRouter(); const baseColors = useColors(); const insets = useScreenInsets(); const { t, language, fonts, isRTL } = useI18n();
   const [property, setProperty] = useState<Property | null>(null);
+  const studio = property?.typeDetails?.propertyType === 'apartment' && property.typeDetails.apartmentSubtype === 'studio';
+  const colors = studio ? { ...baseColors, ...pilot2Colors } : baseColors;
   const [selection, setSelection] = useState<PropertyShareSelection | null>(null);
   const [error, setError] = useState('');
   const [contacts, setContacts] = useState<Person[]>([]);
@@ -199,7 +205,7 @@ export default function PropertyShareScreen() {
           ? formatRentalCadence(property.activeOffer.rentalPeriodId, t as (key: string) => string)
           : t('price.cadence.monthly'),
         attribution: shareFormat === 'viewstate' ? shareT('share.attribution') : '',
-        messageStyle: shareFormat === 'message'
+        messageStyle: shareFormat === 'message' || studio
           ? propertyMessageStyle(property, selection, language, typeName, areaName, excludedDetails)
           : undefined,
       });
@@ -244,7 +250,7 @@ export default function PropertyShareScreen() {
     );
   }, [property, selection, t, account, access]);
   if (!property || !selection) return <View style={[styles.center, { backgroundColor: colors.background }]}><Text style={{ color: colors.foreground }}>{error || t('edit.loading')}</Text></View>;
-  const shareDetails = getPropertyShareDetails(property);
+  const shareDetails = studio ? propertyMessageSelectableDetails(property) : getPropertyShareDetails(property);
   const openRecipientPicker = () => {
     setRecipientQuery('');
     setRecipientError(false);
@@ -290,38 +296,34 @@ export default function PropertyShareScreen() {
     ['disclosePaci', t('enrich.paci'), !!property.locationEnrichment?.paciNumber],
     ['discloseMapsLink', t('enrich.maps_link'), !!property.locationEnrichment?.mapsLink],
   ] as const;
-  return <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+  return <VisualThemeContext.Provider value={studio ? "pilot2" : baseColors.pilot2 ? "pilot2" : "classic"}><View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
     <View style={[styles.header, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}><TouchableOpacity onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('capture.back')} testID="share-back" style={navigationButtonStyle}><Text style={[navigationButtonTextStyle, { fontFamily: fonts.semiBold }]}>{t('capture.back')}</Text></TouchableOpacity><Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' }}>{t('detail.share')}</Text><HomeButton /></View>
     <KeyboardAwareScrollViewCompat contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
       {!noticeId && !recipientId ? <Action
         label={recipient ? recipient.name : language === 'ar' ? 'اختيار مستلم' : 'Choose recipient'}
         icon="user" onPress={openRecipientPicker} disabled={sharing} testID="share-recipient" />
         : recipient ? <AssistantText bold>{recipient.name}</AssistantText> : null}
-      {recipient ? <AssistantText muted>{language === 'ar'
-        ? 'اختار نفس المستلم عند فتح تطبيق المشاركة.'
-        : 'Choose the same recipient in the sharing app.'}</AssistantText> : null}
       {recipient?.classifications.includes('broker') && shareFormat === 'message'
         && !isPropertyDownloadUrl(process.env.EXPO_PUBLIC_VIEWSTATE_DOWNLOAD_URL)
         ? <AssistantText muted>{language === 'ar' ? 'رابط تحميل ViewState غير متاح حاليًا.' : 'The ViewState download link is currently unavailable.'}</AssistantText> : null}
-      <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16, gap: 8 }}>
-      <Text style={[styles.heading, { color: colors.foreground, fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' }]}>{t('share.preview')}</Text>
-      <Text selectable testID="share-preview" style={[styles.preview, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border, textAlign: isRTL ? 'right' : 'left', writingDirection: isRTL ? 'rtl' : 'ltr' }]}>{preview?.text || (previewResult.failed ? t('share.preview_unavailable') : t('share.select_content'))}</Text>
+      <View style={studio ? { gap: 8 } : { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16, gap: 8 }}>
+      {!studio ? <Text style={[styles.heading, { color: colors.foreground, fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' }]}>{t('share.preview')}</Text> : null}
+      {studio ? <StudioShareCard text={preview?.text || (previewResult.failed ? t('share.preview_unavailable') : t('share.select_content'))} /> : <Text selectable testID="share-preview" style={[styles.preview, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border, textAlign: isRTL ? 'right' : 'left', writingDirection: isRTL ? 'rtl' : 'ltr' }]}>{preview?.text || (previewResult.failed ? t('share.preview_unavailable') : t('share.select_content'))}</Text>}
         {selectedAttachments.length ? <View testID="share-preview-attachments" style={styles.selectedAttachments}>
           <Text style={{ color: colors.mutedForeground, textAlign: isRTL ? 'right' : 'left', writingDirection: isRTL ? 'rtl' : 'ltr' }}>{shareT('share.attachments_selected').replace('{count}', toEnglishDigits(String(selectedAttachments.length)))}</Text>
           {selectedAttachments.map(item => <Text key={item.id} style={{ color: colors.foreground, textAlign: isRTL ? 'right' : 'left', writingDirection: 'ltr' }}>{toEnglishDigits(item.originalName)}</Text>)}
         </View> : null}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {!studio ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Action label="ViewState" icon="file-text" tone={shareFormat === 'viewstate' ? 'primary' : 'secondary'} onPress={() => setShareFormat('viewstate')} disabled={sharing} testID="share-viewstate-card" />
         <Action label={language === 'ar' ? 'تطبيقات الهاتف' : 'Phone apps'} icon="share-2" tone={shareFormat === 'message' ? 'primary' : 'secondary'} onPress={() => setShareFormat('message')} disabled={sharing} testID="share-phone-apps" />
-      </View>
-      <Text style={{ color: colors.mutedForeground, fontFamily: fonts.regular }}>{shareFormat === 'viewstate' ? (language === 'ar' ? 'بطاقة نصية باسم ViewState، ترسلها بالتطبيق الذي تختاره.' : 'A ViewState text card, sent through the app you choose.') : (language === 'ar' ? 'قائمة المشاركة تعرض التطبيقات المتوافقة المثبتة على هاتفك.' : 'The share sheet shows compatible apps installed on your phone.')}</Text>
-
-      <Text style={[styles.note, { color: colors.mutedForeground, fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' }]}>{t('share.sensitive_off')}</Text>
+      </View> : null}
+      <Button title={language === 'ar' ? 'خيارات المشاركة' : 'Sharing options'} variant="outline" testID="share-options" onPress={() => setOptionsOpen(!optionsOpen)} />
+      {optionsOpen ? <>
       <Text style={[styles.heading, { color: colors.foreground, fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' }]}>{t('share.normal_fields')}</Text>
       {account || guest ? <CheckRow disabled={sharing} checked={includeMyDetails} title={language === 'ar' ? 'إظهار بيانات التواصل الخاصة بي' : 'Include my contact details'} subtitle={account ? account.profile.display_name + ' • ' + account.profile.phone : guest?.identity.name} onPress={() => setIncludeMyDetails(v => !v)} testID="share-my-contact" isRTL={isRTL} colors={colors} fonts={fonts} /> : null}
       {PROPERTY_SHARE_NORMAL_FIELDS.map(field => <CheckRow disabled={sharing} key={field} checked={selection.normalFields.includes(field)} title={normalLabel(field)} onPress={() => toggleNormal(field)} testID={`share-normal-${field}`} isRTL={isRTL} colors={colors} fonts={fonts} />)}
-      {shareFormat === 'message' && selection.normalFields.includes('type_details') && shareDetails.map(({ field }) => (
+      {(shareFormat === 'message' || studio) && selection.normalFields.includes('type_details') && shareDetails.map(({ field }) => (
         <CheckRow disabled={sharing} key={field} checked={!excludedDetails.includes(field)}
           title={propertyDetailLabels[field]?.[language === 'ar' ? 1 : 0] ?? field}
           onPress={() => setExcludedDetails(current => current.includes(field)
@@ -337,10 +339,14 @@ export default function PropertyShareScreen() {
            <Button title={shareT('share.whatsapp')} testID="share-whatsapp" disabled={!hasShareableContent || sharing || !matchReady} variant="whatsapp" onPress={() => { if (!preview || !hasShareableContent || sharing) return; if (preview.attachmentIds.length) { setError(shareT('share.attachments_system_only')); return; } setError(''); void openAndroidPropertyShareCompose(preview.text).catch(() => setError(shareT('share.whatsapp_unavailable'))); }} />
         </> : null}
 
+      </> : null}
       {error ? <Text accessibilityRole="alert" style={{ color: colors.destructive }}>{error}</Text> : null}
     </KeyboardAwareScrollViewCompat>
     <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16), borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.background }}>
-        <Button title={Platform.OS === 'android' ? shareT('share.system_share') : t('share.send')} testID="share-send" disabled={!hasShareableContent || sharing || !matchReady} loading={sharing} onPress={() => void runShare()} />
+        <View style={{ direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', gap: 12 }}>
+          <Button style={{ flex: 1 }} title={Platform.OS === 'android' || studio ? shareT('share.system_share') : t('share.send')} testID="share-send" disabled={!hasShareableContent || sharing || !matchReady} loading={sharing} onPress={() => void runShare()} />
+          {studio ? <Button style={{ flex: 1 }} title={shareFormat === 'viewstate' ? 'ViewState ✓' : 'ViewState'} variant="outline" testID="share-viewstate-card" disabled={sharing} onPress={() => setShareFormat(current => current === 'viewstate' ? 'message' : 'viewstate')} /> : null}
+        </View>
     </View>
     {recipientPicker && <AssistantSheet title={language === 'ar' ? 'اختيار مستلم' : 'Choose recipient'} onClose={() => setRecipientPicker(false)}>
       <AssistantField label={language === 'ar' ? 'البحث بالاسم أو الرقم' : 'Search by name or number'}
@@ -364,6 +370,6 @@ export default function PropertyShareScreen() {
       }} />
       <Action label={language === 'ar' ? 'لاحقًا' : 'Later'} tone="quiet" onPress={() => setFollowupPrompt(false)} />
     </AssistantSheet>}
-  </View>;
+  </View></VisualThemeContext.Provider>;
 }
 const styles = StyleSheet.create({ container: { flex: 1 }, center: { flex: 1, alignItems: 'center', justifyContent: 'center' }, header: { minHeight: 56, justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18 }, content: { padding: 18, gap: 12, width: '100%', maxWidth: 760, alignSelf: 'center' }, heading: { fontSize: 17, marginTop: 10 }, note: { lineHeight: 19 }, row: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, alignItems: 'center', gap: 10 }, checkIndicator: { width: 22, height: 22, borderWidth: 1, borderRadius: 5, alignItems: 'center', justifyContent: 'center' }, rowLabel: { flex: 1 }, rowSubtitle: { marginTop: 2 }, preview: { paddingVertical: 8, minHeight: 90, lineHeight: 24 }, selectedAttachments: { gap: 3 } });

@@ -433,18 +433,7 @@ export default function ImportInbox() {
               )}
               style={[style, { minHeight: 150, textAlignVertical: "top" }]}
             />
-            <Text
-              style={{
-                color: n.muted,
-                fontFamily: fonts.regular,
-                textAlign: isRTL ? "right" : "left",
-              }}
-            >
-              {copy(
-                "الرسالة الأصلية خاصة ولا تدخل في وصف المشاركة. يعمل الاستيراد والحفظ بدون إنترنت.",
-                "Original messages stay private and out of shared descriptions. Import and saving work offline.",
-              )}
-            </Text>
+
             {files.map((f) => (
               <Text key={f.id} selectable style={{ color: n.ink }}>
                 {f.originalName}

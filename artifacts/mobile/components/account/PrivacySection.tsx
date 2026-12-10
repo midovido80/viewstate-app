@@ -159,7 +159,16 @@ export function PrivacySection() {
   const { L } = useL();
   const [preview, setPreview] = useState(false);
   return (
-    <AccountScreen title={L("خصوصية", "Privacy")}>
+    <AccountScreen title={L("الخصوصية والأمان", "Privacy & security")}>
+      <Card>
+        <SectionLabel>{L("بياناتك ومشاركتها", "Your data and sharing")}</SectionLabel>
+        <Note>{L("عند مشاركة عقار أو معايير طلب، لا تُرسل هوية المالك أو العميل وبيانات تواصله تلقائيًا. تختار بيانات التواصل والمصدر والموقع الدقيق والمرفقات من شاشة المشاركة. الملاحظات الخاصة لا تُشارك.", "Sharing a property or request criteria does not automatically include the owner’s or client’s identity and contact details. Choose contacts, source, precise location and attachments on the sharing screen. Private notes are never shared.")}</Note>
+        <Note>{L("تُقرأ أسماء جهات الاتصال وأرقامها عند فتح سجل الهاتف، ولا تُحفظ قبل المراجعة والتأكيد. يمكنك الإضافة يدويًا أو لصق رابط الموقع دون منح أذونات الهاتف أو الموقع.", "Contact names and numbers are read when you open phone contacts and saved only after review and confirmation. Manual entry and pasted location links remain available without contacts or location permission.")}</Note>
+        <Note>{L("المشاركة عبر النظام تفتح التطبيقات المتوافقة المثبتة على هاتفك. اختر المستلم داخل تطبيق المشاركة؛ اختيار مستلم في ViewState لا يرسل الرسالة إليه تلقائيًا.", "System sharing opens compatible apps on your phone. Choose the recipient in that app; selecting someone in ViewState does not send the message automatically.")}</Note>
+        <Note>{L("في دائرة الثقة، تُشارك المواصفات العامة ويظهر اسمك ومكتبك ورقم تواصلك للأعضاء. تبقى هوية العميل وبيانات المالك والملاحظات الخاصة محجوبة، حتى عند طلب التعاون. الرسالة الأصلية المستوردة خاصة ولا تدخل في وصف المشاركة.", "In a trust circle, public specifications and your name, company and contact number are visible to members. Client identity, owner details and private notes remain hidden, including during cooperation requests. Imported original messages are private and excluded from shared descriptions.")}</Note>
+        <Note>{L("الدخول إلى الحساب يتم عبر Google. بيانات الضيف تبقى على الجهاز دون إرسال الاسم أو الهاتف إلى الإنترنت، وليست نسخة احتياطية سحابية؛ حذف التطبيق أو بيانات المتصفح قد يفقدها، ويستطيع مستخدم الجهاز فتح مساحة الضيف.", "Account sign-in uses Google. Guest data remains on this device; guest name and phone are not sent online. It is not a cloud backup: uninstalling or clearing browser data may lose it, and anyone using the device can open the guest workspace.")}</Note>
+        <Note>{L("دعوات الدائرة تستخدم الأرقام المختارة للوصول إلى الحساب. قراءة سجل الهاتف لا تستورد الأشخاص ولا ترفع السجل إلى الخادم. يوافق الزميل على مشاركة اسمه وبريده قبل مراجعة عضويته، ومعالجة الدعوة لا تؤكد وصولها. مشاركة العقار داخل الدائرة لا تشمل الصور أو العنوان الدقيق.", "Circle invitations use selected numbers to find accounts. Reading phone contacts does not import people or upload the address book. Your colleague agrees to share their name and email before membership review; processing does not confirm delivery. Circle property sharing excludes photos and precise addresses.")}</Note>
+      </Card>
       <Card>
         <Row
           first
