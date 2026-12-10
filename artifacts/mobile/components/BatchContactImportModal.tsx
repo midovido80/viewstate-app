@@ -68,6 +68,7 @@ export function BatchContactImportModal({
   onClose,
   onImported,
   onSaveDrafts,
+  singleSelection = false,
 }: {
   visible: boolean;
   classifications: readonly PersonClassification[];
@@ -76,6 +77,7 @@ export function BatchContactImportModal({
   onSaveDrafts?: (
     entries: readonly ReviewedContactImportEntry[],
   ) => Promise<void>;
+  singleSelection?: boolean;
 }) {
   const { store } = useUserData();
   const colors = useColors();
@@ -196,7 +198,7 @@ export function BatchContactImportModal({
       const onlyPhone =
         candidate.phones.length === 1 ? candidate.phones[0] : undefined;
       return {
-        ...current,
+        ...(singleSelection ? {} : current),
         [candidate.key]: {
           candidate,
           phoneKey: onlyPhone?.key,

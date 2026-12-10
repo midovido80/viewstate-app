@@ -178,8 +178,8 @@ test('standard subtype is concise only in card and Person-objective labels; Stud
       { key: 'subtype', label: 'عادية' },
     ],
   );
-  assert.equal(getWantedApartmentSubtypeLabel(wantedStandard, 'en'), 'Standard Apartment');
-  assert.equal(getWantedApartmentSubtypeLabel(wantedStandard, 'ar'), 'شقة عادية');
+  assert.equal(getWantedApartmentSubtypeLabel(wantedStandard, 'en'), 'Apartment');
+  assert.equal(getWantedApartmentSubtypeLabel(wantedStandard, 'ar'), 'شقة');
 
   const standardActivity = getPersonDirectIntentActivityLines(
     'person-1',

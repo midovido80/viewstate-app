@@ -96,7 +96,7 @@ export const PROPERTY_DEMO_CATALOG: readonly DemoCategoryDefinition[] = [
   },
   {
     id: 'studio_apartment', canonicalType: 'apartment', transaction: 'rent',
-    label: ['Studio apartment', 'شقة استوديو'], subtitle: ['Compact studio residence', 'سكن استوديو'],
+    label: ['Studio', 'استوديو'], subtitle: ['Compact studio residence', 'سكن استوديو'],
     numericFields: [field('bathroomCount', 'Bathrooms', 'الحمامات'), field('floorNumber', 'Floor number', 'رقم الطابق')],
     choices: [{ id: 'furnishing', label: ['Furnishing', 'الفرش'], options: [option('furnished', 'Furnished', 'مفروشة'), option('unfurnished', 'Unfurnished', 'غير مفروشة'), option('semi_furnished', 'Semi-furnished', 'مفروشة جزئياً')] }],
     features: features([['balcony', 'Balcony', 'بلكونة'], ['pool', 'Pool', 'مسبح'], ['parking', 'Parking', 'موقف سيارة'], ['elevator', 'Elevator', 'مصعد']]),

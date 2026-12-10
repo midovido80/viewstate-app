@@ -222,7 +222,7 @@ export function AssistantSheet({
   bottom?: boolean;
   animationType?: "none" | "slide";
 }) {
-  const insets = useScreenInsets(),
+  const insets = useScreenInsets("modal"),
     { row, fonts, align } = useAssistantUI();
   return (
     <Modal
@@ -230,6 +230,7 @@ export function AssistantSheet({
       transparent
       animationType={animationType}
       statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={busy ? () => undefined : onClose}
     >
       <KeyboardAvoidingView
@@ -242,7 +243,12 @@ export function AssistantSheet({
         }
         style={[
           s.backdrop,
-          { paddingTop: insets.top, paddingBottom: insets.bottom },
+          {
+            paddingTop: insets.top,
+            paddingBottom: insets.bottom,
+            paddingLeft: Math.max(16, insets.left),
+            paddingRight: Math.max(16, insets.right),
+          },
           bottom && { justifyContent: "flex-end" },
         ]}
       >

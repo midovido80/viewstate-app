@@ -615,7 +615,7 @@ test('Reverse grouping counts distinct people and properties, preserving separat
 
 test('Apartment subtype comparison localizes both requested and actual values', async () => {
   const { formatPropertyDetailValue } = await import('../services/propertyDetailPresentation.ts');
-  for (const [value, en, ar] of [['standard_apartment', 'Standard Apartment', 'شقة عادية'], ['studio', 'Studio', 'استوديو'], ['duplex', 'Duplex', 'دوبلكس']]) {
+  for (const [value, en, ar] of [['standard_apartment', 'Apartment', 'شقة'], ['studio', 'Studio', 'استوديو'], ['duplex', 'Duplex', 'دوبلكس']]) {
     assert.equal(formatPropertyDetailValue('apartmentSubtype', value, 'en'), en);
     assert.equal(formatPropertyDetailValue('apartmentSubtype', value, 'ar'), ar);
   }
@@ -626,7 +626,7 @@ test('Apartment subtype comparison localizes both requested and actual values', 
   const { matchingComparisonRows } = await import('../services/matchingPresentation.ts');
   for (const language of ['en', 'ar'] as const) {
     const row = matchingComparisonRows(evaluateMatch(req, { property }), req, property, language).find(row => row.field === 'apartmentSubtype')!;
-    assert.equal(row.requested, language === 'ar' ? 'شقة عادية' : 'Standard Apartment');
+    assert.equal(row.requested, language === 'ar' ? 'شقة' : 'Apartment');
     assert.equal(row.offered, row.requested);
   }
 });

@@ -1,4 +1,4 @@
-import { navigateHome } from '@/services/homeNavigation';
+import { navigateHome } from "@/services/homeNavigation";
 import { checkboxRequirementServices } from "@/services/checkboxRequirementServices";
 import { VisualThemeContext } from "@/contexts/VisualThemeContext";
 import { Text } from "@/components/AppText";
@@ -2171,7 +2171,11 @@ function RequirementForm() {
         { backgroundColor: colors.background, paddingTop: 0 },
       ]}
     >
-      <WorkspaceHeader onBack={formBack} homeDisabled={saving || !!uncertainRequirement.current} onHome={() => formExit(() => navigateHome(router))} />
+      <WorkspaceHeader
+        onBack={formBack}
+        homeDisabled={saving || !!uncertainRequirement.current}
+        onHome={() => formExit(() => navigateHome(router))}
+      />
       <View
         style={[
           styles.header,
@@ -2306,6 +2310,7 @@ function RequirementForm() {
             style={{ flex: 1, minHeight: 0 }}
           >
             <KeyboardAwareScrollViewCompat
+              key={`${routeRequirementId}:${step}`}
               ref={requiredForm.scrollRef}
               onScroll={requiredForm.onScroll}
               scrollEventThrottle={16}
@@ -2632,8 +2637,15 @@ function RequirementForm() {
                   >
                     {t("requirements.areas")}
                   </Text>
-                  <RequirementAreaFields mode={areaMode} selectedIds={areas} onChange={(mode,ids)=>{setAreaMode(mode);setAreas(ids);}} />
-</RequiredField>
+                  <RequirementAreaFields
+                    mode={areaMode}
+                    selectedIds={areas}
+                    onChange={(mode, ids) => {
+                      setAreaMode(mode);
+                      setAreas(ids);
+                    }}
+                  />
+                </RequiredField>
               )}
               {step === 3 && (
                 <View testID="requirement-core-step">
@@ -2897,17 +2909,18 @@ function RequirementForm() {
                         </ChoiceGrid>
                       </>
                     )}
-                    {kitchensApply(propertyType, floorUse ?? propertyUse) && (
-                      <KitchenFields
-                        scopeKey={`requirement:${propertyType}:kitchens`}
-                        value={kitchens}
-                        onChange={setKitchens}
-                        commercial={needsSize}
-                        onInvalidChange={(invalid) =>
-                          setKitchenDraftInvalid(invalid)
-                        }
-                      />
-                    )}
+                    {needsSize &&
+                      kitchensApply(propertyType, floorUse ?? propertyUse) && (
+                        <KitchenFields
+                          scopeKey={`requirement:${propertyType}:kitchens`}
+                          value={kitchens}
+                          onChange={setKitchens}
+                          commercial={needsSize}
+                          onInvalidChange={(invalid) =>
+                            setKitchenDraftInvalid(invalid)
+                          }
+                        />
+                      )}
                   </RequestSection>
                   {showPreferredAmenities && (
                     <View
@@ -3171,8 +3184,15 @@ function RequirementForm() {
                         >
                           {t("requirements.areas")}
                         </Text>
-                        <RequirementAreaFields mode={areaMode} selectedIds={areas} onChange={(mode,ids)=>{setAreaMode(mode);setAreas(ids);}} />
-</RequiredField>
+                        <RequirementAreaFields
+                          mode={areaMode}
+                          selectedIds={areas}
+                          onChange={(mode, ids) => {
+                            setAreaMode(mode);
+                            setAreas(ids);
+                          }}
+                        />
+                      </RequiredField>
                     }
                   </RequestSection>
                   <RequestSection

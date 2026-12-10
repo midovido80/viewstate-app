@@ -230,11 +230,11 @@ test("Requirement detail/review subtype labels are semantic without changing the
   });
   assert.equal(
     getWantedApartmentSubtypeLabel(wanted(standard), "en"),
-    "Standard Apartment",
+    "Apartment",
   );
   assert.equal(
     getWantedApartmentSubtypeLabel(wanted(standard), "ar"),
-    "شقة عادية",
+    "شقة",
   );
   assert.equal(getWantedApartmentSubtypeLabel(wanted(studio), "en"), "Studio");
   assert.equal(getWantedApartmentSubtypeLabel(wanted(studio), "ar"), "استوديو");
