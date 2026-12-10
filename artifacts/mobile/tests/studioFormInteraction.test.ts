@@ -19,7 +19,7 @@ test('STRUCTURAL: optional Wanted identity precedes criteria and pinned routing 
   assert.match(studio, /result\.filter\(person => canOwnPropertyRequirement\(person\)\)/);
   assert.match(form, /\{mode === 'wanted' && \(seekerParam \|\| editing\) \? renderPersonSelector\(\) : null\}/);
   assert.doesNotMatch(form, /mode === 'wanted' && !wantedIdentityReady \? null :/);
-  assert.match(form, /STUDIO_FORM_FIELD_ORDER\[mode\]\.filter\(fieldId => !\['parking','kitchen','nearbyServices'\]\.includes\(fieldId\)\)\.map\(fieldId => renderCatalogField\(fieldId\)\)/);
+  assert.match(form, /STUDIO_FORM_FIELD_ORDER\[mode\]\.filter\(fieldId => !\['parking','nearbyServices'\]\.includes\(fieldId\)\)\.map\(fieldId => renderCatalogField\(fieldId\)\)/);
   assert.ok(
     form.indexOf('renderPersonSelector()') < form.indexOf('STUDIO_FORM_FIELD_ORDER'),
     'the eligible identity selector must precede every Wanted criterion',

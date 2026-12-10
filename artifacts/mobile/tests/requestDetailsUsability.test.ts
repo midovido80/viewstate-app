@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import ts from "typescript";
 import { screenInsets } from "../services/screenInsets";
 import { kitchensApply } from "@workspace/property-domain";
+import { STUDIO_FORM_FIELD_ORDER } from "../services/studioCatalog";
 
 test("modal controls clear device edges even when the toolbar or sync banner consumed the screen top", async () => {
   const source = await readFile(
@@ -200,4 +201,22 @@ test("a phone contact fills the owner form for review before saving and linking 
   await assert.rejects(fill([contact, contact]), /اختر شخصًا واحدًا/);
   assert.match(source, /linkRequirementToSeeker/);
   assert.match(source, /requirementId: returnRequirementId/);
+});
+
+test("the Wanted Studio form renders its existing kitchen preference", async () => {
+  const source = await readFile("app/capture/studio.tsx", "utf8");
+  const { node, file } = findNode(
+    source,
+    (n) =>
+      ts.isCallExpression(n) &&
+      n.expression.getText() === "STUDIO_FORM_FIELD_ORDER[mode].filter" &&
+      n.arguments[0].getText().includes("['parking'"),
+  );
+  const filter = new Function(
+    `return (${(node as ts.CallExpression).arguments[0].getText(file)});`,
+  )();
+  const fields = STUDIO_FORM_FIELD_ORDER.wanted.filter(filter);
+  assert.ok(fields.includes("kitchen"));
+  assert.ok(fields.includes("hall"));
+  assert.ok(!fields.includes("mapsLink"));
 });
