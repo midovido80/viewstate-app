@@ -142,7 +142,6 @@ test('standard subtype is concise only in card and Person-objective labels; Stud
     [
       { key: 'intent', label: 'Offered for Sale' },
       { key: 'type', label: 'Apartment' },
-      { key: 'subtype', label: 'Standard' },
     ],
   );
   assert.deepEqual(
@@ -150,7 +149,6 @@ test('standard subtype is concise only in card and Person-objective labels; Stud
     [
       { key: 'intent', label: 'Purchase Request' },
       { key: 'type', label: 'Apartment' },
-      { key: 'subtype', label: 'Standard' },
     ],
   );
   assert.deepEqual(
@@ -162,10 +160,9 @@ test('standard subtype is concise only in card and Person-objective labels; Stud
     [
       { key: 'intent', label: 'معروض للبيع' },
       { key: 'type', label: 'شقة' },
-      { key: 'subtype', label: 'عادية' },
     ],
   );
-  assert.equal(getRequirementCardSummary(wantedStandard, arabicFormatters).subtypeLabel, 'عادية');
+  assert.equal(getRequirementCardSummary(wantedStandard, arabicFormatters).subtypeLabel, undefined);
   assert.deepEqual(
     projectRecordCardBadges(
       projectRequirementIntent(wantedStandard, 'ar'),
@@ -175,7 +172,6 @@ test('standard subtype is concise only in card and Person-objective labels; Stud
     [
       { key: 'intent', label: 'طلب شراء' },
       { key: 'type', label: 'شقة' },
-      { key: 'subtype', label: 'عادية' },
     ],
   );
   assert.equal(getWantedApartmentSubtypeLabel(wantedStandard, 'en'), 'Apartment');
@@ -189,8 +185,8 @@ test('standard subtype is concise only in card and Person-objective labels; Stud
     [],
     formatters,
   );
-  sourceMatch(standardActivity.find(line => line.kind === 'request')?.label ?? '', /^Purchase Request · Apartment · Standard/);
-  sourceMatch(standardActivity.find(line => line.kind === 'offer')?.label ?? '', /^Offered for Sale · Apartment · Standard/);
+  sourceMatch(standardActivity.find(line => line.kind === 'request')?.label ?? '', /^Purchase Request · Apartment/);
+  sourceMatch(standardActivity.find(line => line.kind === 'offer')?.label ?? '', /^Offered for Sale · Apartment/);
 
   const studioSummary = getPropertyCardSummary(apartmentProperty('studio'), formatters);
   assert.deepEqual(

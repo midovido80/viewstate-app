@@ -253,3 +253,109 @@ test("the production Studio save projection retains with-kitchen and without-kit
     assert.equal(readStudioRequirement(requirement).kitchen, kitchen);
   }
 });
+
+test("Studio save exits through draft protection without stepping back from review", async () => {
+  const studio = await readFile("app/capture/studio.tsx", "utf8");
+  const hook = await readFile("hooks/useDraftBack.ts", "utf8");
+  const navigation = findNode(
+    studio,
+    (n) =>
+      ts.isPropertyAssignment(n) &&
+      n.name.getText() === "navigate" &&
+      n.getText().includes("/requirement/view/"),
+  );
+  const leaving = findNode(
+    hook,
+    (n) => ts.isVariableDeclaration(n) && n.name.getText() === "leave",
+  );
+  const exiting = findNode(
+    hook,
+    (n) => ts.isPropertyAssignment(n) && n.name.getText() === "exit",
+  );
+  const compile = (expression: string, names: string[], values: unknown[]) =>
+    new Function(
+      ...names,
+      ts.transpileModule(`return (${expression});`, {
+        compilerOptions: { target: ts.ScriptTarget.ES2022 },
+      }).outputText,
+    )(...values);
+  let steps = 0,
+    persisted = 0,
+    permitted = false;
+  const pending: { current: (() => void) | null } = { current: null };
+  const router = {
+    replace: (target: unknown) => {
+      destination = target;
+    },
+  };
+  let destination: unknown;
+  const leaveExpression = (
+    (leaving.node as ts.VariableDeclaration).initializer as ts.CallExpression
+  ).arguments[0].getText(leaving.file);
+  const leave = compile(
+    leaveExpression,
+    [
+      "flight",
+      "pending",
+      "latest",
+      "active",
+      "router",
+      "setPermitted",
+      "Alert",
+    ],
+    [
+      { current: false },
+      pending,
+      {
+        current: {
+          completed: () => false,
+          step: () => {
+            steps++;
+            return true;
+          },
+          persist: async () => {
+            persisted++;
+            return true;
+          },
+        },
+      },
+      { current: true },
+      router,
+      (value: boolean) => {
+        permitted = value;
+      },
+      { alert: () => assert.fail("Unexpected persistence failure") },
+    ],
+  );
+  let completion: Promise<void> | undefined;
+  const exit = compile(
+    (exiting.node as ts.PropertyAssignment).initializer.getText(exiting.file),
+    ["leave"],
+    [
+      (...args: unknown[]) => {
+        completion = leave(...args);
+        return completion;
+      },
+    ],
+  );
+  const navigate = compile(
+    (navigation.node as ts.PropertyAssignment).initializer.getText(
+      navigation.file,
+    ),
+    ["studioExit", "router", "candidate", "editing", "ownerId"],
+    [exit, router, { id: "original-studio-request" }, false, undefined],
+  );
+  navigate();
+  assert.ok(completion, "Save must use the explicit draft exit");
+  await completion;
+  assert.equal(steps, 0);
+  assert.equal(persisted, 1);
+  assert.equal(permitted, true);
+  assert.equal(destination, undefined);
+  assert.ok(pending.current);
+  pending.current();
+  assert.deepEqual(destination, {
+    pathname: "/requirement/view/[requirementId]",
+    params: { requirementId: "original-studio-request", postSave: "1" },
+  });
+});

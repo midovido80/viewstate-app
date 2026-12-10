@@ -826,13 +826,13 @@ function StudioCaptureForm() {
           candidate,
           baseline: baselineRequirement,
           store,
-          navigate: () => router.replace({
+          navigate: () => studioExit(() => router.replace({
             pathname: '/requirement/view/[requirementId]',
             params: {
               requirementId: candidate.id,
               ...(!editing && !ownerId ? { postSave: '1' } : {}),
             },
-          } as never),
+          } as never)),
         });
         if (result.status === 'saved') {
           committedRequirement.current = null;
@@ -913,13 +913,13 @@ function StudioCaptureForm() {
     flight.current = true;
     setSaving(true);
     try {
-      const navigate = () => router.replace({
+      const navigate = () => studioExit(() => router.replace({
         pathname: '/requirement/view/[requirementId]',
         params: {
           requirementId: candidate.id,
           ...(!editing && !candidate.seekerId ? { postSave: '1' } : {}),
         },
-      } as never);
+      } as never));
       const wasUncertain = !!uncertainRequirement.current;
       const outcome = wasUncertain
         ? await verifyUncertainRequirementWrite({ candidate, store, navigate })
@@ -1607,7 +1607,7 @@ function StudioCaptureForm() {
                   } as never)}
                   testID="studio-view-saved-property"
                 />
-                <Button title={language === 'ar' ? 'الرئيسية' : 'Home'} onPress={() => router.replace('/' as never)} testID="studio-home" />
+                <Button title={language === 'ar' ? 'الرئيسية' : 'Home'} onPress={() => studioExit(() => router.replace('/' as never))} testID="studio-home" />
               </View>
             ) : null}
             {savedRequirement ? (
@@ -1615,26 +1615,26 @@ function StudioCaptureForm() {
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                 <Button
                   title={language === 'ar' ? 'صاحب الطلب' : 'Request owner'}
-                  onPress={() => router.replace({
+                  onPress={() => studioExit(() => router.replace({
                     pathname: '/person/new',
                     params: { returnRequirementId: savedRequirement.id },
-                  } as never)}
+                  } as never))}
                   testID="studio-add-person-and-link"
                   variant="outline"
                   style={{ flex: 1 }}
                 />
                 <Button
                   title={language === 'ar' ? 'تخطي' : 'Skip'}
-                  onPress={() => router.replace({
+                  onPress={() => studioExit(() => router.replace({
                     pathname: '/requirement/view/[requirementId]',
                     params: { requirementId: savedRequirement.id },
-                  } as never)}
+                  } as never))}
                   testID="studio-link-later"
                   variant="outline"
                   style={{ flex: 1 }}
                 />
                 </View>
-                <Button title={language === 'ar' ? 'الرئيسية' : 'Home'} onPress={() => router.replace('/' as never)} testID="studio-home" />
+                <Button title={language === 'ar' ? 'الرئيسية' : 'Home'} onPress={() => studioExit(() => router.replace('/' as never))} testID="studio-home" />
               </View>
             ) : null}
             {propertyRecovery ? (
