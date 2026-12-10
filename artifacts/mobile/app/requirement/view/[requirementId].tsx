@@ -328,7 +328,9 @@ export default function RequirementDetailsScreen() {
             </View>
           ) : null}
           <View style={styles.linkRow}>
-            <Button title={caption('Delete request', 'حذف الطلب')} variant="outline" style={{ flex: 1 }} testID="requirement-delete-action" disabled={deleting||linkBusy} onPress={()=>{setDeleteError('');setDeleteOpen(true);}}/>
+            <View style={{ flex: 1 }}>
+              <Button title={caption('Delete request', 'حذف الطلب')} variant="outline" testID="requirement-delete-action" disabled={deleting||linkBusy} onPress={()=>{setDeleteError('');setDeleteOpen(true);}}/>
+            </View>
             <View style={{ flex: 1 }} />
           </View>
           <CircleRequirementAction key={record.id} requirement={record} unconfirmedCircle={params.unconfirmedCircle} />
