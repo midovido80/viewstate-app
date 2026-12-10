@@ -165,20 +165,3 @@ export function RequiredField({
     </View>
   );
 }
-export function RequiredFormHint() {
-  const { language, isRTL } = useI18n();
-  return (
-    <Text
-      style={{
-        color: "#64748B",
-        marginBottom: 10,
-        textAlign: isRTL ? "right" : "left",
-      }}
-    >
-      <RequiredStar />{" "}
-      {language === "ar"
-        ? "حقول مطلوبة لاستكمال التفاصيل"
-        : "Required to complete details"}
-    </Text>
-  );
-}

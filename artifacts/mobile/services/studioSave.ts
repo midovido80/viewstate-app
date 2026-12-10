@@ -213,6 +213,9 @@ export function prepareStudioPropertyEditCandidate(
     'occupancy', 'bathroomCount', 'floorNumber', 'hasKitchen', 'hasHall', 'hasParking',
     'hasBalcony', 'hasElevator', 'hasSecurityGuard', 'hasCentralAC', 'hasSplitAC', 'hasSharedPool', 'hasSharedGym', 'hasSeaView',
   ]) delete details[key];
+  if (candidate.typeDetails?.propertyType === 'apartment'
+    && candidate.typeDetails.hasKitchen !== undefined
+    && candidate.typeDetails.kitchens === undefined) delete details.kitchens;
   for (const [key, value] of Object.entries(candidate.typeDetails ?? {})) {
     if (
       key === 'propertyType'

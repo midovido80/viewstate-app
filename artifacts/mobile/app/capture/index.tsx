@@ -23,7 +23,7 @@ import { useUserData } from "@/contexts/UserDataContext";
 import {
   RequiredField,
   RequiredFormProvider,
-  RequiredFormHint,
+
   useRequiredForm,
 } from "@/components/RequiredForm";
 import { propertyCompletionFields } from "@/services/requiredMatchingFields";
@@ -89,7 +89,7 @@ import {
   LocationAttachmentCard,
   LocationAttachmentRow,
   LocationAttachmentButton,
-  AttachmentPrivacyNote,
+
   locationLinkInputStyle,
 } from "@/components/LocationAttachmentUI";
 import { KuwaitAreaSelector } from "@/components/KuwaitAreaSelector";
@@ -1718,7 +1718,7 @@ export default function CaptureWorkflow() {
                           )
                         : ""}
                     </Text>
-                    <RequiredFormHint />
+
                     <PropertyAreaBlockRow
                       area={
                         <RequiredField id="locationAreaId">
@@ -2361,7 +2361,7 @@ export default function CaptureWorkflow() {
                             </TouchableOpacity>
                           </View>
                         ))}
-                        <AttachmentPrivacyNote />
+
                       </LocationAttachmentCard>
                     </>
                   )}

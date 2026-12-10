@@ -5,18 +5,25 @@ import { ImportCancelActions } from '@/components/ImportCancelActions';
 import { withActiveImport } from '@/services/importLifecycle';
 import { canOwnPropertyRequirement } from '@/services/people';
 import { importedSessionIdentity } from '@/services/importFormSessions';
-import { PropertyPageContext, PropertyPageSection, PropertyWizardFooter, PropertyWizardProgress, type PropertyPage } from '@/components/PropertyWizard';
+import { PropertyPageContext, PropertyPageSection, type PropertyPage } from '@/components/PropertyWizard';
 import { useDraftBack, useLocalFormDraft } from '@/hooks/useDraftBack';
 import { matchingTarget } from '@/services/matchingScope';
 import { formatPropertyDetailValue } from '@/services/propertyDetailPresentation';
-import { KitchenFields } from '@/components/KitchenFields';
+import { StudioFormSection, studioInputStyle } from '@/components/studio/StudioFormSection';
+import { StudioServices } from '@/components/studio/StudioServices';
+import { StudioNearbyServices } from '@/components/studio/StudioNearbyServices';
+import { StudioShareCard } from '@/components/studio/StudioShareCard';
+import { withStudioTransaction } from '@/services/studioServiceSelection';
+import { pilot2Theme } from '@/constants/pilot2Theme';
+import { VisualThemeContext } from '@/contexts/VisualThemeContext';
 import { TextInput } from '@/components/FormField';
 import { useUserData } from '@/contexts/UserDataContext';
-import { RequiredStar, RequiredFormHint } from '@/components/RequiredForm';
+import { RequiredStar } from '@/components/RequiredForm';
 import { readMatchingReturn } from '@/services/matchingReturnSession';
 import { orderPropertyAmenities } from '@/services/propertyAmenityOrder';
 import { OrderedPropertyAmenities } from '@/components/OrderedPropertyAmenities';
-import { PropertyFormCard, propertyFormInputStyle } from '@/components/PropertyFormCard';
+import { PropertyFormCard } from '@/components/PropertyFormCard';
+import { AssistantSheet } from '@/components/assistant/ui';
 import { PropertyReview, PropertyReviewFooter } from '@/components/PropertyReview';
 import { formatPrice, formatRentalCadence, toEnglishDigits } from '@/constants/market';
 import { STUDIO_FEATURES } from '@/services/studioAmenities';
@@ -24,13 +31,14 @@ import { NearbyServicesSelector } from '@/components/NearbyServicesSelector';
 import { DEMO_NEARBY_SERVICES } from '@/services/propertyDemoCatalog';
 import { navigationButtonStyle, navigationButtonTextStyle } from '@/constants/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Image, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, Platform, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as FileSystem from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
 import { useScreenInsets } from '@/hooks/useScreenInsets';
 import { Feather } from '@expo/vector-icons';
-import type { Property, PropertyAttachmentMetadata, SeekerRequirement, Transaction } from '@workspace/property-domain';
+import { buildPropertySharePreview, createPropertyShareSelection, type Property, type PropertyAttachmentMetadata, type SeekerRequirement, type Transaction } from '@workspace/property-domain';
+import { propertyMessageStyle } from '@/services/propertyShareMessage';
 import { Button } from '@/components/Button';
 import { ChoiceTile as ChoiceChip, ChoiceGrid } from '@/components/FormChoices';
 import { KuwaitAreaSelector } from '@/components/KuwaitAreaSelector';
@@ -97,7 +105,7 @@ import {
   type LocalAttachment,
 } from '@/services/attachmentOperations';
 import { openPastedLocationLink, openGoogleMapsQuery, requestCurrentCoordinates } from '@/services/location';
-import { LocationAttachmentCard, LocationAttachmentRow, LocationAttachmentButton, AttachmentPrivacyNote, locationLinkInputStyle } from '@/components/LocationAttachmentUI';
+import { LocationAttachmentCard, LocationAttachmentRow, LocationAttachmentButton, locationLinkInputStyle } from '@/components/LocationAttachmentUI';
 import * as Linking from 'expo-linking';
 import { createPrivacyMetadata } from '@workspace/property-domain';
 import {
@@ -171,7 +179,7 @@ const propertyAttachmentMetadata = (attachment: LocalAttachment): PropertyAttach
 export default function StudioCaptureRoute() {
   const params=useLocalSearchParams<RouteParams>();
   const key=firstParam(params.importId);
-  return <StudioCaptureForm key={key ? `import:${key}` : 'original'} />;
+  return <VisualThemeContext.Provider value={params.mode === 'wanted' || params.editRequirementId ? 'classic' : 'pilot2'}><StudioCaptureForm key={key ? `import:${key}` : 'original'} /></VisualThemeContext.Provider>;
 }
 function StudioCaptureForm() {
   const { store, storage, recovery: { saveStudioPropertyFromPersonSource, retryStudioPropertyRecovery, saveStudioProperty }, media: { createExpoFileStore, createIndexedDbWebAttachmentBlobStore } } = useUserData();
@@ -201,6 +209,8 @@ function StudioCaptureForm() {
     ),
   );
   const [formPage,setFormPage]=useState<PropertyPage>(0);
+  const [cadenceOpen, setCadenceOpen] = useState(false);
+  const [shareDraft, setShareDraft] = useState<string | null>(null);
   const [step, setStep] = useState<'form' | 'review'>('form');
   const [baselineProperty, setBaselineProperty] = useState<Property | null>(null);
   const [baselineRequirement, setBaselineRequirement] = useState<SeekerRequirement | null>(null);
@@ -220,7 +230,6 @@ function StudioCaptureForm() {
     baseline: Property | null;
     message: string;
   } | null>(null);
-  const [kitchenDraftInvalid, setKitchenDraftInvalid] = useState(false);
   const [savedProperty, setSavedProperty] = useState<Property | null>(null);
   const [propertySourceConfirmed, setPropertySourceConfirmed] = useState(false);
   const [savedRequirement, setSavedRequirement] = useState<SeekerRequirement | null>(null);
@@ -293,6 +302,7 @@ function StudioCaptureForm() {
   }, []);
 
   const update = useCallback(<K extends keyof StudioFormValues>(key: K, value: StudioFormValues[K]) => {
+    if (key === 'transaction') return;
     setValues(current => ({ ...current, [key]: value }));
     setFieldErrors(current => {
       const next = new Map(current);
@@ -441,7 +451,7 @@ function StudioCaptureForm() {
     identity: importedSessionIdentity(`studio:${editPropertyId ?? editRequirementId ?? 'new'}:${modeParam ?? ''}:${routeTransaction ?? ''}:${seekerParam ?? ''}:${linkPersonId ?? ''}`, firstParam(params.importId)),
     value: { values, step, attachments, selectedPersonId, baselineProperty, baselineRequirement, propertyId: draftPropertyId.current, offerId: draftOfferId.current, requirementId: draftRequirementId.current },
     ready: recordLoaded && !loading, complete: !!savedProperty || !!savedRequirement,
-    restore: saved => { setValues(saved.values); setStep(saved.step); setAttachments(saved.attachments); setSelectedPersonId(saved.selectedPersonId); setBaselineProperty(saved.baselineProperty); setBaselineRequirement(saved.baselineRequirement); draftPropertyId.current=saved.propertyId; draftOfferId.current=saved.offerId; draftRequirementId.current=saved.requirementId; preserveStagedFiles.current=true; },
+    restore: saved => { setValues(withStudioTransaction(saved.values, saved.baselineProperty?.activeOffer.transaction ?? (saved.baselineRequirement ? saved.baselineRequirement.purpose === 'buy' ? 'sale' : 'rent' : routeTransaction ?? values.transaction))); setStep(saved.step); setAttachments(saved.attachments); setSelectedPersonId(saved.selectedPersonId); setBaselineProperty(saved.baselineProperty); setBaselineRequirement(saved.baselineRequirement); draftPropertyId.current=saved.propertyId; draftOfferId.current=saved.offerId; draftRequirementId.current=saved.requirementId; preserveStagedFiles.current=true; },
     onPersist: () => { preserveStagedFiles.current=true; },
   });
   const { back: handleHeaderBack, exit: studioExit } = useDraftBack({ persist: persistStudio, fallback: studioBackTarget ? { ...studioBackTarget, params: { ...studioBackTarget.params, ...(matchingReturn ? { matchingReturn } : {}) } } : { pathname: '/capture/property-type', params: { mode, transaction: values.transaction, ...(selectedPersonId ? { seekerId: selectedPersonId } : {}), ...(linkPersonId ? { linkPersonId } : {}) } }, completed: () => !!committedRequirement.current || !!savedProperty || !!savedRequirement,
@@ -489,6 +499,23 @@ function StudioCaptureForm() {
     color: colors.foreground,
     fontFamily: fonts.medium,
     textAlign: isRTL ? 'right' as const : 'left' as const,
+  };
+  const buildCurrentStudioProperty = () => buildStudioProperty(
+    withStudioTransaction(values, baselineProperty?.activeOffer.transaction ?? routeTransaction ?? values.transaction),
+    baselineProperty?.core.id ?? draftPropertyId.current,
+    baselineProperty?.activeOffer.id ?? draftOfferId.current,
+    baselineProperty?.typeDetails?.propertyType === 'apartment' ? baselineProperty.typeDetails.kitchens : undefined,
+  );
+  const previewStudioShare = () => {
+    if (!validate()) return;
+    try {
+      const property = buildCurrentStudioProperty();
+      const selection = createPropertyShareSelection(property);
+      const area = areaTitle(values.locationAreaId);
+      setShareDraft(buildPropertySharePreview({ property, selection, availableAttachments: [], rentalCadence: '', attribution: '', normalValueLabels: { [property.core.locationArea.id]: area }, messageStyle: propertyMessageStyle(property, selection, language, language === 'ar' ? 'استوديو' : 'Studio', area, []) }).text);
+    } catch {
+      setError(t('share.preview_unavailable'));
+    }
   };
   const getError = (field: string) => fieldErrors.get(field);
   const localizedFieldError = (field: string) => {
@@ -661,7 +688,6 @@ function StudioCaptureForm() {
   );
 
   const validate = () => {
-    if (kitchenDraftInvalid) { setError(language==='ar'?'صحح عدد المطابخ.':'Correct the kitchen count.'); return false; }
     const result = validateStudioForm(values);
     const next = new Map<string, StudioFormError>();
     result.errors.forEach(item => {
@@ -719,7 +745,7 @@ function StudioCaptureForm() {
 
   const navigateAfterPropertySave = async (property: Property) => {
     await linkPropertySourceIfNeeded(property);
-    router.replace({ pathname: '/property/[propertyCoreId]', params: { propertyCoreId: property.core.id, ...(matchingReturn ? { matchingReturn } : {}) } } as never);
+    studioExit(() => router.replace({ pathname: '/property/[propertyCoreId]', params: { propertyCoreId: property.core.id, ...(matchingReturn ? { matchingReturn } : {}) } } as never));
   };
 
   const finishPropertySave = async (property: Property) => {
@@ -745,12 +771,7 @@ function StudioCaptureForm() {
     setError('');
     try {
       if (mode === 'offered') {
-        const built = buildStudioProperty(
-          values,
-          baselineProperty?.core.id ?? draftPropertyId.current,
-          baselineProperty?.activeOffer.id ?? draftOfferId.current,
-          baselineProperty?.typeDetails && 'kitchens' in baselineProperty.typeDetails ? baselineProperty.typeDetails.kitchens : undefined,
-        );
+        const built = buildCurrentStudioProperty();
         const candidateWithoutAttachments = baselineProperty
           ? prepareStudioPropertyEditCandidate(baselineProperty, built)
           : built;
@@ -977,10 +998,11 @@ function StudioCaptureForm() {
         accessibilityLabel={label}
         style={[
           styles.input,
+          mode === 'offered' ? studioInputStyle : undefined,
           key === 'mapsLink' ? locationLinkInputStyle : undefined,
           {
             color: colors.foreground,
-            borderColor: getError(key) ? colors.destructive : colors.border,
+            borderColor: getError(key) ? colors.destructive : mode === 'offered' ? pilot2Theme.color.controlBorder : colors.border,
             backgroundColor: colors.card,
             textAlign: isRTL ? 'right' : 'left',
             fontFamily: fonts.regular,
@@ -1060,17 +1082,12 @@ function StudioCaptureForm() {
             {getStudioCatalogField('bathrooms').fixedValue}
           </Text>
         </View>
-        {getStudioCatalogField('bathrooms').helpText ? (
-          <Text style={[styles.hint, { color: colors.mutedForeground, fontFamily: fonts.regular }]}>
-            {getStudioCatalogField('bathrooms').helpText![language === 'ar' ? 1 : 0]}
-          </Text>
-        ) : null}
         {legacyCase ? (
           <View style={[styles.recovery, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
             <Text style={{ color: colors.foreground, fontFamily: fonts.medium }}>
               {language === 'ar'
-                ? `القيمة المحفوظة للحمامات: ${legacyValueLabel}. ستبقى كما هي ما لم تؤكد استبدالها بواحد.`
-                : `Saved bathroom value: ${legacyValueLabel}. It will remain unchanged unless you confirm replacing it with one.`}
+                ? `الحمامات المحفوظة: ${legacyValueLabel}`
+                : `Saved bathrooms: ${legacyValueLabel}`}
             </Text>
             <Button
               title={language === 'ar' ? 'تأكيد الاستبدال بواحد' : 'Confirm replacing with one'}
@@ -1126,29 +1143,7 @@ function StudioCaptureForm() {
   const renderCatalogField = (fieldId: StudioCatalogFieldId) => {
     switch (fieldId) {
       case 'transaction':
-        if (mode === 'wanted') return null;
-        return (
-          <View key={fieldId} style={styles.field} testID="studio-transaction-field">
-            <Text style={[styles.label, labelStyle]}>{catalogLabel(fieldId)}<RequiredStar /></Text>
-            <ChoiceGrid style={[styles.chips, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-              {getStudioCatalogField(fieldId).quickPicks?.map(choice => {
-                const transaction = choice.modeValues[mode];
-                if (!transaction) return null;
-                const choiceLabel = getStudioCatalogChoiceLabel(choice, mode);
-                return (
-                  <ChoiceChip
-                    key={transaction}
-                    label={choiceLabel[language === 'ar' ? 1 : 0]}
-                    selected={values.transaction === transaction}
-                    onPress={() => update('transaction', transaction as Transaction)}
-                    testID={`studio-transaction-${transaction}`}
-                    role="radio"
-                  />
-                );
-              })}
-            </ChoiceGrid>
-          </View>
-        );
+        return null;
       case 'locationAreaId':
         return mode === 'offered' ? (
           <View key={fieldId} ref={setFocusTarget('locationAreaId')} style={[styles.field, getError('locationAreaId') ? { borderColor: colors.destructive, borderWidth: 1, borderRadius: 10, padding: 8, backgroundColor: '#FFF7F7' } : {}]}>
@@ -1215,7 +1210,6 @@ function StudioCaptureForm() {
             <View style={[styles.staticValue, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
               <Text style={{ color: colors.foreground, fontFamily: fonts.medium }}>{getStudioCatalogField(fieldId).fixedValue}</Text>
             </View>
-            <Text style={[styles.hint, { color: colors.mutedForeground, fontFamily: fonts.regular }]}>{t('studio.room_fixed')}</Text>
           </View>
         );
       case 'bathrooms':
@@ -1269,39 +1263,49 @@ function StudioCaptureForm() {
             </View>
           ) : null}
           {mode === 'offered' ? <>
-            <PropertyFormCard title={language === 'ar' ? 'البيانات الأساسية' : 'Basic information'} icon="map-pin" testID="studio-basic-card">
-              <Text style={labelStyle}>{language==='ar'?'عنوان العقار':'Property title'}</Text><TextInput value={values.listingTitle??''} maxLength={160} onChangeText={value=>update('listingTitle',value)} style={[styles.input,propertyFormInputStyle]} testID="studio-listing-title" />{renderCatalogField('locationAreaId')}
-              <RequiredFormHint />{renderCatalogField('price')}
-              {renderCatalogField('rentalPeriodId')}
-              {renderCatalogField('transaction')}{editing&&values.transaction==='rent'&&<View><Text style={labelStyle}>{language==='ar'?'حالة العرض':'Availability'}</Text><ChoiceGrid>{(['available','rented'] as const).map(status=><ChoiceChip key={status} label={status==='rented'?(language==='ar'?'مؤجر':'Rented'):(language==='ar'?'معروض للإيجار':'Offered for rent')} selected={(values.rentalAvailability??'available')===status} onPress={()=>update('rentalAvailability',status)} />)}</ChoiceGrid></View>}
-            </PropertyFormCard>
-            <PropertyFormCard title={language === 'ar' ? 'مواصفات الاستوديو' : 'Studio specifications'} icon="home">
-              {STUDIO_FORM_FIELD_ORDER[mode].filter(fieldId => !['locationAreaId', 'price', 'rentalPeriodId', 'transaction', 'mapsLink', 'parking', 'amenities', 'nearbyServices', 'description', 'kitchen'].includes(fieldId)).map(fieldId => <View key={fieldId}>{renderCatalogField(fieldId)}{fieldId==='bathrooms' && <KitchenFields scopeKey="studio-kitchens" value={values.kitchens} onInvalidChange={setKitchenDraftInvalid} onChange={value=>{update('kitchens',value);if(value!==undefined)update('kitchen','unknown');}} />}</View>)}
-          {mode === 'offered' ? (
-            <View style={styles.field} testID="studio-occupancy-field">
-              <Text style={[styles.label, labelStyle]}>{language === 'ar' ? 'نوع السكن' : 'Occupancy'}</Text>
-              <ChoiceGrid style={[styles.chips, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                {(['family', 'bachelor', 'any'] as const).map(value => (
-                  <ChoiceChip
-                    key={value}
-                    label={({ family: ['Family', 'عائلات'], bachelor: ['Bachelor', 'عزاب'], company_staff: ['Companies', 'شركات'], women: ['Women', 'سيدات'], mixed: ['Mixed', 'مختلط'], any: ['Any', 'الكل'] })[value][language === 'ar' ? 1 : 0]}
-                    selected={values.occupancy === value}
-                    onPress={() => update('occupancy', values.occupancy === value ? undefined : value)}
-                    role="radio"
-                    testID={`studio-occupancy-${value}`}
-                  />
-                ))}
-              </ChoiceGrid>
-            </View>
-          ) : null}
-            </PropertyFormCard>
-            <PropertyFormCard page={1} title={language === 'ar' ? 'خدمات العقار' : 'Property services'} icon="check-square">{renderCatalogField('amenities')}</PropertyFormCard>
-            {renderCatalogField('nearbyServices')}
-            <PropertyFormCard page={1} title={language === 'ar' ? 'ملاحظات إضافية' : 'Additional notes'} icon="file-text">
+            <StudioFormSection testID="studio-basic-card">
+              <Text style={labelStyle}>{language === 'ar' ? 'عنوان العقار' : 'Property title'}</Text>
+              <TextInput value={values.listingTitle ?? ''} maxLength={160} accessibilityLabel={language === 'ar' ? 'عنوان العقار' : 'Property title'} onChangeText={value => update('listingTitle', value)} style={[styles.input, studioInputStyle, { fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' }]} testID="studio-listing-title" />
+              {renderCatalogField('locationAreaId')}
+              <View style={[styles.row, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <View style={styles.half}>{textInput('price', language === 'ar' ? (values.transaction === 'rent' ? 'الإيجار (د.ك)' : 'السعر (د.ك)') : 'Price (KWD)', { keyboardType: 'decimal-pad' })}</View>
+                {values.transaction === 'rent' ? <View ref={setFocusTarget('cadence')} style={[styles.half, styles.field]}>
+                  <Text style={[styles.label, labelStyle]}>{catalogLabel('rentalPeriodId')}</Text>
+                  <Pressable accessibilityRole="button" testID="studio-cadence-select" onPress={() => setCadenceOpen(true)} style={[studioInputStyle, { paddingHorizontal: 12, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+                    <Text style={labelStyle}>{formatRentalCadence(values.rentalPeriodId, t)}</Text><Feather name="chevron-down" size={16} color={pilot2Theme.color.text} />
+                  </Pressable>
+                  {getError('rentalPeriodId') ? <FieldError message={localizedFieldError('rentalPeriodId')!} /> : null}
+                </View> : null}
+              </View>
+              {editing && values.transaction === 'rent' ? <View><Text style={labelStyle}>{language === 'ar' ? 'حالة العرض' : 'Availability'}</Text><ChoiceGrid>{(['available','rented'] as const).map(status => <ChoiceChip key={status} label={status === 'rented' ? language === 'ar' ? 'مؤجر' : 'Rented' : language === 'ar' ? 'معروض للإيجار' : 'Offered for rent'} selected={(values.rentalAvailability ?? 'available') === status} onPress={() => update('rentalAvailability', status)} />)}</ChoiceGrid></View> : null}
+            </StudioFormSection>
+            <StudioFormSection testID="studio-specifications-card">
+              <View style={[styles.row, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <View style={[styles.half, styles.fixedFact]} testID="studio-room-fact"><Text style={[labelStyle, { fontFamily: fonts.bold, fontSize: 18 }]}>{language === 'ar' ? 'غرفة 1' : 'Room 1'}</Text></View>
+                <View ref={setFocusTarget('bathrooms')} style={[styles.half, styles.fixedFact]} testID="studio-bathroom-fact"><Text style={[labelStyle, { fontFamily: fonts.bold, fontSize: 18 }]}>{language === 'ar' ? 'حمام' : 'Bathroom'} {values.bathrooms || '—'}</Text></View>
+              </View>
+              {getStudioBathroomConfirmationCase(values) ? renderBathroomField() : null}
+              <View style={[styles.row, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <View style={styles.half}>{textInput('areaSquareMeters', language === 'ar' ? 'المساحة (م²)' : 'Area (m²)', { keyboardType: 'decimal-pad' })}</View>
+                <View style={styles.half}>{textInput('floorNumber', language === 'ar' ? 'الطابق' : 'Floor', { keyboardType: 'numeric' })}</View>
+              </View>
+              <View style={styles.field} testID="studio-occupancy-field">
+                <Text style={[styles.label, labelStyle]}>{language === 'ar' ? 'نوع السكن' : 'Occupancy'}</Text>
+                <View style={{ direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8 }}>
+                  {(['family', 'bachelor', 'any'] as const).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: values.occupancy === value }} onPress={() => update('occupancy', values.occupancy === value ? undefined : value)} testID={`studio-occupancy-${value}`} style={[studioInputStyle, { flex: 1, padding: 8, flexDirection: isRTL ? 'row-reverse' : 'row', gap: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: values.occupancy === value ? pilot2Theme.color.primarySoft : pilot2Theme.color.surface, borderColor: values.occupancy === value ? pilot2Theme.color.primary : pilot2Theme.color.controlBorder }]}>
+                    <Feather name={values.occupancy === value ? 'check-circle' : 'circle'} size={16} color={pilot2Theme.color.primary} />
+                    <Text style={labelStyle}>{({ family: ['Family', 'عائلات'], bachelor: ['Bachelor', 'عزاب'], any: ['Any', 'الكل'] })[value][language === 'ar' ? 1 : 0]}</Text>
+                  </Pressable>)}
+                </View>
+              </View>
+            </StudioFormSection>
+            <PropertyPageSection page={1}><StudioServices values={values} onChange={setValues} /></PropertyPageSection>
+            <StudioNearbyServices values={values.nearbyServices ?? []} onChange={value => update('nearbyServices', value)} />
+            <StudioFormSection page={1} title={language === 'ar' ? 'ملاحظات إضافية' : 'Additional notes'}>
               {renderCatalogField('description')}
               {textInput('privateNotes', language === 'ar' ? 'ملاحظات خاصة' : 'Private notes', { multiline: true })}
-            </PropertyFormCard>
-          </> : <PropertyFormCard title={language === 'ar' ? 'المتطلبات' : 'Requirements'} icon="search">{STUDIO_FORM_FIELD_ORDER[mode].filter(fieldId => !['parking','nearbyServices'].includes(fieldId)).map(fieldId => renderCatalogField(fieldId))}</PropertyFormCard>}
+            </StudioFormSection>
+</> : <PropertyFormCard title={language === 'ar' ? 'المتطلبات' : 'Requirements'} icon="search">{STUDIO_FORM_FIELD_ORDER[mode].filter(fieldId => !['parking','nearbyServices'].includes(fieldId)).map(fieldId => renderCatalogField(fieldId))}</PropertyFormCard>}
             {mode==='wanted' && values.transaction==='rent' && <View style={styles.field}><Text style={[styles.label,labelStyle]}>{language==='ar'?'نوع السكن':'Occupancy'}</Text><ChoiceGrid>{(['family','bachelor','company_staff','women','mixed'] as const).map(value=><ChoiceChip key={value} label={t(`matching.occupancy.${value}`)} selected={values.occupancy===value} role="radio" onPress={()=>update('occupancy',values.occupancy===value?undefined:value)} />)}</ChoiceGrid></View>}
 
           {mode === 'offered' ? renderExactLocationSection() : null}
@@ -1370,7 +1374,7 @@ function StudioCaptureForm() {
           onPress={() => Platform.OS === 'web' ? addStudioWebFiles('pdf') : void addStudioPdf()}
           disabled={attachmentBusy || saving} testID="studio-add-file" />
       </LocationAttachmentRow>
-      <AttachmentPrivacyNote />
+
       {attachmentBusy ? <ActivityIndicator color={colors.primary} /> : null}
       {attachmentError ? <FieldError message={attachmentError} /> : null}
       {attachments.slice().sort((left, right) => left.order - right.order).map((item, index) => (
@@ -1542,32 +1546,38 @@ function StudioCaptureForm() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+    <View style={[styles.screen, { backgroundColor: mode === 'offered' ? pilot2Theme.color.background : colors.background }] }>
       <View style={[styles.header, { paddingTop: topInset + 8, flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
         <TouchableOpacity
           accessibilityRole="button"
           testID="studio-close"
           onPress={handleHeaderBack}
-          style={[styles.backButton, navigationButtonStyle]}
+          style={[styles.backButton, navigationButtonStyle, mode === 'offered' ? { minHeight: 48, borderWidth: 0, backgroundColor: 'transparent' } : undefined]}
         >
-          <Feather name={isRTL ? 'arrow-right' : 'arrow-left'} size={18} color={navigationButtonTextStyle.color} />
-          <Text style={[navigationButtonTextStyle, { fontFamily: fonts.semiBold }]}>{mode==='offered'?(language==='ar'?'السابق':'Previous'):t('studio.back')}</Text>
+          <Feather name={isRTL ? 'arrow-right' : 'arrow-left'} size={18} color={mode === 'offered' ? pilot2Theme.color.primary : navigationButtonTextStyle.color} />
+          <Text style={[navigationButtonTextStyle, { fontFamily: fonts.semiBold }, mode === 'offered' ? { color: pilot2Theme.color.primary } : undefined]}>{mode === 'offered' ? language === 'ar' ? 'رجوع' : 'Back' : t('studio.back')}</Text>
         </TouchableOpacity>
-        {!savedProperty && !savedRequirement && <HomeButton disabled={saving || !!uncertainRequirement.current || !!propertyRecovery} onHome={() => studioExit(() => navigateHome(router))} />}
-        <Text style={[styles.title, { color: colors.foreground, fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' }]}>
-          {propertyReview ? (language === 'ar' ? 'مراجعة العقار' : 'Property review') : editing ? t('studio.edit_title') : t(mode === 'offered' ? 'studio.title.offered' : 'studio.title.wanted')}
-        </Text>
+        {mode === 'offered' ? <Pressable accessibilityRole="button" accessibilityLabel={language === 'ar' ? 'الرئيسية' : 'Home'} testID="studio-brand-home" disabled={saving || !!propertyRecovery} onPress={() => studioExit(() => navigateHome(router))} style={{ flex: 1, minHeight: 48, justifyContent: 'center', alignItems: isRTL ? 'flex-start' : 'flex-end' }}><Text style={{ color: pilot2Theme.color.primary, fontFamily: fonts.bold, fontSize: 18 }}>ViewState</Text></Pressable> : !savedProperty && !savedRequirement && <HomeButton disabled={saving || !!uncertainRequirement.current || !!propertyRecovery} onHome={() => studioExit(() => navigateHome(router))} />}
+        {mode !== 'offered' ? <Text style={[styles.title, { color: colors.foreground, fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' }]}>
+          {editing ? t('studio.edit_title') : t('studio.title.wanted')}
+        </Text> : null}
+        {mode === 'offered' && !firstParam(params.importId) && !savedProperty ? <Pressable testID="studio-discard-draft" accessibilityRole="button" accessibilityLabel={language === 'ar' ? 'إلغاء المسودة' : 'Discard draft'} disabled={saving || !!propertyRecovery} onPress={() => persistStudio.confirmDiscard(() => studioExit(() => router.canGoBack() ? router.back() : router.replace('/properties' as never)))} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><Feather name="x" size={20} color={colors.mutedForeground} /></Pressable> : null}
       </View>
       {mode === 'wanted' && <View testID="requirement-pinned-property-type" style={{ paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#EDF4FF', borderBottomWidth: 1, borderBottomColor: '#C6D8F1' }}><Text style={{ color: '#173F78', fontFamily: fonts.semiBold, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'العقار المطلوب: شقة · استوديو' : 'Required property: Apartment · Studio'}</Text></View>}
       <ImportCancelActions importId={firstParam(params.importId)} busy={saving} pending={!!uncertainRequirement.current||!!propertyRecovery} saved={!!savedProperty||!!savedRequirement||editing} discard={persistStudio.discard} exit={studioExit} onEdit={step==='review'||formPage===2?()=>{setStep('form');setFormPage(0);}:undefined}/>
-      {!firstParam(params.importId) && !savedProperty && !savedRequirement && <Button title={language === 'ar' ? 'إلغاء المسودة' : 'Discard draft'} variant="outline" disabled={saving || !!uncertainRequirement.current || !!propertyRecovery} onPress={() => persistStudio.confirmDiscard(() => studioExit(() => router.canGoBack() ? router.back() : router.replace('/properties' as never)))} testID="studio-discard-draft" />}
+      {mode !== 'offered' && !firstParam(params.importId) && !savedProperty && !savedRequirement && <Button title={language === 'ar' ? 'إلغاء المسودة' : 'Discard draft'} variant="outline" disabled={saving || !!uncertainRequirement.current || !!propertyRecovery} onPress={() => persistStudio.confirmDiscard(() => studioExit(() => router.canGoBack() ? router.back() : router.replace('/properties' as never)))} testID="studio-discard-draft" />}
+      {cadenceOpen ? <AssistantSheet title={catalogLabel('rentalPeriodId')} onClose={() => setCadenceOpen(false)}>{renderCadence()}<Button title={language === 'ar' ? 'تم' : 'Done'} onPress={() => setCadenceOpen(false)} /></AssistantSheet> : null}
+      {shareDraft !== null ? <AssistantSheet title={language === 'ar' ? 'معاينة المشاركة' : 'Share preview'} onClose={() => setShareDraft(null)}><StudioShareCard text={shareDraft} testID="studio-share-draft" /><Button title={language === 'ar' ? 'الموقع والمرفقات' : 'Location & attachments'} onPress={() => { setShareDraft(null); setFormPage(2); }} /></AssistantSheet> : null}
       {loading ? (
         <View style={styles.loading}><ActivityIndicator color={colors.primary} /></View>
       ) : !recordLoaded ? (
         <View style={styles.loading}><Text style={{ color: colors.destructive, fontFamily: fonts.medium }}>{error || t('studio.load_failed')}</Text></View>
       ) : (
         <>
-          {mode==='offered' && !savedProperty && <PropertyWizardProgress page={formPage} />}
+          {mode === 'offered' && !savedProperty ? <View testID="studio-entry-context" style={{ paddingHorizontal: 16, paddingVertical: 12, backgroundColor: pilot2Theme.color.primarySoft, direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between' }}>
+            <Text style={{ fontFamily: fonts.medium, color: pilot2Theme.color.primary }}>{language === 'ar' ? 'معروض' : 'Offered'} · {transactionLabel()} · {language === 'ar' ? 'استوديو' : 'Studio'}</Text>
+            <Text style={{ fontFamily: fonts.medium, color: pilot2Theme.color.primary, writingDirection: 'ltr' }}>{formPage + 1} / 3</Text>
+          </View> : null}
           <PropertyPageContext.Provider value={mode==='offered'&&!savedProperty?formPage:null}><KeyboardAwareScrollViewCompat
             key={`${step}:${formPage}`}
             ref={scrollRef}
@@ -1589,6 +1599,7 @@ function StudioCaptureForm() {
             ) : null}
             {savedProperty && <Text style={{fontFamily:fonts.bold,fontSize:20,color:colors.success,textAlign:isRTL?'right':'left'}}>{language==='ar'?'تم حفظ العقار':'Property saved'}</Text>}
             {!savedProperty && <>
+            {mode === 'offered' && !showingReview ? <Text accessibilityRole="header" style={{ color: pilot2Theme.color.text, fontFamily: fonts.bold, fontSize: 20, textAlign: isRTL ? 'right' : 'left' }}>{(language === 'ar' ? ['تفاصيل الاستوديو', 'خدمات الاستوديو', 'الموقع والمرفقات'] : ['Studio details', 'Studio services', 'Location & attachments'])[formPage]}</Text> : null}
             {!showingReview ? renderForm() : (
               <>
                 {!propertyReview && <Text style={[styles.reviewTitle, { color: colors.foreground, fontFamily: fonts.bold }]}>{t('studio.review')}</Text>}
@@ -1596,15 +1607,15 @@ function StudioCaptureForm() {
               </>
             )}
             </>}
-            {savedProperty && <Button title={language==='ar'?'مطابقة الآن':'Match now'} onPress={()=>router.push(matchingTarget({ kind: 'property', id: savedProperty.core.id }) as never)} testID="studio-property-match-now" />}
+            {savedProperty && <Button title={language==='ar'?'مطابقة الآن':'Match now'} onPress={()=>studioExit(() => router.push(matchingTarget({ kind: 'property', id: savedProperty.core.id }) as never))} testID="studio-property-match-now" />}
             {savedProperty && propertySourceConfirmed ? (
               <View style={[styles.successActions, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
                 <Button
                   title={language === 'ar' ? 'عرض العقار' : 'View Property'}
-                  onPress={() => router.replace({
+                  onPress={() => studioExit(() => router.replace({
                     pathname: '/property/[propertyCoreId]',
                     params: { propertyCoreId: savedProperty.core.id },
-                  } as never)}
+                  } as never))}
                   testID="studio-view-saved-property"
                 />
                 <Button title={language === 'ar' ? 'الرئيسية' : 'Home'} onPress={() => studioExit(() => router.replace('/' as never))} testID="studio-home" />
@@ -1687,7 +1698,14 @@ function StudioCaptureForm() {
               )}
             </View>}
           </KeyboardAwareScrollViewCompat></PropertyPageContext.Provider>
-          {mode==='offered'&&!savedProperty && <PropertyWizardFooter page={formPage} previous={handleHeaderBack} busy={saving||!recordLoaded} message={error || undefined} next={()=>{if(formPage<2){setFormPage((formPage+1) as PropertyPage);scrollRef.current?.scrollTo({y:0,animated:false});}else void doSaveWithImport();}} />}
+          {mode === 'offered' && !savedProperty ? <View testID="property-wizard-footer" style={{ padding: 16, paddingBottom: Math.max(bottomInset, 16), borderTopWidth: 1, borderColor: pilot2Theme.color.border, backgroundColor: pilot2Theme.color.background, gap: 8 }}>
+            {error ? <FieldError message={error} /> : null}
+            <View style={{ direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', gap: 12 }}>
+              <Button style={{ flex: 1 }} title={formPage === 0 ? language === 'ar' ? 'التالي: الخدمات' : 'Next: Services' : formPage === 1 ? language === 'ar' ? 'معاينة المشاركة' : 'Share preview' : language === 'ar' ? 'حفظ العقار' : 'Save property'} testID="property-wizard-next" disabled={saving || !recordLoaded} loading={saving} onPress={() => { if (formPage === 0) { if (validate()) setFormPage(1); } else if (formPage === 1) previewStudioShare(); else void doSaveWithImport(); }} />
+              {formPage > 0 ? <Button style={{ flex: 1 }} title={language === 'ar' ? 'السابق' : 'Previous'} testID="property-wizard-previous" variant="outline" onPress={handleHeaderBack} disabled={saving} /> : null}
+            </View>
+            {formPage === 1 ? <Button title={language === 'ar' ? 'التالي: الموقع والمرفقات' : 'Next: Location & attachments'} testID="studio-next-location" variant="outline" disabled={saving} onPress={() => setFormPage(2)} /> : null}
+          </View> : null}
           {propertyReview && <PropertyReviewFooter title={saving ? (language === 'ar' ? 'جارٍ الحفظ…' : 'Saving…') : t('summary.submit')}
             onPress={() => void doSaveWithImport()} loading={saving}
             disabled={saving || !!propertyRecovery || !!committedRequirement.current || !!savedProperty || !!savedRequirement} testID="studio-save" />}
@@ -1714,10 +1732,11 @@ const styles = StyleSheet.create({
   label: { fontSize: 15, lineHeight: 20 },
   input: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
   staticValue: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12, borderWidth: 1, borderRadius: 12 },
+  fixedFact: { minHeight: 56, justifyContent: 'center', alignItems: 'center', borderRadius: pilot2Theme.radius.control, backgroundColor: pilot2Theme.color.primarySoft },
   transactionSummary: { minHeight: 56, justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderWidth: 1, borderRadius: 12 },
   chips: { flexWrap: 'wrap', gap: 8 },
   flexChip: { flexGrow: 1, flexBasis: '28%', minWidth: 78, paddingHorizontal: 10 },
-  row: { gap: 10, alignItems: 'flex-start' },
+  row: { direction: 'ltr', gap: 12, alignItems: 'flex-start' },
   half: { flex: 1, minWidth: 0 },
   hint: { fontSize: 13 },
   error: { fontSize: 13, lineHeight: 18 },

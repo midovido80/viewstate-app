@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useI18n } from '@/contexts/I18nContext';
+import { useColors } from '@/hooks/useColors';
+import { pilot2Theme } from '@/constants/pilot2Theme';
 
 export const propertyFormInputStyle = {
   minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14,
@@ -16,10 +18,11 @@ export function PropertyFormCard({ title, children, testID, icon = 'file-text', 
   title: string; children: ReactNode; testID?: string; icon?: keyof typeof Feather.glyphMap; page?: PropertyPage;
 }) {
   const { isRTL, fonts } = useI18n();
-  return <PropertyPageSection page={page}><View testID={testID} style={styles.card}>
+  const colors = useColors();
+  return <PropertyPageSection page={page}><View testID={testID} style={[styles.card, colors.pilot2 ? { borderWidth: 0, borderRadius: pilot2Theme.radius.card } : undefined]}>
     <View style={{ direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
 
-      <Text accessibilityRole="header" style={{ flex: 1, color: '#18355C', fontFamily: fonts.bold, fontSize: 18, lineHeight: 26, textAlign: isRTL ? 'right' : 'left' }}>{title}</Text>
+      <Text accessibilityRole="header" style={{ flex: 1, color: colors.pilot2 ? colors.foreground : '#18355C', fontFamily: fonts.bold, fontSize: 18, lineHeight: 26, textAlign: isRTL ? 'right' : 'left' }}>{title}</Text>
     </View>
     {children}
   </View></PropertyPageSection>;

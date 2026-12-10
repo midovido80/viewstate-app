@@ -75,13 +75,9 @@ export function MatchingRefinements({
           <Text
             style={{ color: colors.mutedForeground, fontFamily: fonts.regular }}
           >
-            {requirement.preferredAreaMode !== "all_kuwait"
-              ? ar
-                ? "المناطق خارج المحددة بدائل للمناقشة ما لم تُشدّد المنطقة. هذا التعديل لهذه الجولة فقط ولا يغيّر طلب العميل المحفوظ. الحدود: زيادة سعر حتى ١٠٪، نقص مساحة حتى ١٠٪، واختلافان بحد أقصى."
-                : "Outside-area suggestions are for discussion unless location is strict. This run only; the saved client request stays unchanged. Limits: up to 10% higher price, 10% less area, and at most two differences."
-              : ar
-                ? "هذا التعديل لهذه الجولة فقط ولا يغيّر طلب العميل المحفوظ. الحدود: زيادة سعر حتى ١٠٪، نقص مساحة حتى ١٠٪، واختلافان بحد أقصى."
-                : "This run only; the saved client request stays unchanged. Limits: up to 10% higher price, 10% less area, and at most two differences."}
+            {ar
+              ? "بدائل هذه الجولة: سعر +10٪، مساحة −10٪، اختلافان كحد أقصى."
+              : "This run: price +10%, area −10%, at most two differences."}
           </Text>
         </>
       )}

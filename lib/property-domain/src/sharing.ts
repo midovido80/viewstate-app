@@ -3,6 +3,7 @@ import { PROPERTY_DETAIL_FIELD_DEFINITIONS } from "./taxonomy.ts";
 import type { PropertyDetailField } from "./taxonomy.ts";
 import type { Property } from "./types.ts";
 import { validateProperty } from "./validation.ts";
+import { studioShareMessageLines } from './studio-share-message.ts';
 
 export const PROPERTY_SHARE_NORMAL_FIELDS = [
   "property_type",
@@ -81,6 +82,7 @@ export interface PropertyShareRequest {
   /** Localized product attribution, supplied by the presentation layer. */
   readonly attribution: string;
   readonly messageStyle?: {
+    readonly compactStudio?: 'ar' | 'en';
     readonly title: string;
     readonly priceLabel: string;
     readonly detailIcons: Partial<Record<PropertyDetailField, string>>;
@@ -288,50 +290,57 @@ export function buildPropertySharePreview(
   const localizedNormalValue = (value: string) =>
     request.normalValueLabels?.[value] ?? value;
   const messageStyle = request.messageStyle;
-  const title = fields.has('property_type') && fields.has('transaction') ? messageStyle?.title : undefined;
-  if (title) lines.push(title, "");
-  if (!title && fields.has("property_type")) {
-    add(labels.propertyType, localizedNormalValue(property.core.propertyType), "🏠");
-  }
-  if (!title && fields.has("transaction")) {
-    add(labels.transaction, localizedNormalValue(property.activeOffer.transaction), "↔");
-  }
-  const addPrice = () => {
-    if (!fields.has("price")) return;
-    const price = property.activeOffer.transaction === "sale"
-      ? property.activeOffer.salePrice
-      : property.activeOffer.rentalPrice;
-    const renderedPrice = request.formattedPrice ?? `${price.amount} ${price.currencyCode}`;
-    add(
-      messageStyle?.priceLabel ?? labels.price,
-      property.activeOffer.transaction === "rent"
-        ? `${renderedPrice} ${request.rentalCadence}`
-        : renderedPrice,
-      "💰",
-    );
-  };
-  if (!messageStyle) addPrice();
-  if (fields.has("area")) {
-    add(labels.area, localizedNormalValue(property.core.locationArea.id), "📍");
-  }
-  if (fields.has("type_details") && property.typeDetails !== undefined) {
-    const excluded = new Set(messageStyle?.excludedDetails);
-    const details = getPropertyShareDetails(property);
-    if (messageStyle) {
-      const order = new Map(messageStyle.detailOrder.map((field, index) => [field, index]));
-      details.sort((a, b) => (order.get(a.field) ?? order.size) - (order.get(b.field) ?? order.size));
+  const compactStudio = messageStyle?.compactStudio
+    && property.typeDetails?.propertyType === 'apartment'
+    && property.typeDetails.apartmentSubtype === 'studio';
+  if (compactStudio) {
+    lines.push(...studioShareMessageLines(property, fields, getPropertyShareDetails(property), messageStyle.excludedDetails, messageStyle.compactStudio!, localizedNormalValue(property.core.locationArea.id)));
+  } else {
+    const title = fields.has('property_type') && fields.has('transaction') ? messageStyle?.title : undefined;
+    if (title) lines.push(title, "");
+    if (!title && fields.has("property_type")) {
+      add(labels.propertyType, localizedNormalValue(property.core.propertyType), "🏠");
     }
-    for (const { field, value } of details) {
-      if (excluded.has(field)) continue;
-      const literalValue = request.formattedDetailValues?.[field] ?? (typeof value === "object" && value !== null && "value" in value
-        ? String((value as { value: unknown }).value)
-        : request.detailValueLabels?.[String(value)]
-          ?? (typeof value === "boolean" ? value ? "Yes" : "No" : String(value)));
-      add(request.detailLabels?.[field] ?? `${labels.typeDetails} · ${field}`, literalValue,
-        messageStyle ? messageStyle.detailIcons[field] ?? "🔹" : "▫");
+    if (!title && fields.has("transaction")) {
+      add(labels.transaction, localizedNormalValue(property.activeOffer.transaction), "↔");
     }
+    const addPrice = () => {
+      if (!fields.has("price")) return;
+      const price = property.activeOffer.transaction === "sale"
+        ? property.activeOffer.salePrice
+        : property.activeOffer.rentalPrice;
+      const renderedPrice = request.formattedPrice ?? `${price.amount} ${price.currencyCode}`;
+      add(
+        messageStyle?.priceLabel ?? labels.price,
+        property.activeOffer.transaction === "rent"
+          ? `${renderedPrice} ${request.rentalCadence}`
+          : renderedPrice,
+        "💰",
+      );
+    };
+    if (!messageStyle) addPrice();
+    if (fields.has("area")) {
+      add(labels.area, localizedNormalValue(property.core.locationArea.id), "📍");
+    }
+    if (fields.has("type_details") && property.typeDetails !== undefined) {
+      const excluded = new Set(messageStyle?.excludedDetails);
+      const details = getPropertyShareDetails(property);
+      if (messageStyle) {
+        const order = new Map(messageStyle.detailOrder.map((field, index) => [field, index]));
+        details.sort((a, b) => (order.get(a.field) ?? order.size) - (order.get(b.field) ?? order.size));
+      }
+      for (const { field, value } of details) {
+        if (excluded.has(field)) continue;
+        const literalValue = request.formattedDetailValues?.[field] ?? (typeof value === "object" && value !== null && "value" in value
+          ? String((value as { value: unknown }).value)
+          : request.detailValueLabels?.[String(value)]
+            ?? (typeof value === "boolean" ? value ? "Yes" : "No" : String(value)));
+        add(request.detailLabels?.[field] ?? `${labels.typeDetails} · ${field}`, literalValue,
+          messageStyle ? messageStyle.detailIcons[field] ?? "🔹" : "▫");
+      }
+    }
+    if (messageStyle) addPrice();
   }
-  if (messageStyle) addPrice();
   if (fields.has("description")) add(labels.description, property.core.description?.value, "📝");
 
   add(

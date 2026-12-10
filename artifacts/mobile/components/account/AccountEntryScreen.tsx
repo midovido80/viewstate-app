@@ -176,14 +176,7 @@ export function AccountEntryScreen(p: Props) {
               }
               testID="use-as-guest"
             />
-            <Text
-              style={[type.caption, s.center, { color: theme.color.muted }]}
-            >
-              {L(
-                "تجربة الضيف تحفظ بياناتك على هذا الجهاز فقط. يمكنك تفعيل حسابك لاحقًا من الإعدادات.",
-                "Guest data stays on this device. You can activate your account later in Settings.",
-              )}
-            </Text>
+
             {p.onOpenBrowser ? (
               <IdentityButton
                 label={L("فتح في تبويب مستقل", "Open in a separate tab")}
@@ -192,14 +185,7 @@ export function AccountEntryScreen(p: Props) {
                 disabled={blocked}
               />
             ) : null}
-            <Text
-              style={[type.caption, s.center, { color: theme.color.muted }]}
-            >
-              {L(
-                "الدخول الآمن يتم عبر Google، دون إدخال كلمة مرورك هنا.",
-                "Sign in securely through Google, without entering your password here.",
-              )}
-            </Text>
+
           </View>
         )}
       </ScrollView>

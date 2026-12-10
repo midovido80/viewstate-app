@@ -560,7 +560,8 @@ test("Synthetic enrichment recovery and detail/share routes are wired fail-close
   sourceMatch(detail, /property-share-action/);
   sourceMatch(share, /createPropertyShareSelection/);
   sourceMatch(share, /buildPropertySharePreview/);
-  sourceMatch(share, /Private notes can never be shared|share\.sensitive_off/);
+  const privacy = await readFile(sharedSourcePath('../components/account/PrivacySection.tsx'), 'utf8');
+  sourceMatch(privacy, /Private notes are never shared/);
 });
 
 test("Synthetic enrichment autosave and reviewed package contract remain deterministic", async () => {

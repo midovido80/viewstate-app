@@ -38,7 +38,7 @@ import { useUserData } from "@/contexts/UserDataContext";
 import {
   RequiredField,
   RequiredFormProvider,
-  RequiredFormHint,
+
   useRequiredForm,
 } from "@/components/RequiredForm";
 import {
@@ -2350,33 +2350,7 @@ function RequirementForm() {
                   </Text>
                 </View>
               )}
-              <View
-                style={{
-                  direction: "ltr",
-                  flexDirection: isRTL ? "row-reverse" : "row",
-                  gap: theme.space.sm,
-                  padding: theme.space.md,
-                  borderRadius: theme.radius.control,
-                  backgroundColor: theme.color.match,
-                }}
-              >
-                <Feather name="lock" size={18} color={theme.color.onMatch} />
-                <Text
-                  style={{
-                    flex: 1,
-                    fontFamily: fonts.regular,
-                    color: theme.color.onMatch,
-                    textAlign: isRTL ? "right" : "left",
-                  }}
-                >
-                  {label(
-                    "Client identity and contact details stay private when request criteria are shared.",
-                    "تبقى هوية العميل وبيانات تواصله خاصة عند مشاركة معايير الطلب.",
-                  )}
-                </Text>
-              </View>
 
-              <RequiredFormHint />
               {shouldRenderRequirementRecoveryControls(
                 !!error,
                 recoveryAction,
@@ -2943,17 +2917,7 @@ function RequirementForm() {
                           "شنو الخدمات المطلوبة؟",
                         )}
                       </Text>
-                      <Text
-                        style={{
-                          color: colors.mutedForeground,
-                          textAlign: isRTL ? "right" : "left",
-                        }}
-                      >
-                        {label(
-                          "You can select more than one service.",
-                          "تقدر تختار أكثر من خدمة.",
-                        )}
-                      </Text>
+
                       {propertyType === "chalet" && (
                         <RequirementServiceGroup
                           title={label("Pool and sea", "المسبح والبحر")}

@@ -16,7 +16,7 @@ import { useDraftBack } from '@/hooks/useDraftBack';
 import { matchingTarget } from '@/services/matchingScope';
 import { TextInput } from '@/components/FormField';
 import { useUserData } from '@/contexts/UserDataContext';
-import { RequiredField, RequiredFormProvider, RequiredFormHint, useRequiredForm } from '@/components/RequiredForm';
+import { RequiredField, RequiredFormProvider, useRequiredForm } from '@/components/RequiredForm';
 import { propertyCompletionFields } from '@/services/requiredMatchingFields';
 import { matchingBackRoute, withMatchingReturn } from '@/services/matchingReturnSession';
 import { availableAmenityDetailGroups, orderPropertyAmenities, propertyServiceLabel } from '@/services/propertyAmenityOrder';
@@ -45,7 +45,7 @@ import { Button } from '@/components/Button';
 import { warehouseFieldVisible } from '@/services/warehouseForm';
 import { formatPropertyDetailValue, propertyDetailDisplayDefinitions, propertyDetailLabels } from '@/components/PropertyEnrichmentFields';
 import { ModernPropertyForm } from '@/components/ModernPropertyForm';
-import { LocationAttachmentCard, LocationAttachmentRow, LocationAttachmentButton, AttachmentPrivacyNote, locationLinkInputStyle } from '@/components/LocationAttachmentUI';
+import { LocationAttachmentCard, LocationAttachmentRow, LocationAttachmentButton, locationLinkInputStyle } from '@/components/LocationAttachmentUI';
 import { grossAnnualRentalYield } from '@/services/commercialComplexSale';
 import { isCommercialFloorSale, isCommercialFloorSaleFieldVisible, commercialFloorSaleFieldRank, commercialFloorSaleLabel } from '@/services/commercialFloorSale';
 import { getDemoCategory, DEMO_NEARBY_SERVICES, parseDemoNumericInput } from '@/services/propertyDemoCatalog';
@@ -1533,7 +1533,6 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
   const compactLocation = [areaName(property.core.locationArea.id), property.core.block ? `${language === 'ar' ? 'قطعة' : 'Block'} ${property.core.block}` : ''].filter(Boolean).join(' · ');
   const descriptionText = locationDisplay.find(item => item.field === 'description')?.value;
 
-
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: mode === 'detail' ? 0 : insets.top }]}>
       {mode === 'detail' && <WorkspaceHeader />}
@@ -1776,8 +1775,6 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
 
               <CompactPropertySpecs specs={compactSpecs} propertyType={property.core.propertyType} />
 
-
-
             {otherFiles.length > 0 && (
               <View style={{ marginBottom: 4 }}>
                 <View style={{ backgroundColor: colors.card, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: colors.border }}>
@@ -1806,7 +1803,6 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
                 </View>
               </View>
             )}
-
 
             </View>
           </>
@@ -1854,7 +1850,7 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
                 <Choice key={transaction} selected={shownTransaction === transaction} onPress={() => selectTransaction(transaction)} title={t(`transaction.${transaction}` as keyof Translations)} testID={`edit-transaction-${transaction}`} />
               ))}
             </View>
-<RequiredFormHint /><PropertyAreaBlockRow area={<RequiredField id="locationAreaId">            <Text style={[styles.label, { color: colors.foreground, fontFamily: fonts.semiBold }]}>{language === 'ar' ? 'المنطقة' : 'Area / Region'}</Text>
+<PropertyAreaBlockRow area={<RequiredField id="locationAreaId">            <Text style={[styles.label, { color: colors.foreground, fontFamily: fonts.semiBold }]}>{language === 'ar' ? 'المنطقة' : 'Area / Region'}</Text>
             <TouchableOpacity
               onPress={() => setAreaOpen(true)}
               style={[styles.input, propertyFormInputStyle, { borderColor: colors.border, backgroundColor: colors.card }]}
@@ -1995,7 +1991,7 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
                 <LocationAttachmentButton tile icon="video" label={t('enrich.add_videos')} onPress={() => void addMedia(['videos'])} testID="property-edit-add-videos" />
                 <LocationAttachmentButton tile icon="file-text" label={t('enrich.add_files')} onPress={() => void addPdfs()} testID="property-edit-add-pdf" />
               </LocationAttachmentRow>
-              <AttachmentPrivacyNote />
+
             {localAttachments.map((attachment, index) => (
               <View key={attachment.id} style={[styles.sourceSection, { borderColor: colors.border, backgroundColor: colors.card }]}>
                 <TouchableOpacity onPress={() => void openPropertyAttachment({ ...attachment, managedUri: attachment.uri, privacy: { classification: 'normal', disclosurePolicy: 'normal' } })} testID={`property-edit-open-${attachment.id}`}>
@@ -2416,7 +2412,6 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
           </View>
         </View>
       </Modal>
-
 
       {circleShareOpen && <PropertyCircleShare key={property.core.id} property={property} onClose={() => setCircleShareOpen(false)} />}
       {mode === 'detail' && (

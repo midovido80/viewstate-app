@@ -34,15 +34,6 @@ export function LocationAttachmentButton({ label, icon, onPress, testID, disable
   </TouchableOpacity>;
 }
 
-export function AttachmentPrivacyNote() {
-  const colors = useColors();
-  const { fonts, isRTL, t } = useI18n();
-  return <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 6, alignItems: 'flex-start' }}>
-    <Feather name="lock" size={14} color={colors.mutedForeground} />
-    <Text style={{ flex: 1, color: colors.mutedForeground, fontFamily: fonts.regular, fontSize: 12, textAlign: isRTL ? 'right' : 'left' }}>{t('enrich.attachment_privacy')}</Text>
-  </View>;
-}
-
 export const locationLinkInputStyle = { minHeight: 44, borderRadius: 12, paddingHorizontal: 12 };
 
 const styles = StyleSheet.create({

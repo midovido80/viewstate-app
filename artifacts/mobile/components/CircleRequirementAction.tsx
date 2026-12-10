@@ -235,14 +235,7 @@ export function CircleRequirementAction({
           onPress={() => void change()}
         />
       )}
-      {enable && circles.length > 0 && (
-        <Text style={noteStyle}>
-          {label(
-            "Sharing shows your name, company and contact number to circle members. Client name and phone stay private.",
-            "عند مشاركة الطلب يظهر اسمك ومكتبك ورقم تواصلك لأعضاء الدائرة. اسم العميل ورقمه يظلان خاصين.",
-          )}
-        </Text>
-      )}
+
     </View>
   );
 }
