@@ -576,6 +576,24 @@ test('Comparison shows actual client range, area names and unknown evidence in b
   }
 });
 
+test('Comparison marks company staff and bachelors compatible while showing both recorded choices', async () => {
+  const { matchingComparisonRows } = await import('../services/matchingPresentation.ts');
+  for (const [requested, offered] of [['company_staff', 'bachelor'], ['bachelor', 'company_staff']] as const) {
+    const built = buildTransientRequirement({ id: REQUIREMENT_ID, seekerId: 's', purpose: 'rent', propertyType: 'apartment', preferredAreaIds: [AREA_ID], minimumBudget: 500, maximumBudget: 800, notes: '', occupancy: requested });
+    assert.ok(built.ok); if (!built.ok) return;
+    const base = matchingProperty('p');
+    const p = { ...base, typeDetails: { ...base.typeDetails, occupancy: offered } } as Property;
+    const result = evaluateMatch(built.value, { property: p });
+    for (const language of ['ar', 'en'] as const) {
+      const row: import('../services/matchingPresentation.ts').MatchingComparisonRow = matchingComparisonRows(result, built.value, p, language).find(item => item.field === 'occupancy')!;
+      assert.equal(row.status, 'matched');
+      assert.equal(row.statusLabel, language === 'ar' ? 'متوافق' : 'Meets');
+      assert.notEqual(row.requested, row.offered);
+      assert.notEqual(row.offered, language === 'ar' ? 'غير مسجل' : 'Not recorded');
+    }
+  }
+});
+
 test('Reverse grouping counts distinct people and properties, preserving separate requests and pending results', async () => {
   const { groupMatchingByProperty, personPropertyCounts, propertyPeopleCounts, matchingCountLabel } = await import('../services/matchingGroups.ts');
   const person = createPerson({ id: 's1', name: 'Same name', displayPhone: '50000001', classifications: ['seeker'] });
