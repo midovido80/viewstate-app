@@ -8,7 +8,13 @@ import { TextInput, FieldSelect } from "@/components/FormField";
 import { useUserData } from "@/contexts/UserDataContext";
 import { CANCEL_ACTION_COLOR } from "@/constants/cancelAction";
 import { useRef, useState } from "react";
-import { Modal, StyleSheet, TouchableOpacity, View } from "react-native";
+import {
+  Keyboard,
+  Modal,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useScreenInsets } from "@/hooks/useScreenInsets";
 import { Button } from "@/components/Button";
@@ -184,6 +190,14 @@ export default function NewPersonScreen() {
     persist: persistQuick,
     fallback: params.quickImportId ? "/intake" : "/people",
     completed: () => committed.current,
+    step: () => {
+      if (saving) return true;
+      if (entryMode !== "manual") return false;
+      Keyboard.dismiss();
+      setError("");
+      setEntryMode("choose");
+      return true;
+    },
   });
   const toggle = (value: PersonClassification) =>
     setClassifications((current) => {
@@ -198,6 +212,7 @@ export default function NewPersonScreen() {
     PHONE_COUNTRIES[0];
 
   const importContact = () => {
+    if (saving || saveFlight.current || committed.current) return;
     setError("");
     if (!classifications.length) return;
     setBatchImportOpen(true);
@@ -415,7 +430,6 @@ export default function NewPersonScreen() {
             >
               {t("people.classifications")}
             </Text>
-
           </View>
           {PERSON_CLASSIFICATION_GROUPS.map((group) => (
             <View
@@ -532,38 +546,42 @@ export default function NewPersonScreen() {
               title={
                 returnRequirementId
                   ? language === "ar"
-                    ? "إضافة يدوي"
-                    : "Add manually"
-                  : t("people.manual_entry")
-              }
-              onPress={() => setEntryMode("manual")}
-              testID="person-manual-entry"
-            />
-            <Button
-              title={
-                returnRequirementId
-                  ? language === "ar"
                     ? "من سجل الهاتف"
                     : "Phone contacts"
                   : t("people.import_contact")
               }
               onPress={importContact}
-              variant="outline"
+              disabled={saving}
               testID="person-import-entry"
+            />
+            <Button
+              title={
+                returnRequirementId
+                  ? language === "ar"
+                    ? "إضافة يدوي"
+                    : "Add manually"
+                  : t("people.manual_entry")
+              }
+              onPress={() => setEntryMode("manual")}
+              variant="outline"
+              disabled={saving}
+              testID="person-manual-entry"
             />
           </View>
         ) : null}
         {entryMode === "choose" ? null : (
           <>
-            {fromProperty && (
-              <Button
-                title={t("people.import_contact")}
-                onPress={importContact}
-                disabled={!classifications.length}
-                variant="outline"
-                testID="person-import-source"
-              />
-            )}
+            <Button
+              title={t("people.import_contact")}
+              onPress={importContact}
+              disabled={saving || !classifications.length}
+              variant="outline"
+              testID={
+                fromProperty
+                  ? "person-import-source"
+                  : "person-change-to-contacts"
+              }
+            />
             <TextInput
               value={name}
               onChangeText={setName}
@@ -719,14 +737,16 @@ export default function NewPersonScreen() {
           onClose={() => setBatchImportOpen(false)}
           onImported={(result) => {
             setBatchImportOpen(false);
-            if (fromProperty && router.canGoBack()) router.back();
-            else
-              router.replace({
-                pathname: "/people",
-                params: result?.imported
-                  ? { contactsSaved: String(result.imported) }
-                  : {},
-              } as never);
+            personExit(() => {
+              if (fromProperty && router.canGoBack()) router.back();
+              else
+                router.replace({
+                  pathname: "/people",
+                  params: result?.imported
+                    ? { contactsSaved: String(result.imported) }
+                    : {},
+                } as never);
+            });
           }}
         />
       ) : null}

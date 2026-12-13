@@ -42,6 +42,12 @@ export function Button({
 }: ButtonProps) {
   const colors = useColors();
   const { fonts, t } = useI18n();
+  const isBack = [
+    t("capture.back"),
+    t("studio.back"),
+    "السابق",
+    "Previous",
+  ].includes(title);
   const isNavigation =
     variant === "navigation" ||
     [
@@ -53,30 +59,34 @@ export function Button({
   const isCancel = isCancelActionLabel(title);
   const foreground = isCancel
     ? CANCEL_ACTION_COLOR
-    : isNavigation
-      ? colors.pilot2
-        ? colors.primary
-        : navigationButtonTextStyle.color
-      : variant === "whatsapp"
-        ? colors.whatsappForeground
-        : variant === "primary"
-          ? "#FFFFFF"
-          : variant === "outline"
-            ? colors.primary
-            : colors.foreground;
+    : isBack
+      ? colors.primary
+      : isNavigation
+        ? colors.pilot2
+          ? colors.primary
+          : navigationButtonTextStyle.color
+        : variant === "whatsapp"
+          ? colors.whatsappForeground
+          : variant === "primary"
+            ? "#FFFFFF"
+            : variant === "outline"
+              ? colors.primary
+              : colors.foreground;
   const backgroundColor = isCancel
     ? colors.card
-    : isNavigation
-      ? colors.pilot2
-        ? colors.card
-        : navigationButtonStyle.backgroundColor
-      : variant === "whatsapp"
-        ? colors.whatsapp
-        : variant === "primary"
-          ? colors.primary
-          : variant === "secondary"
-            ? colors.secondary
-            : colors.card;
+    : isBack
+      ? colors.card
+      : isNavigation
+        ? colors.pilot2
+          ? colors.card
+          : navigationButtonStyle.backgroundColor
+        : variant === "whatsapp"
+          ? colors.whatsapp
+          : variant === "primary"
+            ? colors.primary
+            : variant === "secondary"
+              ? colors.secondary
+              : colors.card;
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -107,6 +117,7 @@ export function Button({
             backgroundColor: colors.card,
             borderColor: colors.border,
           },
+        isBack && { backgroundColor: colors.card, borderColor: colors.primary },
         style,
       ]}
     >
