@@ -13,7 +13,7 @@ import { QuickMatchingResults } from '@/components/QuickMatchingResults';
 import { emptyQuickMatchingFilters, validQuickMatchingFilters, runQuickMatching, type QuickMatchingFilters, type QuickPropertyMatch } from '@/services/quickMatching';
 import { useUserData } from '@/contexts/UserDataContext';
 import { MatchingResultsGroups } from '@/components/MatchingResultsGroups';
-import type { MatchingResultsLayout } from '@/services/matchingGroups';
+import { groupsWithMatchingProperties, type MatchingResultsLayout } from '@/services/matchingGroups';
 import { readMatchingReturn, rememberMatchingReturn } from '@/services/matchingReturnSession';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View, ScrollView } from 'react-native';
@@ -249,7 +249,7 @@ export default function MatchingScreen() {
     }
   };
 
-  const resultGroups = resultScopeKey === scopeKey ? matchAllGroups : null;
+  const resultGroups = resultScopeKey === scopeKey && matchAllGroups ? groupsWithMatchingProperties(matchAllGroups) : null;
   const activeUnlinked = resultScopeKey === scopeKey ? unlinkedRun : null;
   const savedResults = resultGroups?.some(group =>
     group.requirementGroups.some(request => request.matches.length > 0 || request.needsConfirmation.length > 0));

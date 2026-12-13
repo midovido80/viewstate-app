@@ -294,6 +294,18 @@ test('Match All retains empty Requirement cards without counting them as suggest
   assert.deepEqual(groups[1]?.requirementGroups[0]?.needsConfirmation, []);
   const { personPropertyCounts } = await import('../services/matchingGroups.ts');
   assert.deepEqual(personPropertyCounts(groups[1]!), { ready: 0, pending: 0 });
+  const { groupsWithMatchingProperties } = await import('../services/matchingGroups.ts');
+  const pending = { ...match('pending-property', 80), category: 'needs_confirmation' as const, qualifies: false };
+  const mixed = [
+    { ...groups[0], requirementGroups: [...groups[0].requirementGroups, { ...groups[1].requirementGroups[0], requirement: { ...empty.value, seekerId: 'person-1' } }] },
+    { ...groups[1], requirementGroups: [{ ...groups[1].requirementGroups[0], needsConfirmation: [pending] }] },
+  ];
+  const before = JSON.stringify(mixed);
+  const visible = groupsWithMatchingProperties(mixed);
+  assert.equal(visible.length, 1);
+  assert.deepEqual(visible[0].requirementGroups.map(item => item.requirement.id), [first.value.id, second.value.id]);
+  assert.deepEqual(groupsWithMatchingProperties([groups[1]]), []);
+  assert.equal(JSON.stringify(mixed), before);
 });
 
 test('Match All filters invalid saved Requirements without changing them', () => {
@@ -526,12 +538,9 @@ test('cards and refinements handle repeated taps in both languages without chang
         onReplace: () => {},
         onOpenProperty: () => {},
       }));
-      assert.ok(emptyTree.some(item => item.props.testID === `matching-request-group-${r.value.id}`));
-      const emptyState = emptyTree.find(item => item.props.testID === `matching-empty-state-${r.value.id}`)!;
-      assert.ok(JSON.stringify(emptyState).includes(ar ? 'تم تقييم 2 عقارات' : '2 properties were evaluated'));
-      const refinementNode = emptyTree.find(item => item.type === MatchingRefinements)!;
-      const refinementControl = elements(MatchingRefinements(refinementNode.props));
-      assert.ok(refinementControl.some(item => item.type === 'Button' && item.props.title === (ar ? 'ضبط شروط هذه النتائج' : 'Refine these results')));
+      assert.equal(emptyTree.some(item => item.props.testID === `matching-request-group-${r.value.id}`), false);
+      assert.equal(emptyTree.some(item => item.props.testID === `matching-person-group-${group.person.id}`), false);
+      assert.equal(emptyTree.some(item => item.type === MatchingRefinements), false);
       const zeroCounts = JSON.stringify(emptyTree.find(item => item.props.testID === 'matching-distinct-counts'));
       assert.ok(zeroCounts.includes(ar ? '0 عقارات مرشحة' : '0 suggested properties'));
       assert.equal(emptyTree.some(item => item.type === MatchingResultCard), false);

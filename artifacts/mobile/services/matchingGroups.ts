@@ -29,6 +29,15 @@ export interface MatchingPropertyGroup {
   people: PropertyPersonMatches[];
 }
 
+export function groupsWithMatchingProperties(
+  groups: readonly MatchAllPersonGroup[],
+): MatchAllPersonGroup[] {
+  return groups.flatMap(group => {
+    const requirementGroups = group.requirementGroups.filter(request => request.matches.length > 0);
+    return requirementGroups.length ? [{ ...group, requirementGroups }] : [];
+  });
+}
+
 /** Presentation of the same bounded shortlists. No scoring, candidate search or writes. */
 export function groupMatchingByProperty(
   groups: readonly MatchAllPersonGroup[],
