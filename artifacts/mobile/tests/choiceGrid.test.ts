@@ -270,6 +270,20 @@ test("Action buttons keep one native press target across loading and disabled tr
   assert.equal(presses, 1);
 });
 
+test("Back and Previous buttons stay visually distinct from forward actions", async () => {
+  const { Button } = await import("../components/Button.tsx");
+  const flatten = (style: any) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+  for (const title of ["Previous", "السابق", "capture.back", "studio.back"]) {
+    let presses = 0;
+    const back = Button({ title, onPress: () => presses++ });
+    const next = Button({ title: "Next", onPress() {} });
+    assert.notEqual(flatten(back.props.style).backgroundColor, flatten(next.props.style).backgroundColor);
+    assert.equal(flatten(back.props.style).borderWidth, 1);
+    back.props.onPress();
+    assert.equal(presses, 1);
+  }
+});
+
 test("Native scroll viewport preserves refs, input taps and scrolling while keeping its height bounded", async () => {
   const { KeyboardAwareScrollViewCompat } =
     await import("../components/KeyboardAwareScrollViewCompat.tsx");
@@ -483,6 +497,7 @@ test("three-page footer uses Previous, saves only on the last page, dismisses ke
         (item) => item.type === "Pressable",
       );
       assert.equal(buttons.length, 2);
+      assert.notEqual(buttons[0].props.style.backgroundColor, buttons[1].props.style.backgroundColor);
       assert.equal(
         buttons[0].props.children.props.children,
         rtl ? "السابق" : "Previous",

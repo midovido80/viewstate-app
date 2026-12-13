@@ -73,7 +73,8 @@ export function PropertyWizardFooter({
           id: 'previous',
           label: ar ? 'السابق' : 'Previous',
           action: previous,
-          color: colors.accent,
+          color: colors.card,
+          foreground: colors.primary,
         },
         {
           id: 'next',
@@ -87,6 +88,7 @@ export function PropertyWizardFooter({
                 : 'Next',
           action: next,
           color: colors.primary,
+          foreground: colors.primaryForeground,
         },
       ].map((item) => (
         <Pressable
@@ -103,11 +105,13 @@ export function PropertyWizardFooter({
             justifyContent: 'center',
             borderRadius: 10,
             backgroundColor: item.color,
+            borderWidth: 1,
+            borderColor: colors.primary,
             opacity: busy ? 0.55 : 1,
           }}
         >
           <Text
-            style={{ fontFamily: fonts.bold, color: 'white', fontSize: 16 }}
+            style={{ fontFamily: fonts.bold, color: item.foreground, fontSize: 16 }}
           >
             {item.label}
           </Text>

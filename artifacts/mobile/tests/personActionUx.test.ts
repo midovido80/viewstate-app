@@ -24,6 +24,36 @@ function compileExpression(
   ) => unknown;
 }
 
+test("New person Back restores method selection without clearing the manual draft", async () => {
+  const source = await readFile("app/person/new.tsx", "utf8");
+  const file = ts.createSourceFile("new.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let stepExpression: ts.Expression | undefined;
+  const visit = (node: ts.Node) => {
+    if (ts.isCallExpression(node) && node.expression.getText(file) === "useDraftBack") {
+      const options = node.arguments[0];
+      if (options && ts.isObjectLiteralExpression(options)) {
+        const step = options.properties.find(item => ts.isPropertyAssignment(item) && item.name.getText(file) === "step");
+        if (step && ts.isPropertyAssignment(step)) stepExpression = step.initializer;
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  assert.ok(stepExpression);
+  for (const saving of [false, true]) {
+    const draft = { name: "اسم تجريبي", phone: "50000000", notes: "ملاحظة", classifications: ["broker"], mode: "manual" };
+    let dismissals = 0;
+    const step = compileExpression(file, stepExpression, ["saving", "entryMode", "Keyboard", "setError", "setEntryMode"], [saving, draft.mode, { dismiss: () => dismissals++ }, () => {}, (mode: string) => { draft.mode = mode; }]);
+    assert.equal(step(), true);
+    assert.deepEqual(draft, { name: "اسم تجريبي", phone: "50000000", notes: "ملاحظة", classifications: ["broker"], mode: saving ? "manual" : "choose" });
+    assert.equal(dismissals, saving ? 0 : 1);
+  }
+  const chooseStep = compileExpression(file, stepExpression, ["saving", "entryMode"], [false, "choose"]);
+  assert.equal(chooseStep(), false);
+  assert.ok(source.indexOf('testID="person-import-entry"') < source.indexOf('testID="person-manual-entry"'));
+  assert.match(source, /person-change-to-contacts/);
+});
+
 test("Person primary actions follow assigned classifications and retain a visible Edit action", async () => {
   const source = await readFile("app/person/[personId].tsx", "utf8");
 
