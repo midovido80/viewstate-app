@@ -559,3 +559,27 @@ test("Whole-building housing follows structured multi-selection without reading 
   assert.equal(run(r,building(['mixed'])).category,'needs_confirmation');
   assert.equal(run(r,building([])).category,'needs_confirmation');
 });
+
+test("Company staff and bachelors are compatible in both directions without rewriting recorded facts", () => {
+  for (const [requested, offered] of [["company_staff", "bachelor"], ["bachelor", "company_staff"]] as const) {
+    for (const policy of [{}, { strictFields: ["occupancy"] }]) {
+      const result = run(req({ occupancy: requested }), property({ occupancy: offered }), policy);
+      assert.equal(result.category, "direct");
+      assert.equal(result.differenceCount, 0);
+      const explanation = result.explanations.find(item => item.criterion === "occupancy")!;
+      assert.equal(explanation.status, "matched");
+      assert.equal(explanation.expected, requested);
+      assert.equal(explanation.actual, offered);
+      assert.equal(explanation.awardedPoints, explanation.possiblePoints);
+    }
+    const building = { ...property(), core: { ...property().core, propertyType: "whole_building" },
+      typeDetails: { propertyType: "whole_building", housingTypes: ["family", offered] } } as Property;
+    const result = run(req({ propertyType: "whole_building", occupancy: requested }), building);
+    assert.equal(result.category, "direct");
+    assert.equal(result.explanations.find(item => item.criterion === "occupancy")?.actual, offered);
+    assert.equal(run(req({ occupancy: requested }), property({ occupancy: undefined })).category, "needs_confirmation");
+    for (const other of ["family", "women", "mixed"]) {
+      assert.notEqual(run(req({ occupancy: requested }), property({ occupancy: other })).category, "direct");
+    }
+  }
+});

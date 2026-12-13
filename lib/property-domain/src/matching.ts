@@ -6,7 +6,7 @@ import { PROPERTY_DETAIL_FIELD_DEFINITIONS } from "./taxonomy.ts";
 import { projectPropertyProfileDetails } from "./formContracts.ts";
 
 /** One executable policy. Old score results are never accepted by the selector. */
-export const MATCH_ENGINE_VERSION = "shortlist-v8" as const;
+export const MATCH_ENGINE_VERSION = "shortlist-v9" as const;
 export const MATCHING_DEFAULT_POLICY = {
   maximumResults: 5,
   maximumDifferences: 2,
@@ -93,6 +93,11 @@ export function isBlockingMatchUnknown(item: MatchExplanation): boolean {
 
 const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
+/** These housing choices serve the same requirement; retain the recorded values. */
+const compatibleHousing = (expected: unknown, actual: unknown): boolean =>
+  expected === actual ||
+  ((expected === "bachelor" || expected === "company_staff") &&
+    (actual === "bachelor" || actual === "company_staff"));
 const unwrap = (value: unknown): unknown =>
   value && typeof value === "object" && "value" in value ? value.value : value;
 const amenityFields: Readonly<Record<string, string>> = {
@@ -310,7 +315,8 @@ export function evaluateMatch(
         ? finite(actual) && actual >= Number(expected)
         : comparison === "maximum"
           ? finite(actual) && actual <= Number(expected)
-          : actual === expected);
+          : actual === expected ||
+            (field === "occupancy" && compatibleHousing(expected, actual)));
     const difference =
       finite(expected) && finite(actual) ? actual - expected : undefined;
     const ratio =
@@ -537,10 +543,14 @@ export function evaluateMatch(
       requirement.occupancy !== undefined &&
       requirement.occupancy !== "any"
     ) {
+      const compatibleType = Array.isArray(facts.housingTypes)
+        ? facts.housingTypes.find(value => value === requirement.occupancy) ??
+          facts.housingTypes.find(value => compatibleHousing(requirement.occupancy, value))
+        : undefined;
       const housing =
         Array.isArray(facts.housingTypes) && facts.housingTypes.length
-          ? facts.housingTypes.includes(requirement.occupancy)
-            ? requirement.occupancy
+          ? compatibleType !== undefined
+            ? compatibleType
             : facts.housingTypes.includes("mixed")
               ? undefined
               : facts.housingTypes.join(", ")
