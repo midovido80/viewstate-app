@@ -18,6 +18,7 @@ import { getAreaById } from "@/constants/kuwait-areas";
 import { formatPrice, formatRentalPrice } from "@/constants/market";
 import {
   groupMatchingByProperty,
+  groupsWithMatchingProperties,
   matchingCountLabel,
   personPropertyCounts,
   propertyPeopleCounts,
@@ -27,7 +28,7 @@ import {
 import type { MatchAllPersonGroup } from "@/services/matchingUi";
 
 export function MatchingResultsGroups({
-  groups,
+  groups: allGroups,
   properties,
   layout,
   onLayoutChange,
@@ -65,7 +66,10 @@ export function MatchingResultsGroups({
     fontFamily: fonts.regular,
     textAlign: isRTL ? ("right" as const) : ("left" as const),
   };
-  const propertyGroups = groupMatchingByProperty(groups);
+  const groups = groupsWithMatchingProperties(allGroups);
+  const propertyGroups = groupMatchingByProperty(groups).filter(group =>
+    group.people.some(person => person.ready.length > 0),
+  );
   const firstGroup =
     layout.view === "people"
       ? groups[0] && `person:${groups[0].person.id}`
@@ -356,25 +360,6 @@ export function MatchingResultsGroups({
                             ),
                           ).size,
                           "properties",
-                        )}
-                      {!item.matches.length &&
-                        !item.needsConfirmation.length && (
-                          <View
-                            testID={`matching-empty-state-${item.requirement.id}`}
-                            style={{
-                              padding: 10,
-                            }}
-                          >
-                            <Text style={{ ...text, fontSize: 12, lineHeight: 18 }}>
-                              {item.evaluatedCandidateCount === 0
-                                ? ar
-                                  ? "لم تتوفر عقارات للتقييم في هذه الجولة. لم يتغير الطلب المحفوظ."
-                                  : "No properties were available in this run. The saved request was not changed."
-                                : ar
-                                  ? `تم تقييم ${item.evaluatedCandidateCount} عقارات. لا تظهر ترشيحات في هذه الجولة. اضبط النتائج؛ لم يتغير الطلب المحفوظ.`
-                                  : `${item.evaluatedCandidateCount} properties were evaluated. No suggestions are shown in this run. Refine this run; the saved request was not changed.`}
-                            </Text>
-                          </View>
                         )}
                       <MatchingRefinements
                         requirement={item.requirement}
