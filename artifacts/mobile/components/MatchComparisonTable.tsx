@@ -9,6 +9,7 @@ import { Text } from "@/components/AppText";
 import { useI18n } from "@/contexts/I18nContext";
 import { useColors } from "@/hooks/useColors";
 import { matchingComparisonRows } from "@/services/matchingPresentation";
+import { pilot2Theme, pilot2Typography } from "@/constants/pilot2Theme";
 
 export function MatchComparisonTable({
   result,
@@ -23,25 +24,26 @@ export function MatchComparisonTable({
     colors = useColors(),
     ar = language === "ar";
   const rows = matchingComparisonRows(result, requirement, property, language);
+  const type = pilot2Typography(fonts);
+  const space = pilot2Theme.space;
   const row = {
     direction: "ltr" as const,
     flexDirection: isRTL ? ("row-reverse" as const) : ("row" as const),
     alignItems: "stretch" as const,
   };
   const text = {
+    ...type.label,
     color: colors.foreground,
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    lineHeight: 20,
     textAlign: isRTL ? ("right" as const) : ("left" as const),
+    fontVariant: ["tabular-nums"] as "tabular-nums"[],
   };
   return (
     <View
       testID="match-comparison-table"
       style={{
-        borderWidth: 1.5,
-        borderColor: colors.primary,
-        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: pilot2Theme.radius.control,
         overflow: "hidden",
         backgroundColor: colors.card,
       }}
@@ -50,8 +52,8 @@ export function MatchComparisonTable({
         style={{
           ...row,
           backgroundColor: colors.secondary,
-          padding: 8,
-          gap: 8,
+          padding: space.sm,
+          gap: space.sm,
         }}
       >
         {[
@@ -61,57 +63,92 @@ export function MatchComparisonTable({
         ].map((label) => (
           <Text
             key={label}
-            style={{ ...text, fontFamily: fonts.bold, flex: 1 }}
+            style={{ ...text, fontFamily: fonts.bold, flex: 1, minWidth: 0 }}
           >
             {label}
           </Text>
         ))}
       </View>
-      {rows.map((item, index) => (
-        <View
-          key={`${item.field}-${index}`}
-          testID={`match-comparison-${item.field}`}
-          style={{
-            ...row,
-            padding: 8,
-            gap: 8,
-            borderTopWidth: 1,
-            borderColor: colors.border,
-          }}
-        >
-          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-            <Text selectable style={{ ...text, fontFamily: fonts.medium }}>
-              {item.label}
-            </Text>
-            <View style={{ ...row, gap: 4, alignItems: "center" }}>
-              <Feather
-                name={
-                  item.status === "matched"
-                    ? "check-circle"
-                    : item.status === "unknown"
-                      ? "help-circle"
-                      : "alert-circle"
-                }
-                size={15}
-                color={
-                  item.status === "matched"
-                    ? colors.primary
-                    : colors.mutedForeground
-                }
-              />
-              <Text style={{ ...text, fontSize: 11, flexShrink: 1 }}>
-                {item.statusLabel}
+      {rows.map((item, index) => {
+        const matched = item.status === "matched";
+        const unknown = item.status === "unknown";
+        const foreground = matched
+          ? colors.agreementForeground
+          : unknown
+            ? colors.unconfirmedForeground
+            : colors.differenceForeground;
+        const background = matched
+          ? colors.agreementSurface
+          : unknown
+            ? colors.unconfirmedSurface
+            : colors.differenceSurface;
+        return (
+          <View
+            key={`${item.field}-${index}`}
+            testID={`match-comparison-${item.field}`}
+            style={{
+              ...row,
+              padding: space.sm,
+              gap: space.sm,
+              backgroundColor: background,
+              borderTopWidth: 1,
+              borderColor: colors.border,
+            }}
+          >
+            <View style={{ flex: 1, minWidth: 0, gap: space.xs }}>
+              <Text selectable style={{ ...text, fontFamily: fonts.medium }}>
+                {item.label}
               </Text>
+              <View style={{ ...row, gap: space.xs, alignItems: "center" }}>
+                <Feather
+                  name={
+                    matched
+                      ? "check-circle"
+                      : unknown
+                        ? "help-circle"
+                        : "alert-circle"
+                  }
+                  size={16}
+                  color={foreground}
+                />
+                <Text
+                  style={{
+                    ...text,
+                    ...type.caption,
+                    color: foreground,
+                    flexShrink: 1,
+                  }}
+                >
+                  {item.statusLabel}
+                </Text>
+              </View>
             </View>
+            <Text
+              selectable
+              style={{
+                ...text,
+                flex: 1,
+                minWidth: 0,
+                fontFamily: fonts.regular,
+              }}
+            >
+              {item.requested}
+            </Text>
+            <Text
+              selectable
+              style={{
+                ...text,
+                flex: 1,
+                minWidth: 0,
+                color: foreground,
+                fontFamily: fonts.bold,
+              }}
+            >
+              {item.offered}
+            </Text>
           </View>
-          <Text selectable style={{ ...text, flex: 1, minWidth: 0 }}>
-            {item.requested}
-          </Text>
-          <Text selectable style={{ ...text, flex: 1, minWidth: 0 }}>
-            {item.offered}
-          </Text>
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }

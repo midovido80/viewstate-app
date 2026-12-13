@@ -70,7 +70,7 @@ test("Inbox routes to dedicated settings and match detail, with canonical share 
   assert.doesNotMatch(inbox, /CircleNotificationSettings/);
   assert.match(
     details,
-    /matchingComparisonRows\(match\.result, match\.requirement, property, language\)/,
+    /<MatchComparisonTable result=\{match\.result\} requirement=\{match\.requirement\} property=\{property\}/,
   );
   assert.match(details, /await notifications\.resolve\(notice\.id\)/);
   assert.match(details, /matchNoticeId: notice\.id/);
