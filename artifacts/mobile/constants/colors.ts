@@ -33,6 +33,12 @@ const colors = {
     destructiveForeground: '#FFFFFF',
 
     success: '#087F5B',
+    agreementSurface: '#EAF7F1',
+    agreementForeground: '#087F5B',
+    differenceSurface: '#FFF0F2',
+    differenceForeground: '#A83B48',
+    unconfirmedSurface: '#F1F3F6',
+    unconfirmedForeground: '#526174',
     whatsapp: '#087F5B',
     whatsappForeground: '#FFFFFF',
     warning: '#FFB84D',

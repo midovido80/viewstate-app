@@ -12,7 +12,7 @@ import { useI18n } from '@/contexts/I18nContext';
 import { useMatchNotifications } from '@/contexts/MatchNotificationsContext';
 import { matchNoticeEvidence } from '@/services/matchNoticePresentation';
 import { currentNoticeMatch } from '@/services/matchNotifications';
-import { matchingComparisonRows } from '@/services/matchingPresentation';
+import { MatchComparisonTable } from '@/components/MatchComparisonTable';
 
 export default function NotificationMatchScreen() {
   const { noticeId } = useLocalSearchParams<{ noticeId?: string }>();
@@ -38,7 +38,6 @@ export default function NotificationMatchScreen() {
   const price = offer?.transaction === 'rent'
     ? formatRentalPrice(offer.rentalPrice.amount, offer.rentalPrice.currencyCode, offer.rentalPeriodId, language, t)
     : offer ? formatPrice(offer.salePrice.amount, offer.salePrice.currencyCode, language) : undefined;
-  const comparisonRows = comparison && match ? matchingComparisonRows(match.result, match.requirement, property, language) : [];
 
   async function run(action: 'share' | 'compare' | 'snooze') {
     if (!notice || flight.current) return;
@@ -119,11 +118,7 @@ export default function NotificationMatchScreen() {
             <Text accessibilityRole="header" style={[styles.heading, { textAlign: align, fontFamily: fonts.bold }]}>
               {L('مقارنة الطلب بالعقار', 'Compare request and property')}
             </Text>
-            {comparisonRows.map(item => <View key={item.field} style={styles.comparisonRow}>
-              <Text style={[styles.text, { textAlign: align, fontFamily: fonts.bold }]}>{item.label} · {item.statusLabel}</Text>
-              <Text style={[styles.muted, { textAlign: align, fontFamily: fonts.regular }]}>{L('الطلب', 'Requested')} · {item.requested}</Text>
-              <Text style={[styles.muted, { textAlign: align, fontFamily: fonts.regular }]}>{L('العقار', 'Offered')} · {item.offered}</Text>
-            </View>)}
+            <MatchComparisonTable result={match.result} requirement={match.requirement} property={property} />
           </Card>}
           <Action label={L('مشاركة العقار', 'Share property')} disabled={busy || !match} onPress={() => void run('share')} />
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: options, disabled: !match || busy }}
@@ -152,7 +147,6 @@ const styles = StyleSheet.create({
   muted: { fontSize: 14, color: colors.muted },
   evidence: { gap: 8, marginTop: 10 },
   unknown: { backgroundColor: colors.soft, borderRadius: 8, padding: 9, color: colors.ink },
-  comparisonRow: { gap: 3, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   more: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   error: { color: colors.red },
 });
