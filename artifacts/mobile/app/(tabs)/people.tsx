@@ -1,4 +1,8 @@
 import { Text } from "@/components/AppText";
+import {
+  RecordActionMenu,
+  RecordActionsButton,
+} from "@/components/RecordActionMenu";
 import { useSyncedFocusEffect as useFocusEffect } from "@/hooks/useSyncedFocusEffect";
 import { useUserData } from "@/contexts/UserDataContext";
 import {
@@ -7,10 +11,7 @@ import {
 } from "@/components/filters/RaisedFilterButton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PeopleDirectoryControls } from "@/components/people/PeopleDirectoryControls";
-import {
-  PersonIdentity,
-  PeopleContactButton,
-} from "@/components/people/PeopleIdentity";
+import { PersonIdentity } from "@/components/people/PeopleIdentity";
 import {
   createPeopleDirectorySearch,
   type PeopleRoleFilter,
@@ -31,7 +32,11 @@ import { Feather } from "@expo/vector-icons";
 import { useScreenInsets } from "@/hooks/useScreenInsets";
 import { useColors } from "@/hooks/useColors";
 import { useI18n, Translations } from "@/contexts/I18nContext";
-import { readPropertySourceSnapshot, type Person } from "@/services/people";
+import {
+  canOwnPropertyRequirement,
+  readPropertySourceSnapshot,
+  type Person,
+} from "@/services/people";
 
 import {
   formatPrice,
@@ -76,6 +81,7 @@ export default function PeopleScreen() {
   const intentFilterWidth = useIntentFilterWidth();
   const { t, language, isRTL, fonts } = useI18n();
   const [people, setPeople] = useState<Person[]>([]);
+  const [actionPerson, setActionPerson] = useState<Person | null>(null);
   const [activityByPerson, setActivityByPerson] = useState<
     Map<string, PersonActivityLine[]>
   >(new Map());
@@ -527,6 +533,7 @@ export default function PeopleScreen() {
             ]}
           >
             <TouchableOpacity
+              onLongPress={() => setActionPerson(item)}
               onPress={() =>
                 router.push(`/person/${encodeURIComponent(item.id)}` as never)
               }
@@ -584,22 +591,95 @@ export default function PeopleScreen() {
                 </Text>
               ) : null}
             </TouchableOpacity>
-            <PeopleContactButton
-              label={t("people.call")}
-              testID={`person-call-${item.id}`}
-              onPress={() => {
-                setContactError("");
-                void Linking.openURL(`tel:${item.normalizedPhone}`).catch(() =>
-                  setContactError(
-                    language === "ar"
-                      ? "تعذّر فتح الاتصال. حاول مرة أخرى."
-                      : "Could not open the dialer. Try again.",
-                  ),
-                );
-              }}
+            <RecordActionsButton
+              label={language === "ar" ? "إجراءات الشخص" : "Person actions"}
+              onPress={() => setActionPerson(item)}
             />
           </View>
         )}
+      />
+      <RecordActionMenu
+        onClose={() => setActionPerson(null)}
+        menu={
+          actionPerson
+            ? {
+                title: actionPerson.name,
+                actions: [
+                  {
+                    id: "view",
+                    label: language === "ar" ? "عرض التفاصيل" : "View details",
+                    onPress: () => {
+                      const id = actionPerson.id;
+                      setActionPerson(null);
+                      router.push(`/person/${encodeURIComponent(id)}` as never);
+                    },
+                  },
+                  {
+                    id: "edit",
+                    label: language === "ar" ? "تعديل الشخص" : "Edit person",
+                    onPress: () => {
+                      const id = actionPerson.id;
+                      setActionPerson(null);
+                      router.push(
+                        `/person/${encodeURIComponent(id)}?action=edit` as never,
+                      );
+                    },
+                  },
+                  {
+                    id: "call",
+                    label: t("people.call"),
+                    onPress: () => {
+                      const phone = actionPerson.normalizedPhone;
+                      setActionPerson(null);
+                      setContactError("");
+                      void Linking.openURL(`tel:${phone}`).catch(() =>
+                        setContactError(
+                          language === "ar"
+                            ? "تعذّر فتح الاتصال. حاول مرة أخرى."
+                            : "Could not open the dialer. Try again.",
+                        ),
+                      );
+                    },
+                  },
+                  {
+                    id: "whatsapp",
+                    label: t("people.whatsapp"),
+                    onPress: () => {
+                      const id = actionPerson.id;
+                      setActionPerson(null);
+                      router.push(
+                        `/person/${encodeURIComponent(id)}?action=whatsapp` as never,
+                      );
+                    },
+                  },
+                  {
+                    id: "match",
+                    label: language === "ar" ? "طابق" : "Match",
+                    disabled: !canOwnPropertyRequirement(actionPerson),
+                    onPress: () => {
+                      const id = actionPerson.id;
+                      setActionPerson(null);
+                      router.push(
+                        `/person/${encodeURIComponent(id)}?action=match` as never,
+                      );
+                    },
+                  },
+                  {
+                    id: "delete",
+                    label: language === "ar" ? "حذف الشخص…" : "Delete person…",
+                    danger: true,
+                    onPress: () => {
+                      const id = actionPerson.id;
+                      setActionPerson(null);
+                      router.push(
+                        `/person/${encodeURIComponent(id)}?action=delete` as never,
+                      );
+                    },
+                  },
+                ],
+              }
+            : null
+        }
       />
     </View>
   );

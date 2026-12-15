@@ -128,9 +128,10 @@ function propertyTextChanges(text: Partial<Record<EditablePropertyText, string>>
 
 export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolean } = {}) {
   const { store, storage, recovery: { createEditDraft, deleteSavedProperty, clearConfirmedPropertyEnrichmentDraft, loadPropertyEnrichmentDraft, discardPropertyEditDraft, executePropertyUpdateRecovery, loadPropertyEditDraft, loadPropertyUpdateOperation, persistPropertyUpdateOperation, savePropertyEditDraft }, media: { createExpoFileStore, createIndexedDbWebAttachmentBlobStore, openAttachment } } = useUserData();
-  const { propertyCoreId, edit, completion, matchingReturn } = useLocalSearchParams<{
+  const { propertyCoreId, edit, completion, matchingReturn, action } = useLocalSearchParams<{
     propertyCoreId?: string | string[];
     edit?: string | string[];
+    action?: string;
     completion?: string | string[];
     matchingReturn?: string | string[];
   }>();
@@ -474,6 +475,13 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
       void beginEdit();
     }
   }, [edit, forceEdit, status, mode, property, router]));
+
+  useEffect(() => {
+    if (action === 'delete' && status === 'ready' && property && mode === 'detail') {
+      router.setParams({ action: undefined });
+      setDeleteVisible(true);
+    }
+  }, [action, status, property?.core.id, mode]);
 
   const updateChoices = (
     changesOrUpdater: Partial<PropertyEditDraftV1['choices']>
