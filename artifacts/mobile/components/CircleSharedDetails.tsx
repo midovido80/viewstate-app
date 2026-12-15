@@ -44,9 +44,7 @@ export function CircleSharedDetails({
       )
     : [];
   const title = requirement
-    ? ar
-      ? "متطلبات المطابقة"
-      : "Matched requirements"
+    ? requirementChoiceTitle(requirement, language, translate)
     : ar
       ? "مواصفات العقار المشارك"
       : "Shared listing details";
