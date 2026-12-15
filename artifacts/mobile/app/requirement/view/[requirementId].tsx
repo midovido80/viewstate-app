@@ -1,3 +1,5 @@
+import { Feather } from "@expo/vector-icons";
+import { compactRequirementRows, requirementDisplayType } from "@/services/compactRequirementPresentation";
 import { WorkspaceHeader } from "@/components/next/WorkspaceHeader";
 import { Text } from "@/components/AppText";
 import { CircleRequirementAction } from '@/components/CircleRequirementAction';
@@ -56,6 +58,7 @@ export default function RequirementDetailsScreen() {
   const linkRequested = (Array.isArray(params.link) ? params.link[0] : params.link) === '1';
   const postSave = (Array.isArray(params.postSave) ? params.postSave[0] : params.postSave) === '1';
   const autoLinkOpened = useRef(false);
+  useEffect(() => { autoLinkOpened.current = false; setLinkOpen(false); }, [id]);
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -145,7 +148,7 @@ export default function RequirementDetailsScreen() {
   };
   const requirementIntent = record ? projectRequirementIntent(record, language) : undefined;
   const rows = record && state === 'ready'
-    ? getRequirementDetailsRows(record, language, t).map(row => row.field === 'purpose'
+    ? compactRequirementRows(record, language, t).map(row => row.field === 'purpose'
       ? { ...row, value: requirementIntent!.label }
       : row)
     : [];
@@ -175,7 +178,7 @@ export default function RequirementDetailsScreen() {
           onPress={() => router.push(`/person/${encodeURIComponent(linkedPerson.id)}` as never)}
         >
           <Text style={[styles.identifier, { color: colors.primary, fontFamily: fonts.medium, textAlign: align }]}>
-            {caption(`Linked to: ${linkedPerson.name}`, `مرتبط بـ: ${linkedPerson.name}`)}
+            {caption(`From: ${linkedPerson.name}`, `من: ${linkedPerson.name}`)}
           </Text>
         </TouchableOpacity>
       );
@@ -202,12 +205,12 @@ export default function RequirementDetailsScreen() {
       <WorkspaceHeader showHome={false} />
       <View style={[styles.header, { flexDirection: direction, borderBottomColor: colors.border }]}>
         <TouchableOpacity testID="requirement-details-back" accessibilityRole="button" accessibilityLabel={t('capture.back')}
-          onPress={back} disabled={!record} style={[styles.headerAction, navigationButtonStyle]}>
-          <Text style={{ color: navigationButtonTextStyle.color, fontFamily: fonts.semiBold }}>{t('capture.back')}</Text>
+          onPress={back} style={[styles.headerAction, { minWidth: 48, minHeight: 48 }]}>
+          <Feather name={isRTL ? "corner-up-right" : "corner-up-left"} size={23} color={colors.primary} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: fonts.semiBold }]}>{t('requirements.view')}</Text>
-        <TouchableOpacity testID="requirement-details-home" accessibilityRole="button" onPress={home} style={[styles.headerAction, navigationButtonStyle]}>
-          <Text style={[navigationButtonTextStyle, { fontFamily: fonts.semiBold }]}>{t('home.title')}</Text>
+        <TouchableOpacity testID="requirement-details-home" accessibilityRole="button" accessibilityLabel={t('home.title')} onPress={home} style={[styles.headerAction, { minWidth: 48, minHeight: 48 }]}>
+          <Feather name="home" size={23} color={colors.primary} />
         </TouchableOpacity>
       </View>
       {state !== 'ready' || !record ? (
@@ -231,11 +234,8 @@ export default function RequirementDetailsScreen() {
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 42 }]}
           testID={`requirement-details-record-${record.id}`}>
           <View style={[styles.hero, { backgroundColor: colors.card, borderColor: colors.primary }]}>
-            <Text style={[styles.eyebrow, { color: colors.primary, fontFamily: fonts.semiBold, textAlign: align }]}>
-              {caption('SAVED REQUIREMENT', 'طلب محفوظ')}
-            </Text>
             <Text style={[styles.heroTitle, { color: colors.foreground, fontFamily: fonts.bold, textAlign: align }]}>
-                {requirementIntent?.label} · {(record.propertyType === 'floor' ? getFloorTypeLabel(record.floorUse, language, t('propertyType.floor')) : t(`propertyType.${record.propertyType}`))}
+                {requirementIntent?.label} · {requirementDisplayType(record, language, key => t(key as Parameters<typeof t>[0]))}
             </Text>
             {renderOwnerState()}
           </View>
@@ -257,11 +257,11 @@ export default function RequirementDetailsScreen() {
                     <Text style={{ color: colors.accent, fontFamily: fonts.semiBold, textAlign: align }}>{row.label}</Text>
                     <NextReadChips values={row.value.split(' · ').map(label => ({ label }))} />
                   </View>)}
-                </View> : <View style={[styles.rowGroup, { backgroundColor: colors.card, borderColor: colors.primary }]}>
+                </View> : <View style={[styles.rowGroup, { backgroundColor: colors.card, borderColor: colors.primary, flexDirection: direction, flexWrap: 'wrap' }]}>
                   {group.map((row, index) => (
                     <View key={row.field} testID={`requirement-details-row-${row.field}`}
-                      style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
-                      <Text style={[styles.rowLabel, { color: colors.mutedForeground, fontFamily: fonts.medium, textAlign: align }]}>{row.label}</Text>
+                      style={[styles.row, { width: section === 'notes' || row.field === 'budget' ? '100%' : '50%', minWidth: 0, paddingVertical: 10, paddingHorizontal: 12 }]}>
+                      {section !== 'notes' && <Text style={[styles.rowLabel, { color: colors.mutedForeground, fontFamily: fonts.medium, textAlign: align }]}>{row.label}</Text>}
                       <Text selectable style={[styles.rowValue, { color: colors.foreground, fontFamily: fonts.semiBold, textAlign: align }]}>{row.value}</Text>
                     </View>
                   ))}
@@ -327,9 +327,9 @@ export default function RequirementDetailsScreen() {
               </View>
             </View>
           ) : null}
-          <View style={styles.linkRow}>
+          <View style={[styles.linkRow, {direction:"ltr"}]}>
             <View style={{ flex: 1 }}>
-              <Button title={caption('Delete request', 'حذف الطلب')} variant="outline" testID="requirement-delete-action" disabled={deleting||linkBusy} onPress={()=>{setDeleteError('');setDeleteOpen(true);}}/>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={caption('Delete request', 'حذف الطلب')} testID="requirement-delete-action" disabled={deleting||linkBusy} onPress={()=>{setDeleteError('');setDeleteOpen(true);}} style={{width:48,height:48,borderRadius:10,borderWidth:1,borderColor:colors.destructive,alignItems:"center",justifyContent:"center",alignSelf:"flex-start"}}><Feather name="trash-2" size={21} color={colors.destructive}/></TouchableOpacity>
             </View>
             <View style={{ flex: 1 }} />
           </View>
@@ -372,11 +372,11 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, height: 58, borderBottomWidth: StyleSheet.hairlineWidth },
   headerAction: { minWidth: 64, paddingVertical: 12 },
   headerTitle: { fontSize: 15, flex: 1, textAlign: 'center' },
-  content: { paddingHorizontal: 18, paddingTop: 20, gap: 26 },
-  hero: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 22, paddingVertical: 24, gap: 8 },
+  content: { paddingHorizontal: 18, paddingTop: 14, gap: 16 },
+  hero: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 22, paddingVertical: 14, gap: 8 },
   eyebrow: { fontSize: 11, letterSpacing: 1.4 },
   heroTitle: { fontSize: 25, lineHeight: 31 },
-  identifier: { fontSize: 11, marginTop: 7 },
+  identifier: { fontSize: 14, marginTop: 4 },
   section: { gap: 10 },
   sectionTitle: { fontSize: 11, letterSpacing: 1.2, marginHorizontal: 4 },
   rowGroup: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },

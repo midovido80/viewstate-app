@@ -290,18 +290,17 @@ export function PropertyCardContent({
       <View
         style={{
           direction: "ltr",
-          flexDirection: isRTL ? "row-reverse" : "row",
-          alignItems: "flex-start",
+          flexDirection: "column",
+          alignItems: "stretch",
           gap: 6,
         }}
       >
         <Text
           testID="property-card-title"
-          numberOfLines={2}
           style={[
             text,
             {
-              flex: 1,
+              flexShrink: 1,
               fontFamily: fonts.bold,
               fontSize: 16,
               lineHeight: 23,

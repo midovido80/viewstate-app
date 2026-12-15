@@ -11,6 +11,26 @@ import {
   DEMO_NEARBY_SERVICES,
 } from "./propertyDemoCatalog";
 import type { CloudRequest } from "./workspaceCloud";
+const retryableReads = new Set([
+  "vs_circle_list",
+  "vs_circle_invitations_named",
+  "vs_circle_catalog",
+  "vs_circle_matching_workspace",
+  "vs_circle_cooperation_list",
+  "vs_circle_attribution",
+  "vs_circle_members",
+  "vs_circle_directory",
+  "vs_circle_join_reviews",
+]);
+export function isCircleConnectionFailure(error: unknown) {
+  return (
+    error instanceof TypeError ||
+    (error instanceof Error &&
+      ["ACCOUNT_CONNECTION_UNAVAILABLE", "CIRCLE_READ_CONNECTION"].includes(
+        error.message,
+      ))
+  );
+}
 
 const nearbyIds = new Set<string>(
   [...DEMO_NEARBY_SERVICES, ...COMMERCIAL_NEARBY_SERVICES].map(
@@ -31,11 +51,26 @@ export async function circleRpc<T>(
   name: `vs_circle_${string}`,
   params = {},
 ): Promise<T> {
-  const response = await request(`/rest/v1/rpc/${name}`, {
-    method: "POST",
-    body: JSON.stringify(params),
-    allowedStatus: [400],
-  });
+  const read = retryableReads.has(name);
+  let response: Response;
+  const invoke = () =>
+    request(`/rest/v1/rpc/${name}`, {
+      method: "POST",
+      body: JSON.stringify(params),
+      allowedStatus: [400],
+    });
+  try {
+    response = await invoke();
+  } catch (error) {
+    if (!read || !isCircleConnectionFailure(error)) throw error;
+    try {
+      response = await invoke();
+    } catch (retryError) {
+      if (isCircleConnectionFailure(retryError))
+        throw new Error("CIRCLE_READ_CONNECTION");
+      throw retryError;
+    }
+  }
   const body = await response.text();
   if (!response.ok) {
     let message: unknown;

@@ -17,7 +17,10 @@ import {
   propertyDetailLabels,
   formatPropertyDetailValue,
 } from "@/services/propertyDetailPresentation";
-import { getRequirementDetailsRows } from "@/services/requirementDetailsPresentation";
+import {
+  compactRequirementRows,
+  requirementChoiceTitle,
+} from "@/services/compactRequirementPresentation";
 
 export function CircleSharedDetails({
   property,
@@ -36,7 +39,7 @@ export function CircleSharedDetails({
   const ar = language === "ar";
   const translate = (key: string) => t(key as keyof Translations);
   const rows = requirement
-    ? getRequirementDetailsRows(requirement, language, translate).filter(
+    ? compactRequirementRows(requirement, language, translate).filter(
         (row) => row.section !== "notes",
       )
     : [];

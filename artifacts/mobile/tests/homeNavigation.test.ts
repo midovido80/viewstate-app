@@ -85,14 +85,14 @@ test("rendered Home control localizes its label, mirrors RTL, and delegates guar
   const { HomeButton } = module.exports;
   const arabic = HomeButton({ onHome: () => calls.push("guard") });
   assert.equal(arabic.props.accessibilityLabel, "الرئيسية");
-  assert.equal(arabic.props.children[1].props.children, "الرئيسية");
+  assert.equal(arabic.props.children.props.name, "home");
   assert.equal(arabic.props.style[1].flexDirection, "row-reverse");
   assert.equal(arabic.props.style[0].minHeight, 44);
   arabic.props.onPress();
   assert.deepEqual(calls, ["keyboard", "guard"]);
   language = "en";
   const english = HomeButton({});
-  assert.equal(english.props.children[1].props.children, "Home");
+  assert.equal(english.props.children.props.name, "home");
   english.props.onPress();
   assert.deepEqual(calls.slice(-3), ["keyboard", "dismiss:/", "navigate:/"]);
   assert.equal(

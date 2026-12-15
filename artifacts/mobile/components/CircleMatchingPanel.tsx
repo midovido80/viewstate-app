@@ -1,3 +1,8 @@
+import type {
+  CircleDirectory,
+  CircleDirectoryMember,
+} from "@/services/circleMemberActions";
+import { requirementChoiceTitle } from "@/services/compactRequirementPresentation";
 import {
   CircleSectionTabs,
   CircleMatchingStatus,
@@ -80,6 +85,7 @@ import {
   circlePropertyFacts,
   circleRequestFacts,
   circleRpc,
+  isCircleConnectionFailure,
   listTrustCircles,
   publishCircleProperty,
   setCircleRequirementMatching,
@@ -173,15 +179,9 @@ export function CircleMatchingPanel({
   const [matchScope, setMatchScope] = useState<MatchScope | null>(null);
   const [automatic, setAutomatic] = useState<AutomaticMatch[]>([]);
   const [section, setSection] = useState<CircleSection>("opportunities");
-  const [members, setMembers] = useState<
-    {
-      user_id: string;
-      display_name: string;
-      company: string;
-      state: string;
-      is_owner: boolean;
-    }[]
-  >([]);
+  const [members, setMembers] = useState<CircleDirectoryMember[]>([]);
+  const [canManage, setCanManage] = useState(false);
+  const [memberVersion, setMemberVersion] = useState(0);
   const [attribution, setAttribution] = useState<CircleAttribution>({
     members: [],
     requests: [],
@@ -206,25 +206,31 @@ export function CircleMatchingPanel({
   const [failureReason, setFailureReason] = useState("");
   const [done, setDone] = useState("");
   const failureMessage =
-    failureReason === "CIRCLE_COOPERATION_COOLDOWN"
+    failureReason === "CIRCLE_READ_CONNECTION" ||
+    failureReason === "ACCOUNT_CONNECTION_UNAVAILABLE"
       ? L(
-          "تم رفض طلب التعاون السابق. تقدر ترسل طلبًا جديدًا لنفس الفرصة بعد 24 ساعة من الرفض.",
-          "The previous cooperation request was declined. You can request this opportunity again 24 hours after the decline.",
+          "تعذّر الاتصال بخدمة الدوائر. تحقق من الشبكة ثم أعد المحاولة.",
+          "Could not connect to circles. Check your connection and retry.",
         )
-      : failureReason === "CIRCLE_MEMBER_REQUEST_LIMIT"
+      : failureReason === "CIRCLE_COOPERATION_COOLDOWN"
         ? L(
-            "وصلت حدك: 200 طلب مشاركة في هالدائرة. أوقف مطابقة طلب سابق عشان تضيف طلبًا جديدًا.",
-            "You have reached 200 shared requests in this circle. Pause an existing request to add another.",
+            "تم رفض طلب التعاون السابق. تقدر ترسل طلبًا جديدًا لنفس الفرصة بعد 24 ساعة من الرفض.",
+            "The previous cooperation request was declined. You can request this opportunity again 24 hours after the decline.",
           )
-        : failureReason === "CIRCLE_REQUEST_LIMIT"
+        : failureReason === "CIRCLE_MEMBER_REQUEST_LIMIT"
           ? L(
-              "الدائرة وصلت حد 2000 طلب مشاركة. تقدر تعدّل طلباتك الحالية أو توقف مطابقتها.",
-              "This circle has reached 2000 shared requests. You can still edit or pause your existing requests.",
+              "وصلت حدك: 200 طلب مشاركة في هالدائرة. أوقف مطابقة طلب سابق عشان تضيف طلبًا جديدًا.",
+              "You have reached 200 shared requests in this circle. Pause an existing request to add another.",
             )
-          : L(
-              "تعذّر تنفيذ الإجراء. حاول مرة أخرى.",
-              "Could not complete this action. Try again.",
-            );
+          : failureReason === "CIRCLE_REQUEST_LIMIT"
+            ? L(
+                "الدائرة وصلت حد 2000 طلب مشاركة. تقدر تعدّل طلباتك الحالية أو توقف مطابقتها.",
+                "This circle has reached 2000 shared requests. You can still edit or pause your existing requests.",
+              )
+            : L(
+                "تعذّر تنفيذ الإجراء. حاول مرة أخرى.",
+                "Could not complete this action. Try again.",
+              );
   const [name, setName] = useState("");
   const router = useRouter();
   const [tools, setTools] = useState<CircleTool | null>(null);
@@ -300,7 +306,9 @@ export function CircleMatchingPanel({
     void perform(async () => {
       const available = await refresh();
       if (initialCreate && active.current) setTools("create");
-      const remembered = await storage.getItem("@viewstate/circle/selected");
+      const remembered = await storage
+        .getItem("@viewstate/circle/selected")
+        .catch(() => null);
       const initialCircle =
         available.find((circle) => circle.id === initialCircleId) ??
         available.find((circle) => circle.id === remembered) ??
@@ -338,16 +346,24 @@ export function CircleMatchingPanel({
   ]);
 
   async function loadCircle(circle: Circle, scope?: MatchScope, quiet = false) {
-    const [rows, workspace, history, nextAttribution] = await Promise.all([
-      rpc<SharedCircleProperty[]>("vs_circle_catalog", { p_circle: circle.id }),
-      rpc<{
-        requests: SharedRequest[];
-        matches: AutomaticMatch[];
-        processing?: boolean;
-      }>("vs_circle_matching_workspace", { p_circle: circle.id }),
-      rpc<Cooperation[]>("vs_circle_cooperation_list", { p_circle: circle.id }),
-      rpc<CircleAttribution>("vs_circle_attribution", { p_circle: circle.id }),
-    ]);
+    const [rows, workspace, history, nextAttribution, directory] =
+      await Promise.all([
+        rpc<SharedCircleProperty[]>("vs_circle_catalog", {
+          p_circle: circle.id,
+        }),
+        rpc<{
+          requests: SharedRequest[];
+          matches: AutomaticMatch[];
+          processing?: boolean;
+        }>("vs_circle_matching_workspace", { p_circle: circle.id }),
+        rpc<Cooperation[]>("vs_circle_cooperation_list", {
+          p_circle: circle.id,
+        }),
+        rpc<CircleAttribution>("vs_circle_attribution", {
+          p_circle: circle.id,
+        }),
+        rpc<CircleDirectory>("vs_circle_directory", { p_circle: circle.id }),
+      ]);
     const source = new CircleMatchingSource(async () => rows);
     const candidates = await source.getCandidates();
     const byId = new Map(rows.map((row) => [row.id, row]));
@@ -396,6 +412,8 @@ export function CircleMatchingPanel({
     if (!active.current) return;
     setFailed(false);
     setAttribution(nextAttribution);
+    setCanManage(directory.can_manage);
+    setMembers(directory.members);
     setSelected(circle);
     void storage
       .setItem("@viewstate/circle/selected", circle.id)
@@ -474,8 +492,17 @@ export function CircleMatchingPanel({
             setOpportunity(undefined);
             setMembers([]);
           }
-        } catch {
+        } catch (error) {
           if (active.current) {
+            if (isCircleConnectionFailure(error)) {
+              setDone(
+                L(
+                  "تعذّر تحديث الدائرة مؤقتًا. المعروض هو آخر تحميل ناجح؛ تقدر تعيد التحديث.",
+                  "Circle refresh is temporarily unavailable. Showing the last successful load; you can retry.",
+                ),
+              );
+              return;
+            }
             clearCircleContent();
             setFailed(true);
             setOpportunity(undefined);
@@ -562,9 +589,12 @@ export function CircleMatchingPanel({
     let live = true;
     setMembersFailed(false);
     setMembers([]);
-    void rpc<typeof members>("vs_circle_members", { p_circle: selected.id })
+    void rpc<CircleDirectory>("vs_circle_directory", { p_circle: selected.id })
       .then((value) => {
-        if (live) setMembers(value);
+        if (live) {
+          setMembers(value.members);
+          setCanManage(value.can_manage);
+        }
       })
       .catch(() => {
         if (live) setMembersFailed(true);
@@ -572,7 +602,7 @@ export function CircleMatchingPanel({
     return () => {
       live = false;
     };
-  }, [selected?.id, section, rpc]);
+  }, [selected?.id, section, rpc, memberVersion]);
 
   function runCircleMatch(
     circle: Circle,
@@ -1040,7 +1070,7 @@ export function CircleMatchingPanel({
                 gap: 8,
               }}
             >
-              {selected.owner_id === owner && section === "members" && (
+              {canManage && section === "members" && (
                 <View style={{ flex: 1 }}>
                   <Action
                     icon="user-plus"
@@ -1096,7 +1126,7 @@ export function CircleMatchingPanel({
               selected={section}
               onSelect={setSection}
             />
-            {selected.owner_id === owner && (
+            {canManage && (
               <CircleJoinReviewPanel
                 key={owner + ":" + selected.id}
                 circleId={selected.id}
@@ -1208,7 +1238,8 @@ export function CircleMatchingPanel({
                       key={member.user_id}
                       style={{
                         backgroundColor: colors.card,
-                        padding: 14,
+                        paddingHorizontal: 12,
+                        paddingVertical: 7,
                         borderRadius: 12,
                         borderWidth: 1,
                         borderColor: colors.primary,
@@ -1220,6 +1251,9 @@ export function CircleMatchingPanel({
                         circle={selected}
                         actor={owner}
                         member={member.user_id}
+                        starred={member.starred}
+                        manager={member.is_manager}
+                        onChanged={() => setMemberVersion((value) => value + 1)}
                         request={async (path, options) => {
                           if (flight.current)
                             throw new Error("CIRCLE_ACTION_BUSY");
@@ -1265,21 +1299,56 @@ export function CircleMatchingPanel({
                           });
                         }}
                       >
-                        <AssistantText bold>
-                          {member.display_name ||
-                            L("زميل • ", "Colleague • ") +
-                              L("اسم غير متاح", "Name unavailable")}
-                        </AssistantText>
-                        {!!member.company && (
-                          <AssistantText>{member.company}</AssistantText>
-                        )}
-                        <AssistantText muted>
-                          {member.is_owner
-                            ? L("مسؤول الدائرة", "Circle owner")
-                            : member.state === "invited"
-                              ? L("بانتظار قبول الدعوة", "Invitation pending")
-                              : L("عضو في الدائرة", "Circle member")}
-                        </AssistantText>
+                        <View style={{ gap: 4 }}>
+                          <View
+                            style={{
+                              flexDirection: isRTL ? "row-reverse" : "row",
+                              alignItems: "center",
+                              gap: 8,
+                            }}
+                          >
+                            <View style={{ flex: 1, minWidth: 0 }}>
+                              <AssistantText bold>
+                                {member.display_name ||
+                                  L("اسم غير متاح", "Name unavailable")}
+                              </AssistantText>
+                            </View>
+                            {member.starred && (
+                              <Feather
+                                name="star"
+                                size={17}
+                                color={colors.primary}
+                                accessibilityLabel={L(
+                                  "عضو مميز",
+                                  "Starred member",
+                                )}
+                              />
+                            )}
+                            {(member.is_owner || member.is_manager) && (
+                              <AssistantText muted>
+                                {member.is_owner
+                                  ? L("مسؤول", "Owner")
+                                  : L("مدير", "Manager")}
+                              </AssistantText>
+                            )}
+                          </View>
+                          <Text
+                            style={{
+                              fontFamily: fonts.regular,
+                              color: colors.mutedForeground,
+                              textAlign: isRTL ? "right" : "left",
+                              writingDirection: "ltr",
+                            }}
+                          >
+                            {member.phone ||
+                              L("رقم الهاتف غير مسجل", "Phone not registered")}
+                          </Text>
+                          {member.state === "invited" && (
+                            <AssistantText muted>
+                              {L("بانتظار قبول الدعوة", "Invitation pending")}
+                            </AssistantText>
+                          )}
+                        </View>
                       </CircleMemberActions>
                     </View>
                   ))
@@ -1821,7 +1890,11 @@ export function CircleMatchingPanel({
                         )
                         .map((requirement, index) => ({
                           value: requirement.id,
-                          label: `${L("طلبي", "My request")} ${index + 1} • ${formatMatchingBudget(requirement, language)}`,
+                          label: requirementChoiceTitle(
+                            requirement,
+                            language,
+                            (key) => t(key as Parameters<typeof t>[0]),
+                          ),
                           selected: requirement.id === selectedRequestId,
                           testID: `circle-select-request-${requirement.id}`,
                           onPress: () => {
@@ -1836,7 +1909,17 @@ export function CircleMatchingPanel({
                         .filter((request) => !request.local_id)
                         .map((request, index) => ({
                           value: request.id,
-                          label: `${L("طلب مشارك", "Shared request")} ${index + 1} · ${memberFor(attribution.requests.find((item) => item.id === request.id)?.owner_id)?.display_name || L("عضو لم يحدد اسمه", "Member name unavailable")} • ${t(`propertyType.${request.type}` as Parameters<typeof t>[0])}`,
+                          label: request.facts
+                            ? requirementChoiceTitle(
+                                request.facts as SeekerRequirement,
+                                language,
+                                (key) => t(key as Parameters<typeof t>[0]),
+                              )
+                            : t(
+                                `propertyType.${request.type}` as Parameters<
+                                  typeof t
+                                >[0],
+                              ),
                           selected:
                             matchScope?.kind === "request" &&
                             matchScope.id === request.id,
