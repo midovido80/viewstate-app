@@ -20,6 +20,7 @@ import { getBuiltPropertySector, getFloorTypeLabel, type PropertySectorFilter } 
 export type OfferedWantedFilter = 'all' | 'offered' | 'wanted' | 'sale' | 'rent';
 
 interface PresentationBase {
+  readonly createdAt?: number;
   readonly key: string;
   readonly transaction: 'sale' | 'rent' | 'buy';
   readonly person?: Person;
@@ -63,6 +64,7 @@ export interface OfferedWantedAssociations {
 }
 
 export interface OfferedWantedStoreReader {
+  getRecordCreationDates?(): Promise<{ properties: Record<string, number>; requirements: Record<string, number> }>;
   getProperties(): Promise<Property[]>;
   getRequirements(): Promise<SeekerRequirement[]>;
   getPeople(): Promise<Person[]>;
@@ -144,8 +146,9 @@ export async function loadOfferedWantedPresentation(
     people: peopleRead.value,
   });
 
+  const dates = reader.getRecordCreationDates ? await reader.getRecordCreationDates().catch(() => null) : null;
   return {
-    rows,
+    rows: rows.map(row => ({...row, createdAt: row.kind === 'offered' ? dates?.properties[row.id] : dates?.requirements[row.id]})),
     errors: {
       properties: propertyRead.failed,
       requirements: requirementRead.failed,

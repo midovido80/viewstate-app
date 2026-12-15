@@ -58,6 +58,10 @@ import {
 export { getPropertySearchText };
 
 export interface PropertyStore {
+  getRecordCreationDates?(): Promise<{
+    properties: Record<string, number>;
+    requirements: Record<string, number>;
+  }>;
   init(): Promise<void>;
   saveProperty(property: Property): Promise<void>;
   getProperty(id: string): Promise<Property | null>;
@@ -113,6 +117,27 @@ const nativeMutations = new SerialTaskQueue();
 export class SQLiteStore
   implements PropertyStore, PersonStore, RequirementStore
 {
+  async getRecordCreationDates() {
+    if (!this.db) throw new Error("DB not initialized");
+    const [properties, requirements] = await Promise.all([
+      this.db.getAllAsync<{ id: string; created_at: number }>(
+        "SELECT id, created_at FROM property_creation_chronology",
+        [],
+      ),
+      this.db.getAllAsync<{ id: string; created_at: number }>(
+        "SELECT id, created_at FROM requirement_creation_chronology",
+        [],
+      ),
+    ]);
+    return {
+      properties: Object.fromEntries(
+        properties.map((row) => [row.id, row.created_at]),
+      ),
+      requirements: Object.fromEntries(
+        requirements.map((row) => [row.id, row.created_at]),
+      ),
+    };
+  }
   private db: SQLite.SQLiteDatabase | null = null;
   private initialization: Promise<void> | null = null;
   private integrityWarnings: UnreadableRecord[] = [];
@@ -1088,6 +1113,16 @@ export class SQLiteStore
 }
 
 export class WebStore implements PropertyStore, PersonStore, RequirementStore {
+  async getRecordCreationDates() {
+    const [properties, requirements] = await Promise.all([
+      getWebChronology(this.storage, "property"),
+      getWebChronology(this.storage, "requirement"),
+    ]);
+    return {
+      properties: Object.fromEntries(properties),
+      requirements: Object.fromEntries(requirements),
+    };
+  }
   private readonly KEY = "@viewstate_properties";
   private readonly DELETED_KEY = "@viewstate_deleted_property_ids_v1";
   private readonly PEOPLE_KEY = "@viewstate_people_v1";

@@ -9,6 +9,7 @@ import {
 import { Text } from "@/components/AppText";
 import { useRealAccount } from "@/contexts/RealAccountContext";
 import { PropertyVisualCard } from "@/components/PropertyVisualSummary";
+import { RecordDateFooter } from "@/components/RecordDateFooter";
 import { PropertyCircleShare } from "@/components/PropertyCircleShare";
 import type { Property } from "@workspace/property-domain";
 import { matchingTarget } from "@/services/matchingScope";
@@ -297,6 +298,7 @@ export default function PropertiesScreen() {
       >
         {item.kind === "offered" ? (
           <PropertyVisualCard
+            createdAt={item.createdAt}
             property={item.property}
             title={[typeLabel, subtypeLabel].filter(Boolean).join(" · ")}
             area={areaLabel}
@@ -588,6 +590,9 @@ export default function PropertiesScreen() {
             </Text>
           </TouchableOpacity>
         ))}
+        {item.kind === "wanted" && (
+          <RecordDateFooter timestamp={item.createdAt} />
+        )}
       </View>
     );
   };
