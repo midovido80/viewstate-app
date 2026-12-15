@@ -1,5 +1,6 @@
 import { Text } from "@/components/AppText";
-import React from "react";
+import React, { useState } from "react";
+import { RecordActionMenu, RecordActionsButton } from "./RecordActionMenu";
 import { Pressable, View } from "react-native";
 import type { Property } from "@workspace/property-domain";
 import { Feather } from "@expo/vector-icons";
@@ -142,6 +143,11 @@ export function PropertyVisualCard({
     colors = useColors(),
     router = useRouter();
   const heading = propertyCardHeading(property, title);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const choose = (work: () => void) => () => {
+    setActionsOpen(false);
+    work();
+  };
   return (
     <View
       style={{
@@ -158,6 +164,7 @@ export function PropertyVisualCard({
         accessibilityRole="button"
         accessibilityLabel={`${heading}, ${area}, ${price}`}
         onPress={onPress}
+        onLongPress={() => setActionsOpen(true)}
         style={({ pressed }) => ({
           opacity: pressed ? 0.85 : 1,
           direction: "ltr",
@@ -181,87 +188,77 @@ export function PropertyVisualCard({
           />
         </View>
       </Pressable>
+      <RecordActionMenu
+        onClose={() => setActionsOpen(false)}
+        menu={
+          actionsOpen
+            ? {
+                title: heading,
+                actions: [
+                  {
+                    id: "view",
+                    label: language === "ar" ? "عرض التفاصيل" : "View details",
+                    onPress: choose(onPress),
+                  },
+                  {
+                    id: "edit",
+                    label: language === "ar" ? "تعديل العقار" : "Edit property",
+                    onPress: choose(() =>
+                      router.push(
+                        `/property/${encodeURIComponent(property.core.id)}?edit=1` as never,
+                      ),
+                    ),
+                  },
+                  {
+                    id: "match",
+                    label: language === "ar" ? "طابق" : "Match",
+                    onPress: choose(() =>
+                      router.push(
+                        matchingTarget({
+                          kind: "property",
+                          id: property.core.id,
+                        }) as never,
+                      ),
+                    ),
+                  },
+                  ...(onShareToCircles
+                    ? [
+                        {
+                          id: "share",
+                          label:
+                            language === "ar"
+                              ? "شارك في دائرة"
+                              : "Share to circles",
+                          onPress: choose(onShareToCircles),
+                        },
+                      ]
+                    : []),
+                  {
+                    id: "delete",
+                    label:
+                      language === "ar" ? "حذف العقار…" : "Delete property…",
+                    danger: true,
+                    onPress: choose(() =>
+                      router.push(
+                        `/property/${encodeURIComponent(property.core.id)}?action=delete` as never,
+                      ),
+                    ),
+                  },
+                ],
+              }
+            : null
+        }
+      />
       <View
         style={{
-          direction: "ltr",
-          flexDirection: isRTL ? "row-reverse" : "row",
-          gap: 8,
-          paddingHorizontal: 12,
-          paddingBottom: 6,
-          borderTopWidth: 1,
-          borderColor: colors.border,
+          alignItems: isRTL ? "flex-start" : "flex-end",
+          paddingHorizontal: 8,
         }}
       >
-        {onShareToCircles && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              language === "ar" ? "شارك في دائرة" : "Share to circles"
-            }
-            onPress={onShareToCircles}
-            testID={`property-circle-share-${property.core.id}`}
-            style={({ pressed }) => ({
-              flex: 1,
-              minWidth: 0,
-              minHeight: 44,
-              borderRadius: 10,
-              direction: "ltr",
-              flexDirection: isRTL ? "row-reverse" : "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 6,
-              backgroundColor: theme.color.primarySoft,
-              opacity: pressed ? 0.7 : 1,
-            })}
-          >
-            <Feather name="users" size={18} color={theme.color.primary} />
-            <Text
-              style={{
-                color: theme.color.primary,
-                fontFamily: fonts.medium,
-                fontSize: 14,
-              }}
-            >
-              {language === "ar" ? "شارك" : "Share"}
-            </Text>
-          </Pressable>
-        )}
-        <Pressable
-          accessibilityRole="button"
-          testID={`${testID}-match`}
-          onPress={() =>
-            router.push(
-              matchingTarget({
-                kind: "property",
-                id: property.core.id,
-              }) as never,
-            )
-          }
-          style={({ pressed }) => ({
-            flex: 1,
-            minWidth: 0,
-            minHeight: 44,
-            borderRadius: 10,
-            direction: "ltr",
-            flexDirection: isRTL ? "row-reverse" : "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 6,
-            backgroundColor: theme.color.match,
-            opacity: pressed ? 0.7 : 1,
-          })}
-        >
-          <Feather name="layers" size={18} color={theme.color.onMatch} />
-          <Text
-            style={{
-              color: theme.color.onMatch,
-              fontFamily: fonts.medium,
-              fontSize: 14,
-            }}
-          >
-            {language === "ar" ? "طابق" : "Match"}
-          </Text>
-        </Pressable>
+        <RecordActionsButton
+          label={language === "ar" ? "إجراءات العقار" : "Property actions"}
+          onPress={() => setActionsOpen(true)}
+        />
       </View>
     </View>
   );

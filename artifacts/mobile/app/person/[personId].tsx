@@ -1,4 +1,4 @@
-import { navigateHome } from '@/services/homeNavigation';
+import { navigateHome } from "@/services/homeNavigation";
 import { HomeButton } from "@/components/navigation/HomeButton";
 import {
   PersonIdentity,
@@ -97,6 +97,7 @@ export default function PersonDetailScreen() {
   const { store } = useUserData();
   const params = useLocalSearchParams<{
     personId?: string | string[];
+    action?: string;
     saved?: string;
     requirementSaved?: string;
     requirementSavedId?: string;
@@ -294,6 +295,26 @@ export default function PersonDetailScreen() {
     setMode("edit");
     setError("");
   };
+
+  useEffect(() => {
+    if (!person || loadState !== "ready" || requirementReturnGuard) return;
+    if (params.action === "edit") {
+      router.setParams({ action: undefined });
+      beginEdit();
+    }
+    if (params.action === "delete") {
+      router.setParams({ action: undefined });
+      setDeleteOpen(true);
+    }
+    if (params.action === "match") {
+      router.setParams({ action: undefined });
+      if (canOwnPropertyRequirement(person)) setMatchingChooserOpen(true);
+    }
+    if (params.action === "whatsapp") {
+      router.setParams({ action: undefined });
+      void openWhatsApp();
+    }
+  }, [params.action, person?.id, loadState, requirementReturnGuard]);
 
   const save = async () => {
     if (!person || busy) return;

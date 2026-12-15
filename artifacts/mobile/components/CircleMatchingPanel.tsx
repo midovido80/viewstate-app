@@ -5,6 +5,7 @@ import {
   type CircleSection,
 } from "./CircleWorkspaceControls";
 import { MatchScoreRing } from "./MatchScoreRing";
+import { CircleMemberActions } from "./CircleMemberActions";
 import { circleDesign } from "@/constants/circleDesign";
 import { CircleMemberAttribution } from "./CircleMemberAttribution";
 import type { CircleAttribution } from "@/services/circleMemberAttribution";
@@ -860,7 +861,6 @@ export function CircleMatchingPanel({
                 "Share your listing and discover suitable requests",
               )}
             </AssistantText>
-
           </>
         )}
         {!busy && !failed && !circles.length && (
@@ -1215,21 +1215,72 @@ export function CircleMatchingPanel({
                         gap: 4,
                       }}
                     >
-                      <AssistantText bold>
-                        {member.display_name ||
-                          L("زميل • ", "Colleague • ") +
-                            L("اسم غير متاح", "Name unavailable")}
-                      </AssistantText>
-                      {!!member.company && (
-                        <AssistantText>{member.company}</AssistantText>
-                      )}
-                      <AssistantText muted>
-                        {member.is_owner
-                          ? L("مسؤول الدائرة", "Circle owner")
-                          : member.state === "invited"
-                            ? L("بانتظار قبول الدعوة", "Invitation pending")
-                            : L("عضو في الدائرة", "Circle member")}
-                      </AssistantText>
+                      <CircleMemberActions
+                        key={`${selected.id}:${member.user_id}`}
+                        circle={selected}
+                        actor={owner}
+                        member={member.user_id}
+                        request={async (path, options) => {
+                          if (flight.current)
+                            throw new Error("CIRCLE_ACTION_BUSY");
+                          flight.current = true;
+                          setBusy(true);
+                          try {
+                            await polling.current;
+                            return await request(path, options);
+                          } finally {
+                            flight.current = false;
+                            if (active.current) setBusy(false);
+                          }
+                        }}
+                        onRemoved={() => {
+                          setMembers((current) =>
+                            current.filter(
+                              (item) => item.user_id !== member.user_id,
+                            ),
+                          );
+                          setDone(
+                            L(
+                              "تم إخراج العضو من هذه الدائرة فقط. سجله ضمن الأشخاص محفوظ.",
+                              "Member removed from this circle only. Their saved Person record is retained.",
+                            ),
+                          );
+                          setListings((current) =>
+                            current.filter(
+                              (item) =>
+                                item.row.publisher_id !== member.user_id,
+                            ),
+                          );
+                          setAutomatic([]);
+                          setResults(null);
+                          setSharedRequests([]);
+                          setCooperations([]);
+                          setOpportunity(undefined);
+                          setManaged(null);
+                          setDetail(null);
+                          setAttribution({
+                            members: [],
+                            requests: [],
+                            matches: [],
+                          });
+                        }}
+                      >
+                        <AssistantText bold>
+                          {member.display_name ||
+                            L("زميل • ", "Colleague • ") +
+                              L("اسم غير متاح", "Name unavailable")}
+                        </AssistantText>
+                        {!!member.company && (
+                          <AssistantText>{member.company}</AssistantText>
+                        )}
+                        <AssistantText muted>
+                          {member.is_owner
+                            ? L("مسؤول الدائرة", "Circle owner")
+                            : member.state === "invited"
+                              ? L("بانتظار قبول الدعوة", "Invitation pending")
+                              : L("عضو في الدائرة", "Circle member")}
+                        </AssistantText>
+                      </CircleMemberActions>
                     </View>
                   ))
                 )}
@@ -1801,7 +1852,6 @@ export function CircleMatchingPanel({
                   />
                   {selectedRequest && (
                     <>
-
                       <Action
                         label={L(
                           "مشاركة المواصفات وتشغيل المطابقة",
