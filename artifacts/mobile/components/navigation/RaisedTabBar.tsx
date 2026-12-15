@@ -3,7 +3,14 @@ import { usePathname } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { pilot2Theme as theme } from "@/constants/pilot2Theme";
 import { Text } from "@/components/AppText";
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
+import Svg, { Path } from "react-native-svg";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import type { Tabs } from "expo-router";
 import { useI18n } from "@/contexts/I18nContext";
@@ -22,6 +29,30 @@ const destinations: readonly NavigationDestination[] = [
   "matching",
   "people",
 ];
+
+function TabIconMotion({
+  selected,
+  children,
+}: {
+  selected: boolean;
+  children: React.ReactNode;
+}) {
+  const raised = useSharedValue(selected ? -12 : 0);
+  useEffect(() => {
+    raised.set(
+      withSpring(selected ? -12 : 0, {
+        duration: 400,
+        dampingRatio: 1,
+        reduceMotion: ReduceMotion.System,
+      }),
+    );
+  }, [selected, raised]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ translateY: raised.get() }],
+  }));
+  return <Animated.View style={[styles.icon, style]}>{children}</Animated.View>;
+}
+
 export function RaisedTabBar({ state, descriptors, navigation }: Props) {
   const pathname = usePathname();
   const pilotHome =
@@ -31,6 +62,37 @@ export function RaisedTabBar({ state, descriptors, navigation }: Props) {
   const { isRTL, fonts, language } = useI18n(),
     colors = useColors(),
     insets = useScreenInsets();
+  const visibleDestinations = destinations.filter((name) =>
+    state.routes.some((route) => route.name === name),
+  );
+  const active = visibleDestinations.findIndex(
+    (name) => name === state.routes[state.index]?.name,
+  );
+  const [rowWidth, setRowWidth] = useState(0);
+  const indicatorX = useSharedValue(0);
+  const measured = useRef(false);
+  useEffect(() => {
+    if (!rowWidth || active < 0) return;
+    const slot = rowWidth / visibleDestinations.length;
+    const visualIndex = isRTL
+      ? visibleDestinations.length - 1 - active
+      : active;
+    const target = slot * (visualIndex + 0.5) - 48;
+    indicatorX.set(
+      measured.current
+        ? withSpring(target, {
+            duration: 400,
+            dampingRatio: 1,
+            reduceMotion: ReduceMotion.System,
+          })
+        : target,
+    );
+    measured.current = true;
+  }, [active, rowWidth, isRTL, visibleDestinations.length, indicatorX]);
+  const indicatorStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: indicatorX.get() }],
+  }));
+  const surface = pilotHome ? theme.color.surface : colors.card;
   return (
     <View
       accessibilityRole="tablist"
@@ -47,9 +109,33 @@ export function RaisedTabBar({ state, descriptors, navigation }: Props) {
     >
       <View
         {...(Platform.OS === "web" ? { dir: "ltr" as const } : {})}
+        onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
         style={[styles.row, { flexDirection: isRTL ? "row-reverse" : "row" }]}
       >
-        {destinations.map((destination) => {
+        {rowWidth > 0 && active >= 0 && (
+          <Animated.View
+            pointerEvents="none"
+            accessible={false}
+            style={[styles.indicator, indicatorStyle]}
+          >
+            <Svg width={96} height={30} viewBox="0 0 96 30">
+              <Path
+                d="M0 30 C18 30 19 0 48 0 C77 0 78 30 96 30 Z"
+                fill={surface}
+              />
+            </Svg>
+            <View
+              style={[
+                styles.activeCircle,
+                {
+                  backgroundColor: theme.color.primarySoft,
+                  borderColor: theme.color.primary,
+                },
+              ]}
+            />
+          </Animated.View>
+        )}
+        {visibleDestinations.map((destination) => {
           const route = state.routes.find((item) => item.name === destination);
           if (!route) return null;
           const { options } = descriptors[route.key];
@@ -87,7 +173,6 @@ export function RaisedTabBar({ state, descriptors, navigation }: Props) {
               }
               style={({ pressed }) => [
                 styles.button,
-                selected && styles.selected,
                 pilotHome && {
                   backgroundColor: "transparent",
                   borderWidth: 0,
@@ -100,29 +185,31 @@ export function RaisedTabBar({ state, descriptors, navigation }: Props) {
                     : styles.pressed),
               ]}
             >
-              {pilotHome ? (
-                <Feather
-                  name={
-                    (
-                      {
-                        index: "home",
-                        properties: "grid",
-                        circle: "users",
-                        matching: "layers",
-                        people: "user",
-                      } as const
-                    )[destination]
-                  }
-                  size={22}
-                  color={selected ? theme.color.primary : theme.color.muted}
-                />
-              ) : (
-                <NavigationIcon
-                  destination={destination}
-                  selected={selected}
-                  size={30}
-                />
-              )}
+              <TabIconMotion selected={selected}>
+                {pilotHome ? (
+                  <Feather
+                    name={
+                      (
+                        {
+                          index: "home",
+                          properties: "grid",
+                          circle: "users",
+                          matching: "layers",
+                          people: "user",
+                        } as const
+                      )[destination]
+                    }
+                    size={22}
+                    color={selected ? theme.color.primary : theme.color.muted}
+                  />
+                ) : (
+                  <NavigationIcon
+                    destination={destination}
+                    selected={selected}
+                    size={30}
+                  />
+                )}
+              </TabIconMotion>
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -160,7 +247,23 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: n.border,
   },
-  row: { direction: "ltr", gap: 6, alignItems: "stretch" },
+  row: { position: "relative", direction: "ltr", alignItems: "stretch" },
+  indicator: { position: "absolute", left: 0, top: -25, width: 96, height: 64 },
+  activeCircle: {
+    position: "absolute",
+    top: 13,
+    left: 26,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+  },
+  icon: {
+    width: 44,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   button: {
     flex: 1,
     minWidth: 0,
@@ -171,11 +274,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: n.border,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "transparent",
   },
-  selected: { backgroundColor: n.soft, borderColor: n.blue },
   pressed: { backgroundColor: "#DFEAFA" },
   label: { fontSize: 12, lineHeight: 18, textAlign: "center", flexShrink: 1 },
 });
