@@ -544,3 +544,12 @@ test('Properties list distinguishes loading, empty inventory, and filtered no-ma
   assert.match(messages, /'properties\.no_matches': 'No offered properties match this search or filter\.'/);
   assert.match(messages, /'properties\.empty_all': 'لم يتم حفظ عقارات معروضة بعد\.'/);
 });
+
+import { recordDateLabel } from '../services/recordDatePresentation';
+test('card addition dates use Kuwait calendar day and never invent missing history', () => {
+  assert.equal(recordDateLabel(0, 'ar'), 'تاريخ الإضافة غير مسجل');
+  assert.equal(recordDateLabel(undefined, 'en'), 'Addition date not recorded');
+  assert.equal(recordDateLabel(NaN, 'ar'), 'تاريخ الإضافة غير مسجل');
+  assert.match(recordDateLabel(Date.parse('2026-12-14T22:30:00Z'), 'en'), /15 Dec 2026/);
+  assert.equal(recordDateLabel(Date.parse('2026-12-14T22:30:00Z'), 'en'), recordDateLabel(Date.parse('2026-12-15T01:30:00+03:00'), 'en'));
+});

@@ -1,4 +1,5 @@
 import { Text } from "@/components/AppText";
+import { RecordDateFooter } from "./RecordDateFooter";
 import React, { useState } from "react";
 import { RecordActionMenu, RecordActionsButton } from "./RecordActionMenu";
 import { Pressable, View } from "react-native";
@@ -129,6 +130,7 @@ export function PropertyVisualCard({
   price,
   onPress,
   onShareToCircles,
+  createdAt,
   testID,
 }: {
   property: Property;
@@ -137,6 +139,7 @@ export function PropertyVisualCard({
   price: string;
   onPress: () => void;
   onShareToCircles?: () => void;
+  createdAt?: number;
   testID: string;
 }) {
   const { isRTL, fonts, language } = useI18n(),
@@ -260,6 +263,7 @@ export function PropertyVisualCard({
           onPress={() => setActionsOpen(true)}
         />
       </View>
+      <RecordDateFooter timestamp={createdAt} />
     </View>
   );
 }
