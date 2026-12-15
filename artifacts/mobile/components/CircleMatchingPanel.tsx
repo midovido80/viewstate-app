@@ -1220,7 +1220,19 @@ export function CircleMatchingPanel({
                         circle={selected}
                         actor={owner}
                         member={member.user_id}
-                        request={request}
+                        request={async (path, options) => {
+                          if (flight.current)
+                            throw new Error("CIRCLE_ACTION_BUSY");
+                          flight.current = true;
+                          setBusy(true);
+                          try {
+                            await polling.current;
+                            return await request(path, options);
+                          } finally {
+                            flight.current = false;
+                            if (active.current) setBusy(false);
+                          }
+                        }}
                         onRemoved={() => {
                           setMembers((current) =>
                             current.filter(
@@ -1242,6 +1254,7 @@ export function CircleMatchingPanel({
                           setAutomatic([]);
                           setResults(null);
                           setSharedRequests([]);
+                          setCooperations([]);
                           setOpportunity(undefined);
                           setManaged(null);
                           setDetail(null);
