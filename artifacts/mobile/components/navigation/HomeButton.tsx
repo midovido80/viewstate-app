@@ -7,7 +7,6 @@ import {
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { usePathname, useRouter } from "expo-router";
-import { Text } from "@/components/AppText";
 import { useI18n } from "@/contexts/I18nContext";
 import { useColors } from "@/hooks/useColors";
 import { navigateHome } from "@/services/homeNavigation";
@@ -27,7 +26,7 @@ export function HomeButton({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { language, isRTL, fonts } = useI18n();
+  const { language, isRTL } = useI18n();
   const colors = useColors();
   const label = language === "ar" ? "الرئيسية" : "Home";
   if (pathname === "/") return null;
@@ -54,16 +53,6 @@ export function HomeButton({
       ]}
     >
       <Feather name="home" size={18} color={color ?? colors.primary} />
-      <Text
-        numberOfLines={1}
-        style={{
-          color: color ?? colors.primary,
-          fontFamily: fonts.medium,
-          fontSize: 13,
-        }}
-      >
-        {label}
-      </Text>
     </Pressable>
   );
 }

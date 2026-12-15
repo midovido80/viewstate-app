@@ -56,7 +56,7 @@ test('capture routes save first and offer one authoritative post-save linking de
   sourceMatch(details, /requirement-add-person/);
   sourceMatch(details, /requirement-link-later/);
   sourceMatch(details, /Not linked to a Person yet/);
-  sourceMatch(details, /Linked to: \$\{linkedPerson\.name\}/);
+  sourceMatch(details, /From: \$\{linkedPerson\.name\}/);
   sourceMatch(details, /store\.getPerson\(saved\.seekerId\)/);
   sourceMatch(personCreate, /returnRequirementId/);
   sourceMatch(personCreate, /linkRequirementToSeeker/);

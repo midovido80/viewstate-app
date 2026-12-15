@@ -1,4 +1,8 @@
-import { sourceMatch, sourceDoesNotMatch, sourceIndex } from "./sourceAssertions";
+import {
+  sourceMatch,
+  sourceDoesNotMatch,
+  sourceIndex,
+} from "./sourceAssertions";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -149,7 +153,7 @@ test("Requirement Details and Review use the canonical Wanted intent without a S
   );
   sourceMatch(
     details,
-    /requirementIntent\?\.label[\s\S]*propertyType\.\$\{record\.propertyType\}/,
+    /requirementIntent\?\.label[\s\S]*requirementDisplayType\(record/,
   );
   sourceMatch(review, /<RequestReview requirement=\{result\.value\}/);
   const canonicalReview = await readSource("../components/RequestReview.tsx");

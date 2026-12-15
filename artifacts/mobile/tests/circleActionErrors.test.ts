@@ -1,6 +1,104 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { circleRpc } from "../services/circleMatchingApi";
+import {
+  compactRequirementRows,
+  requirementChoiceTitle,
+} from "../services/compactRequirementPresentation";
+import type { SeekerRequirement } from "@workspace/property-domain";
+
+test("temporary circle reads retry once, but membership writes and authorization failures are never replayed", async () => {
+  let reads = 0;
+  const rows = await circleRpc(async () => {
+    if (++reads === 1) throw new TypeError("Network request failed");
+    return new Response("[]");
+  }, "vs_circle_list");
+  assert.deepEqual(rows, []);
+  assert.equal(reads, 2);
+  let writes = 0;
+  await assert.rejects(
+    circleRpc(async () => {
+      writes++;
+      throw new TypeError("Network request failed");
+    }, "vs_circle_member"),
+  );
+  assert.equal(writes, 1);
+  let denied = 0;
+  await assert.rejects(
+    circleRpc(async () => {
+      denied++;
+      return new Response('{"message":"denied"}', { status: 400 });
+    }, "vs_circle_directory"),
+  );
+  assert.equal(denied, 1);
+});
+
+test("request choices identify duplex and area; compact display removes repetition while preserving recorded criteria, open budget and false values", () => {
+  const request: SeekerRequirement = {
+    id: "r",
+    propertyType: "apartment",
+    purpose: "rent",
+    rentalPeriodId: "monthly",
+    preferredAreaMode: "specific_areas",
+    preferredAreaIds: ["salmiya"],
+    budget: { minimum: 500, maximum: 600, currencyCode: "KWD" },
+    occupancy: "family",
+    bedroomsMinimum: 2,
+    bathroomsMinimum: 2,
+    notes: "ملاحظة",
+    catalogPreferences: [
+      { field: "apartmentSubtype", kind: "choice", value: "duplex" },
+      { field: "furnishing", kind: "choice", value: "unfurnished" },
+    ],
+    centralAC: false,
+  };
+  const before = structuredClone(request),
+    translate = (key: string) => key;
+  assert.match(requirementChoiceTitle(request, "ar", translate), /دوبلكس/);
+  assert.match(requirementChoiceTitle(request, "ar", translate), /السالمية/);
+  assert.doesNotMatch(
+    requirementChoiceTitle(request, "ar", translate),
+    /طلبي|طلب مشارك/,
+  );
+  const rows = compactRequirementRows(request, "ar", translate);
+  assert.equal(rows.filter((row) => row.field === "budget").length, 1);
+  assert.match(
+    rows.find((row) => row.field === "budget")!.value,
+    /500.*600.*شهري/,
+  );
+  assert.equal(rows.find((row) => row.field === "centralAC")?.value, "لا");
+  assert.ok(
+    !rows.some((row) =>
+      [
+        "purpose",
+        "propertyType",
+        "apartmentSubtype",
+        "rentalPeriodId",
+        "budget.minimum",
+        "budget.maximum",
+      ].includes(row.field),
+    ),
+  );
+  assert.equal(
+    rows.find((row) => row.field === "bedroomsMinimum")?.value,
+    "2+",
+  );
+  assert.deepEqual(request, before);
+  const open = compactRequirementRows(
+    {
+      ...request,
+      budget: { currencyCode: "KWD" },
+      unspecifiedFields: ["budget"],
+      rentalPeriodId: undefined,
+    },
+    "ar",
+    translate,
+  );
+  assert.equal(
+    open.find((row) => row.field === "budget")?.value,
+    "ميزانية مفتوحة",
+  );
+});
 
 test("circle actions report only safe actionable error codes and never treat rejected RPCs as success", async () => {
   for (const code of [
@@ -155,14 +253,18 @@ test("member menu requires confirmation, cancellation makes no request, and repe
   let tree = render();
   tree.props.children[0].props.children[1].props.onPress();
   let menu = render().props.children[2].props;
-  menu.menu.actions[0].onPress();
+  menu.menu.actions.find((item: any) => item.id === "remove-member").onPress();
   menu = render().props.children[2].props;
   assert.match(menu.menu.message, /الأشخاص محفوظين/);
   menu.onClose();
   assert.equal(calls, 0);
   tree = render();
   tree.props.children[0].props.children[1].props.onPress();
-  render().props.children[2].props.menu.actions[0].onPress();
+  render()
+    .props.children[2].props.menu.actions.find(
+      (item: any) => item.id === "remove-member",
+    )
+    .onPress();
   const confirm = render().props.children[2].props.menu.actions[0].onPress;
   confirm();
   confirm();

@@ -525,7 +525,16 @@ export default function PropertiesScreen() {
           </>
         )}
         {item.kind === "wanted" && !item.person ? (
-          <View
+          <TouchableOpacity
+            onPress={() =>
+              router.push(
+                `/requirement/view/${encodeURIComponent(item.id)}?link=1` as never,
+              )
+            }
+            accessibilityRole="button"
+            accessibilityLabel={
+              language === "ar" ? "ربط الطلب بشخص" : "Link request to a person"
+            }
             style={[
               styles.personTarget,
               { alignSelf: isRTL ? "flex-end" : "flex-start" },
@@ -546,7 +555,7 @@ export default function PropertiesScreen() {
             >
               {language === "ar" ? "غير مرتبط بشخص" : "Not linked to a Person"}
             </Text>
-          </View>
+          </TouchableOpacity>
         ) : null}
         {personTargets.map((person, index) => (
           <TouchableOpacity

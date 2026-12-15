@@ -44,7 +44,7 @@ export function WorkspaceHeader({
           style={s.tool}
         >
           <Feather
-            name={isRTL ? "arrow-right" : "arrow-left"}
+            name={isRTL ? "corner-up-right" : "corner-up-left"}
             size={22}
             color={theme.color.text}
           />
