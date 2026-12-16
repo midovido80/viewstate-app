@@ -1,3 +1,4 @@
+import { SaveFeedbackHost } from "@/components/MotionFeedback";
 import { Text } from "@/components/AppText";
 import { AppUpdateAction } from '@/components/AppUpdateAction';
 import { AppUpdateProvider } from '@/contexts/AppUpdateContext';
@@ -234,7 +235,7 @@ function ApplicationRoot({ fontsLoaded, fontError }: { fontsLoaded: boolean; fon
                 <AccountFoundationProvider>
                 <CaptureProvider><MatchNotificationsProvider><CircleNotificationsProvider><AppUpdateProvider>
                   <StatusBar style="light" backgroundColor={colors.light.primary} />
-                  <RootLayoutNav integrityStatus={initialization.integrityStatus} />
+                  <RootLayoutNav integrityStatus={initialization.integrityStatus} /><SaveFeedbackHost />
                 </AppUpdateProvider></CircleNotificationsProvider></MatchNotificationsProvider></CaptureProvider>
                 </AccountFoundationProvider>
               </KeyboardProvider>

@@ -210,6 +210,7 @@ test("member menu requires confirmation, cancellation makes no request, and repe
         };
       if (id === "react-native")
         return { View: "View", Pressable: "Pressable" };
+      if (id.endsWith("/MotionFeedback")) return { FeedbackPressable: "Pressable" };
       if (id.endsWith("/AppText")) return { Text: "Text" };
       if (id.endsWith("/RecordActionMenu"))
         return { RecordActionMenu: "Menu", RecordActionsButton: "More" };

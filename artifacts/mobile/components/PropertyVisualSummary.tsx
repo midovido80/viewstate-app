@@ -1,3 +1,4 @@
+import { FeedbackPressable } from "./MotionFeedback";
 import { Text } from "@/components/AppText";
 import { RecordDateFooter } from "./RecordDateFooter";
 import React, { useState } from "react";
@@ -162,7 +163,7 @@ export function PropertyVisualCard({
         overflow: "hidden",
       }}
     >
-      <Pressable
+      <FeedbackPressable
         testID={testID}
         accessibilityRole="button"
         accessibilityLabel={`${heading}, ${area}, ${price}`}
@@ -190,7 +191,7 @@ export function PropertyVisualCard({
             price={price}
           />
         </View>
-      </Pressable>
+      </FeedbackPressable>
       <RecordActionMenu
         onClose={() => setActionsOpen(false)}
         menu={

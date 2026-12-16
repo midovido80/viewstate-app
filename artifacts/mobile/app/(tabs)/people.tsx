@@ -1,3 +1,4 @@
+import { FeedbackPressable } from "@/components/MotionFeedback";
 import { Text } from "@/components/AppText";
 import {
   RecordActionMenu,
@@ -532,7 +533,7 @@ export default function PeopleScreen() {
               { flexDirection: isRTL ? "row-reverse" : "row" },
             ]}
           >
-            <TouchableOpacity
+            <FeedbackPressable
               onLongPress={() => setActionPerson(item)}
               onPress={() =>
                 router.push(`/person/${encodeURIComponent(item.id)}` as never)
@@ -590,7 +591,7 @@ export default function PeopleScreen() {
                   )}
                 </Text>
               ) : null}
-            </TouchableOpacity>
+            </FeedbackPressable>
             <RecordActionsButton
               label={language === "ar" ? "إجراءات الشخص" : "Person actions"}
               onPress={() => setActionPerson(item)}

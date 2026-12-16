@@ -1,3 +1,4 @@
+import { notifyRequirementSaved } from "@/services/saveFeedback";
 import { navigateHome } from "@/services/homeNavigation";
 import { checkboxRequirementServices } from "@/services/checkboxRequirementServices";
 import { VisualThemeContext } from "@/contexts/VisualThemeContext";
@@ -1572,6 +1573,7 @@ function RequirementForm() {
         store,
         navigate: async () => {
           if (!isCurrentRoute()) return;
+          notifyRequirementSaved();
           let unconfirmedCircle: string | undefined;
           if (circleId && account) {
             try {

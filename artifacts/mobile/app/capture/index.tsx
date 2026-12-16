@@ -1,3 +1,4 @@
+import { AttachmentStatus } from "@/components/MotionFeedback";
 import { Text } from "@/components/AppText";
 import { ImportCancelActions } from '@/components/ImportCancelActions';
 import { withActiveImport } from '@/services/importLifecycle';
@@ -2250,6 +2251,7 @@ export default function CaptureWorkflow() {
                             </>
                           )}
                         </LocationAttachmentRow>
+                        {(attachmentBusy || captureAttachments.length > 0) && <AttachmentStatus state={attachmentBusy?"saving":"saved"} name={attachmentBusy?undefined:String(captureAttachments.length)}/>}
                         {captureAttachments.map((attachment, index) => (
                           <View
                             key={attachment.id}
