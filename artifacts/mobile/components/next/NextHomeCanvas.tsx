@@ -207,6 +207,13 @@ export function NextHomeCanvas({
                 {ar ? "ابحث عن عقار أو شخص" : "Search properties or people"}
               </Text>
             </Pressable>
+            {!properties.length && (
+              <Text style={text}>
+                {ar
+                  ? "ابدأ بعقار واحد. يُحفظ في حسابك ولا يُنشر للزملاء إلا باختيارك. على آيفون يمكنك لصق الإعلان وإضافة الصور يدويًا."
+                  : "Start with one property. It stays in your account until you choose to publish. On iPhone, paste the listing and choose photos manually."}
+              </Text>
+            )}
             <View style={[s.stats, { flexDirection: row }]}>
               <Pressable
                 accessibilityRole="button"
@@ -262,7 +269,13 @@ export function NextHomeCanvas({
             )}
             <View style={[s.stats, { flexDirection: row }]}>
               {action(
-                ar ? "+ عقار" : "+ Property",
+                ar
+                  ? properties.length
+                    ? "+ عقار"
+                    : "أضف أول عقار"
+                  : properties.length
+                    ? "+ Property"
+                    : "Add your first property",
                 "grid",
                 () => onQuickAction("property"),
                 true,
@@ -270,8 +283,10 @@ export function NextHomeCanvas({
               {action(ar ? "+ طلب" : "+ Request", "file-text", () =>
                 router.push("/capture/transaction?mode=wanted" as never),
               )}
-              {action(ar ? "استيراد" : "Import", "download", () =>
-                onQuickAction("import"),
+              {action(
+                ar ? "استورد من واتساب" : "Import from WhatsApp",
+                "download",
+                () => onQuickAction("import"),
               )}
             </View>
             <View style={[s.sectionTitle, { flexDirection: row }]}>

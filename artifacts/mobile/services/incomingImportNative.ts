@@ -1,6 +1,7 @@
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 interface IncomingImportNative {
+  retryFailed?(id: string, owner: string): Promise<void>;
   pending(owner: string): Promise<string[]>;
   dismissCurrent(): Promise<void>;
   acknowledge(id: string): Promise<void>;

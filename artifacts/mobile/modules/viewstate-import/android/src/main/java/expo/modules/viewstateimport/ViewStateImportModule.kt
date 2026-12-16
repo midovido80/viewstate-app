@@ -53,6 +53,30 @@ class ViewStateImportModule : Module() {
         } ?: emptyList<String>()
       }
     }
+    AsyncFunction("retryFailed") { id: String, owner: String ->
+      synchronized(gate) {
+        validateId(id)
+        require(Regex("viewstate-(users|guests)/[0-9a-f-]{36}").matches(owner) || owner == "legacy")
+        val dir = File(root(), id)
+        val manifest = File(dir, "payload.json")
+        val payload = JSONObject(manifest.readText())
+        require(payload.optString("owner") == owner)
+        val files = payload.getJSONArray("files")
+        val failed = payload.optJSONArray("failures") ?: JSONArray()
+        val remaining = JSONArray()
+        for (i in 0 until failed.length()) {
+          val f = failed.getJSONObject(i)
+          val result = copyIncoming(dir, Uri.parse(f.getString("sourceUri")), f.getInt("index"))
+          if (result.has("error")) remaining.put(result) else files.put(result)
+        }
+        payload.put("files", files).put("failures", remaining)
+        val temporary = File(dir, "retry.tmp")
+        temporary.writeText(payload.toString())
+        check(temporary.renameTo(manifest))
+        Unit
+      }
+      sendEvent("incomingShare", emptyMap<String, String>())
+    }
     AsyncFunction("acknowledge") { id: String ->
       synchronized(gate) { validateId(id); File(root(), id).deleteRecursively(); Unit }
     }
@@ -113,6 +137,7 @@ class ViewStateImportModule : Module() {
     val dir = File(root(), id).apply { mkdirs() }
     val manifest = File(dir, "payload.json")
     if (manifest.exists()) { intent.action = Intent.ACTION_MAIN; return }
+    dir.listFiles()?.forEach { it.delete() }
     try {
       var text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
       require(text.length <= 40000)
@@ -122,39 +147,56 @@ class ViewStateImportModule : Module() {
       intent.clipData?.let { clip -> for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { if (!uris.contains(it)) uris.add(it) } }
       require(uris.size <= 20)
       val files = JSONArray()
-      var total = 0L
-      for (uri in uris) {
+      val failures = JSONArray()
+      for ((index, uri) in uris.withIndex()) {
         if (uri.scheme in listOf("http", "https")) {
           if (!text.contains(uri.toString())) text += "\n$uri"
           require(text.length <= 40000)
           continue
         }
-        require(uri.scheme == "content")
-        val mime = context.contentResolver.getType(uri) ?: intent.type.orEmpty()
-        val extension = mapOf("image/jpeg" to "jpg", "image/png" to "png", "image/webp" to "webp", "video/mp4" to "mp4", "video/quicktime" to "mov", "application/pdf" to "pdf")[mime]
-        require(extension != null)
-        var name = "attachment.$extension"
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-          if (cursor.moveToFirst()) name = cursor.getString(0)?.take(200) ?: name
-        }
-        val destination = File(dir, "${UUID.randomUUID()}.$extension")
-        var size = 0L
-        requireNotNull(context.contentResolver.openInputStream(uri)).use { input -> destination.outputStream().use { out ->
-          val buffer = ByteArray(65536)
-          while (true) {
-            val count = input.read(buffer); if (count < 0) break
-            size += count; total += count
-            require(size <= 50L * 1024 * 1024 && total <= 150L * 1024 * 1024)
-            out.write(buffer, 0, count)
-          }
-        } }
-        files.put(JSONObject().put("uri", Uri.fromFile(destination).toString()).put("name", name).put("mimeType", mime))
+        val result = copyIncoming(dir, uri, index, intent.type.orEmpty())
+        if (result.has("error")) failures.put(result) else files.put(result)
       }
-      require(text.isNotBlank() || files.length() > 0)
+      require(text.isNotBlank() || files.length() > 0 || failures.length() > 0)
       val temp = File(dir, "payload.tmp")
-      temp.writeText(JSONObject().put("id", id).put("text", text).put("files", files).toString())
+      temp.writeText(JSONObject().put("id", id).put("text", text).put("files", files).put("failures", failures).toString())
       check(temp.renameTo(manifest))
       intent.action = Intent.ACTION_MAIN
     } catch (error: Exception) { dir.deleteRecursively(); throw error }
   }
+  private fun copyIncoming(dir: File, uri: Uri, index: Int, fallbackMime: String = ""): JSONObject {
+    val context = requireNotNull(appContext.reactContext)
+    var name = "attachment"
+    var destination: File? = null
+    try {
+      require(uri.scheme == "content") { "ACCESS_EXPIRED" }
+      context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) name = cursor.getString(0)?.take(200) ?: name
+      }
+      val mime = context.contentResolver.getType(uri) ?: fallbackMime
+      val extension = mapOf("image/jpeg" to "jpg", "image/png" to "png", "image/webp" to "webp", "video/mp4" to "mp4", "video/quicktime" to "mov", "application/pdf" to "pdf")[mime]
+      require(extension != null) { "UNSUPPORTED_FORMAT" }
+      val file = File(dir, "${UUID.randomUUID()}.$extension")
+      destination = file
+      val existing = dir.listFiles()?.filter { it.extension in listOf("jpg", "png", "webp", "mp4", "mov", "pdf") }?.sumOf { it.length() } ?: 0L
+      var size = 0L
+      val digest = java.security.MessageDigest.getInstance("SHA-256")
+      requireNotNull(context.contentResolver.openInputStream(uri)).use { input -> file.outputStream().use { out ->
+        val buffer = ByteArray(65536)
+        while (true) {
+          val count = input.read(buffer); if (count < 0) break
+          size += count
+          require(size <= 50L * 1024 * 1024 && existing + size <= 150L * 1024 * 1024) { "FILE_TOO_LARGE" }
+          digest.update(buffer, 0, count)
+          out.write(buffer, 0, count)
+        }
+      } }
+      return JSONObject().put("uri", Uri.fromFile(file).toString()).put("name", name).put("mimeType", mime).put("sourceIndex", index).put("hash", digest.digest().joinToString("") { "%02x".format(it) })
+    } catch (error: Exception) {
+      destination?.delete()
+      val code = error.message?.takeIf { it in listOf("UNSUPPORTED_FORMAT", "FILE_TOO_LARGE") } ?: "ACCESS_EXPIRED"
+      return JSONObject().put("index", index).put("name", name).put("error", code).put("sourceUri", uri.toString())
+    }
+  }
+
 }

@@ -1,3 +1,8 @@
+import { CircleCoverPicker } from "./CircleCoverPicker";
+import {
+  publishReviewedCircleProperty,
+  type PreparedCircleCover,
+} from "@/services/circleCover";
 import { Feather } from "@expo/vector-icons";
 import type { Property } from "@workspace/property-domain";
 import * as Crypto from "expo-crypto";
@@ -48,6 +53,7 @@ export function PropertyCircleShare({
   const [results, setResults] = useState<Record<string, Result>>({});
   const [propertyError, setPropertyError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [cover, setCover] = useState<PreparedCircleCover>();
   const flight = useRef(false);
   const operations = useRef(new Map<string, { payload: string; id: string }>());
   const latestAccount = useRef(account);
@@ -89,7 +95,7 @@ export function PropertyCircleShare({
         setPropertyError(true);
         return;
       }
-      const payload = JSON.stringify(facts);
+      const payload = JSON.stringify({ facts, cover: cover?.hash });
       const remaining = selected.filter((id) => results[id] !== "shared");
       const outcomes = await Promise.all(
         remaining.map(async (id) => {
@@ -101,11 +107,13 @@ export function PropertyCircleShare({
           operations.current.set(id, operation);
           try {
             account.assertActive();
-            await publishCircleProperty(
+            await publishReviewedCircleProperty(
               account.request,
+              account.profile.user_id,
               id,
-              facts,
+              fresh!,
               operation.id,
+              cover,
             );
             return [id, "shared"] as const;
           } catch {
@@ -244,6 +252,12 @@ export function PropertyCircleShare({
         </>
       ) : (
         <>
+          <CircleCoverPicker
+            key={property.core.id}
+            property={property}
+            onChange={setCover}
+            disabled={busy || attempted}
+          />
           <AssistantText bold>
             {attempted
               ? L("نتيجة المشاركة", "Sharing results")

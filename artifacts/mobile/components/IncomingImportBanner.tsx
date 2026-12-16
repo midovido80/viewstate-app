@@ -1,10 +1,14 @@
+import { receiveImportDelivery } from "@/services/receiveImportDelivery";
 import { Text } from "@/components/AppText";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Feather } from "@expo/vector-icons";
 import { AppState, Pressable, View } from "react-native";
 import * as FileSystem from "expo-file-system";
 import { usePathname, useRouter } from "expo-router";
-import { isRequirementEditorPath, isCircleWorkspacePath } from "@/services/screenInsets";
+import {
+  isRequirementEditorPath,
+  isCircleWorkspacePath,
+} from "@/services/screenInsets";
 import { isNotificationScreen } from "@/services/notificationFeed";
 import { useUserData } from "@/contexts/UserDataContext";
 import { useI18n } from "@/contexts/I18nContext";
@@ -22,6 +26,10 @@ export function IncomingImportBanner() {
     router = useRouter(),
     { language, fonts } = useI18n();
   const pathname = usePathname();
+  const pathRef = useRef(pathname);
+  pathRef.current = pathname;
+  const routed = useRef(new Set<string>());
+  const [latestId, setLatestId] = useState<string>();
   const inbox = useMemo(() => createImportInbox(storage), [storage]);
   const [count, setCount] = useState(0),
     [error, setError] = useState(false);
@@ -31,6 +39,18 @@ export function IncomingImportBanner() {
     active = useRef(true);
   const read = useCallback(async () => {
     const entries = await inbox.read();
+    if (active.current)
+      setLatestId(
+        [...entries]
+          .reverse()
+          .find(
+            (e) =>
+              !e.personDraft &&
+              e.status !== "transferred" &&
+              !e.mergedInto &&
+              !e.splitIds?.length,
+          )?.id,
+      );
     if (active.current)
       setCount(
         entries.filter(
@@ -56,54 +76,29 @@ export function IncomingImportBanner() {
         for (const raw of deliveries) {
           if (!active.current) return;
           const delivery = parseNativeDelivery(JSON.parse(raw));
-          if(await inbox.isCancelled(delivery.id)){await incomingImportNative.acknowledge(delivery.id);continue;}
+          if (await inbox.isCancelled(delivery.id)) {
+            await incomingImportNative.acknowledge(delivery.id);
+            continue;
+          }
           const existing = (await inbox.read()).find(
             (e) => e.id === delivery.id,
           );
-          if (!existing) {
-            const files: ImportEntry["files"] = [];
-            const fileStore = media.createExpoFileStore(FileSystem);
-            try {
-              for (const [index, source] of delivery.files.entries()) {
-                const id = `${delivery.id}-${index}`;
-                const uri = await fileStore.copyToProperty(
-                  `import-${delivery.id}`,
-                  id,
-                  source,
-                );
-                files.push({
-                  id,
-                  uri,
-                  originalName: source.name,
-                  mimeType: source.mimeType,
-                  kind: source.mimeType.startsWith("image/")
-                    ? "image"
-                    : source.mimeType.startsWith("video/")
-                      ? "video"
-                      : "pdf",
-                  order: index,
-                });
-              }
-              await inbox.add({
-                id: delivery.id,
-                text: delivery.text,
-                files,
-                createdAt: new Date().toISOString(),
-                status: "received",
-              });
-            } catch (e) {
-              // Only delete unowned copies when the durable inbox did not retain them.
-              const retained = await inbox
-                .read()
-                .then((v) => v.some((e) => e.id === delivery.id))
-                .catch(() => true);
-              if (!retained)
-                for (const file of files)
-                  await fileStore.delete(file.uri).catch(() => {});
-              throw e;
-            }
+          const result = await receiveImportDelivery(
+            storage,
+            media.createExpoFileStore(FileSystem),
+            delivery,
+          );
+          if (result.complete)
+            await incomingImportNative.acknowledge(delivery.id);
+          if (
+            !existing &&
+            active.current &&
+            !routed.current.has(delivery.id) &&
+            ["/", "/properties"].includes(pathRef.current)
+          ) {
+            routed.current.add(delivery.id);
+            router.push(`/intake-link/${delivery.id}` as never);
           }
-          await incomingImportNative.acknowledge(delivery.id);
         }
         if (active.current) {
           setError(false);
@@ -145,7 +140,16 @@ export function IncomingImportBanner() {
       app.remove();
     };
   }, [inbox, read, receive]);
-  if (isNotificationScreen(pathname) || isRequirementEditorPath(pathname) || isCircleWorkspacePath(pathname) || pathname === '/intake' || pathname.startsWith('/intake-review/') || (!count && !error)) return null;
+  if (
+    isNotificationScreen(pathname) ||
+    isRequirementEditorPath(pathname) ||
+    isCircleWorkspacePath(pathname) ||
+    pathname === "/intake" ||
+    pathname.startsWith("/intake-review/") ||
+    pathname.startsWith("/intake-link/") ||
+    (!count && !error)
+  )
+    return null;
   return (
     <View style={{ backgroundColor: n.soft, paddingHorizontal: 14, gap: 4 }}>
       <Pressable
@@ -157,11 +161,23 @@ export function IncomingImportBanner() {
                 .then(() => setError(false))
                 .then(receive)
                 .catch(() => setError(true))
-            : router.push("/intake" as never)
+            : router.push(
+                (latestId ? `/intake-link/${latestId}` : "/intake") as never,
+              )
         }
-        style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, direction: language === "ar" ? "rtl" : "ltr" }}
+        style={{
+          minHeight: 44,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          direction: language === "ar" ? "rtl" : "ltr",
+        }}
       >
-        <Feather name={error ? "alert-circle" : "inbox"} size={18} color={n.navy} />
+        <Feather
+          name={error ? "alert-circle" : "inbox"}
+          size={18}
+          color={n.navy}
+        />
         <Text
           style={{
             color: n.navy,
@@ -178,7 +194,11 @@ export function IncomingImportBanner() {
               ? `راجع الوارد (${count})`
               : `${count} imports to review`}
         </Text>
-        <Feather name={language === "ar" ? "chevron-left" : "chevron-right"} size={16} color={n.navy} />
+        <Feather
+          name={language === "ar" ? "chevron-left" : "chevron-right"}
+          size={16}
+          color={n.navy}
+        />
       </Pressable>
       {error && canDismiss && incomingImportNative ? (
         <Pressable

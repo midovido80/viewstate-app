@@ -80,7 +80,7 @@ test("workspace sync refreshes only existing published listings and invalidates 
       grant usage on schema auth to authenticated;
       create function auth.uid() returns uuid language sql stable as $$select (nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid$$;
       create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)$$;
-      create schema storage; create table storage.buckets(id text,name text,public boolean,file_size_limit bigint);
+      create schema storage; create table storage.buckets(id text,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
       create table storage.objects(bucket_id text,name text);
       create function storage.foldername(text) returns text[] language sql as $$select string_to_array($1,'/')$$;`);
     const migrations = new URL("../../supabase/migrations/", import.meta.url);

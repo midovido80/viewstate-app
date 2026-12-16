@@ -10,6 +10,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 
+const releaseRuntime = JSON.parse(
+  await readFile(new URL("../pilot-source.json", import.meta.url), "utf8"),
+).runtime;
 const config = {
   repository: "midovido80/viewstate-app",
   branch: "codex/latest-pilot-2026-11-23",
@@ -78,8 +81,8 @@ test("deferred publication keeps source gates and publishes without loading an a
     delete process.env.CIRCLE_WORKER_SECRET;
     globalThis.fetch=()=>{throw Error('Announcement must remain deferred')};
     const modules=new Map([
-      ['./pilot-source.mjs',"export const assertPilotSource=()=>{console.log('SOURCE_GATE_CHECKED');return {branch:'codex/latest-pilot-2026-11-23',head:'a'.repeat(40),config:{channel:'viewstate-next-pilot',runtime:'viewstate-next-android-1'}}}"],
-      ['node:child_process',"export const spawnSync=(cmd,args,options)=>{if(options.env.CIRCLE_WORKER_SECRET)throw Error('Credential reached bundle');console.log('PUBLISH_INVOKED');return {status:0,stdout:JSON.stringify([{platform:'android',runtimeVersion:'viewstate-next-android-1',group:'11111111-1111-4111-8111-111111111111'}])}}"]
+      ['./pilot-source.mjs',"export const assertPilotSource=()=>{console.log('SOURCE_GATE_CHECKED');return {branch:'codex/latest-pilot-2026-11-23',head:'a'.repeat(40),config:{channel:'viewstate-next-pilot',runtime:'${releaseRuntime}'}}}"],
+      ['node:child_process',"export const spawnSync=(cmd,args,options)=>{if(options.env.CIRCLE_WORKER_SECRET)throw Error('Credential reached bundle');console.log('PUBLISH_INVOKED');return {status:0,stdout:JSON.stringify([{platform:'android',runtimeVersion:'${releaseRuntime}',group:'11111111-1111-4111-8111-111111111111'}])}}"]
     ]);
     registerHooks({resolve(name,ctx,next){return modules.has(name)?{url:'test-publish:'+name,shortCircuit:true}:next(name,ctx)},load(url,ctx,next){return url.startsWith('test-publish:')?{format:'module',source:modules.get(url.slice(13)),shortCircuit:true}:next(url,ctx)}});
     await import(${JSON.stringify(publisher)});

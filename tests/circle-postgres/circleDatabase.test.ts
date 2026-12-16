@@ -27,7 +27,7 @@ test('PostgreSQL RLS/RPC: eight identities, thirty shared properties, cross-brok
    create function auth.uid() returns uuid language sql stable as $$select (nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid$$;
    create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)$$;`);
   await db.exec(`create schema storage;
-   create table storage.buckets(id text, name text, public boolean, file_size_limit bigint);
+   create table storage.buckets(id text, name text, public boolean, file_size_limit bigint,allowed_mime_types text[]);
    create table storage.objects(bucket_id text, name text);
    create function storage.foldername(text) returns text[] language sql as $$ select string_to_array($1,'/') $$;`);
   await db.exec('create table public.user_profiles(user_id uuid primary key,display_name text,company text,phone text);');
