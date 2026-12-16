@@ -104,7 +104,7 @@ export function PropertySearchControls({
             {source === "circle" &&
               input("publisher", ar ? "اسم الناشر" : "Publisher name")}
           </View>
-          <View style={row}>
+          <View style={[row, { direction: "ltr" }]}>
             {input("minimum", ar ? "السعر من (د.ك)" : "Price from (KWD)", true)}
             {input("maximum", ar ? "السعر إلى (د.ك)" : "Price to (KWD)", true)}
           </View>
