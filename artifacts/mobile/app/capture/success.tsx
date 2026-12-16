@@ -1,3 +1,4 @@
+import { SaveSuccessMark } from "@/components/MotionFeedback";
 import { useUserData } from "@/contexts/UserDataContext";
 import { PropertyCircleShare } from "@/components/PropertyCircleShare";
 import type { Property } from "@workspace/property-domain";
@@ -82,9 +83,11 @@ export default function SuccessScreen() {
         },
       ]}
     >
-      <View style={[styles.iconWrap, { backgroundColor: colors.success }]}>
+      <SaveSuccessMark
+        style={[styles.iconWrap, { backgroundColor: colors.success }]}
+      >
         <Feather name="check" size={42} color={colors.primaryForeground} />
-      </View>
+      </SaveSuccessMark>
       <Text
         style={[
           styles.title,

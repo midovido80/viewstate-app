@@ -1,3 +1,4 @@
+import { FeedbackPressable } from "./MotionFeedback";
 import { useEffect, useRef, useState } from "react";
 import { View, Pressable } from "react-native";
 import { Text } from "./AppText";
@@ -107,7 +108,7 @@ export function CircleMemberActions({
           alignItems: "center",
         }}
       >
-        <Pressable
+        <FeedbackPressable
           disabled={!allowed || busy}
           accessibilityRole={allowed ? "button" : undefined}
           accessibilityLabel={
@@ -121,7 +122,7 @@ export function CircleMemberActions({
           style={{ flex: 1 }}
         >
           {children}
-        </Pressable>
+        </FeedbackPressable>
         {allowed && (
           <RecordActionsButton
             label={ar ? "إجراءات العضو" : "Member actions"}

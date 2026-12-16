@@ -1,3 +1,4 @@
+import { AttachmentStatus } from "@/components/MotionFeedback";
 import { useState, useCallback } from "react";
 import { View, ScrollView } from "react-native";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
@@ -91,11 +92,19 @@ export default function ImportLink() {
         {entry?.files.length ?? 0}{" "}
         {ar ? "ملف محفوظ داخل التطبيق" : "files saved in the app"}
       </Text>
+      {entry?.files.map((file) => (
+        <AttachmentStatus
+          key={file.id}
+          state="saved"
+          name={file.originalName}
+        />
+      ))}
       {(entry?.failures ?? []).map((f) => (
         <View
           key={f.index}
           style={{ padding: 12, backgroundColor: "#fff0ee", gap: 6 }}
         >
+          <AttachmentStatus state={busy ? "saving" : "failed"} name={f.name} />
           <Text>
             {f.name} ·{" "}
             {f.error === "FILE_TOO_LARGE"

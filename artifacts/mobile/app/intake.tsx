@@ -1,3 +1,4 @@
+import { AttachmentStatus } from "@/components/MotionFeedback";
 import { navigateHome } from "@/services/homeNavigation";
 import { Text } from "@/components/AppText";
 import { useImportAutosave } from "@/hooks/useImportAutosave";
@@ -55,6 +56,7 @@ export default function ImportInbox() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [kind, setKind] = useState<"message" | "person">("message");
+  const [addingFiles, setAddingFiles] = useState(false);
   const [notice, setNotice] = useState("");
   const [personCaptureId, setPersonCaptureId] = useState(() =>
     generateDomainId(),
@@ -160,6 +162,7 @@ export default function ImportInbox() {
         copyToCacheDirectory: true,
       });
       if (picked.canceled) return;
+      setAddingFiles(true);
       if (
         picked.assets.length + files.length > 20 ||
         picked.assets.some((f) => (f.size ?? 0) > 50 * 1024 * 1024)
@@ -224,6 +227,7 @@ export default function ImportInbox() {
       );
     } finally {
       setBusy(false);
+      setAddingFiles(false);
     }
   };
   const keepMessage = async (reviewNow = false) => {
@@ -434,10 +438,13 @@ export default function ImportInbox() {
               style={[style, { minHeight: 150, textAlignVertical: "top" }]}
             />
 
+            {addingFiles && <AttachmentStatus state="saving" />}
             {files.map((f) => (
-              <Text key={f.id} selectable style={{ color: n.ink }}>
-                {f.originalName}
-              </Text>
+              <AttachmentStatus
+                key={f.id}
+                state="saved"
+                name={f.originalName}
+              />
             ))}
             <Button
               variant="outline"

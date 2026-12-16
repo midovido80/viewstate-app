@@ -1,3 +1,4 @@
+import { AttachmentStatus } from "@/components/MotionFeedback";
 import { HomeButton } from "@/components/navigation/HomeButton";
 import { navigateHome } from '@/services/homeNavigation';
 import { Text } from "@/components/AppText";
@@ -1376,7 +1377,7 @@ function StudioCaptureForm() {
           disabled={attachmentBusy || saving} testID="studio-add-file" />
       </LocationAttachmentRow>
 
-      {attachmentBusy ? <ActivityIndicator color={colors.primary} /> : null}
+      {attachmentBusy || attachments.length ? <AttachmentStatus state={attachmentBusy?"saving":"saved"} name={attachmentBusy?undefined:String(attachments.length)}/> : null}
       {attachmentError ? <FieldError message={attachmentError} /> : null}
       {attachments.slice().sort((left, right) => left.order - right.order).map((item, index) => (
         <View key={item.id} style={[styles.attachmentRow, { borderColor: colors.border, backgroundColor: colors.card }]} testID={`studio-attachment-${item.id}`}>
