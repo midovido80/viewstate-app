@@ -50,13 +50,12 @@ export function FeedbackPressable({
     },
     [scale],
   );
+  const pressState = { pressed, hovered: false };
   return (
     <AnimatedPressable
       {...props}
       style={[
-        typeof style === "function"
-          ? style({ pressed, hovered: false })
-          : style,
+        typeof style === "function" ? style(pressState) : style,
         animatedStyle,
       ]}
       onPressIn={(event) => {
@@ -81,9 +80,7 @@ export function FeedbackPressable({
           : undefined
       }
     >
-      {typeof children === "function"
-        ? children({ pressed, hovered: false })
-        : children}
+      {typeof children === "function" ? children(pressState) : children}
     </AnimatedPressable>
   );
 }
