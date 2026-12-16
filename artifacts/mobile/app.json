@@ -15,7 +15,14 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.midovido80.viewstateapp",
+      "buildNumber": "1",
+      "runtimeVersion": "viewstate-next-ios-1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "LSApplicationQueriesSchemes": ["whatsapp", "comgooglemaps"]
+      }
     },
     "android": {
       "package": "com.midovido80.viewstateapp",

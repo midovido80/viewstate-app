@@ -118,7 +118,7 @@ function CircleInboxSession({ children }: { children: ReactNode }) {
     const state = AppState.addEventListener("change", (next) => {
       if (next === "active") check();
     });
-    if (Platform.OS === "android")
+    if (Platform.OS === "android" || Platform.OS === "ios")
       void import("expo-notifications")
         .then((notifications) => {
           if (!active) return;

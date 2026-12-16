@@ -64,6 +64,9 @@ jobs:
       - name: Mobile typecheck
         run: pnpm --filter @workspace/mobile typecheck
 
+      - name: Verify iOS JavaScript and assets bundle
+        run: pnpm --filter @workspace/mobile exec expo export --platform ios --output-dir ../../test-output/ci-ios
+
       - name: Validate changed-file whitespace
         shell: bash
         run: |

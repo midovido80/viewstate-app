@@ -29,7 +29,10 @@ const Context = createContext({
 export const useAppUpdate = () => useContext(Context);
 
 export function AppUpdateProvider({ children }: { children: ReactNode }) {
-  const supported = Platform.OS === "android" && Updates.isEnabled && !__DEV__;
+  const supported =
+    (Platform.OS === "android" || Platform.OS === "ios") &&
+    Updates.isEnabled &&
+    !__DEV__;
   const account = useRealAccount();
   const api = useRef(account?.request);
   api.current = account?.request;

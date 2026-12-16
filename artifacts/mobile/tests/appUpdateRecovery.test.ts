@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 
 const state = {
+  platform: "android",
   value: "idle",
   result: { isAvailable: true },
   pending: false,
@@ -27,7 +28,7 @@ const stubs = new Map([
   ],
   [
     "react-native",
-    `export const Platform={OS:'android'};export const AppState={currentState:'active'};`,
+    `export const Platform={get OS(){return globalThis.__otaTest.platform}};export const AppState={currentState:'active'};`,
   ],
   [
     "expo-updates",
@@ -92,4 +93,30 @@ test("failed download preserves update availability before the native event arri
   state.result = { isAvailable: false };
   await render().check();
   assert.equal(render().available, false);
+});
+
+test("iOS update check and failed download preserve the same recovery behavior", async () => {
+  state.platform = "ios";
+  state.refs = [];
+  state.value = "idle";
+  state.result = { isAvailable: true };
+  state.downloadFails = false;
+  state.nativeAvailable = false;
+  state.pending = false;
+  const { AppUpdateProvider } = await import("../contexts/AppUpdateContext");
+  const render = () => {
+    state.cursor = 0;
+    return (AppUpdateProvider({ children: null }) as any).props.value;
+  };
+  assert.equal(render().supported, true);
+  await render().check();
+  assert.equal(render().available, true);
+  state.downloadFails = true;
+  await render().install();
+  assert.equal(state.value, "failed");
+  assert.equal(render().available, true);
+  state.result = { isAvailable: false };
+  await render().check();
+  assert.equal(render().available, false);
+  state.platform = "android";
 });

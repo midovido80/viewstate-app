@@ -4,14 +4,14 @@ import { openWhatsAppComposeWithOpener } from './whatsappCompose';
 async function openWhatsAppCompose(
   query: string,
 ): Promise<void> {
-  if (Platform.OS !== 'android') {
+  if (Platform.OS !== 'android' && Platform.OS !== 'ios') {
     throw new Error('ANDROID_SHARE_DESTINATION_UNSUPPORTED');
   }
   await openWhatsAppComposeWithOpener(query, Linking);
 }
 
 /**
- * Opens an available Android WhatsApp variant's compose UI with the already-reviewed text.
+ * Opens WhatsApp on Android or iOS (legacy exported name retained)'s compose UI with the already-reviewed text.
  * This never invokes a send action. Selected files must use the system share
  * path because React Native cannot safely target either package with files.
  */

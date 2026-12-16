@@ -3,6 +3,57 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import "./platformModuleStubs.ts";
 
+test("iOS opens local files or offers sharing without calling Android intents", async () => {
+  const { openAttachment } = await import("../services/attachments");
+  const file = {
+    id: "ios-file",
+    kind: "pdf" as const,
+    originalName: "unit.pdf",
+    mimeType: "application/pdf",
+    uri: "file:///private/unit.pdf",
+    order: 0,
+  };
+  for (const canOpen of [true, false]) {
+    const calls: string[] = [];
+    const sharing = {
+      isAvailableAsync: async () => true,
+      shareAsync: async (uri: string) => {
+        calls.push("share:" + uri);
+      },
+    };
+    const opener = {
+      canOpenURL: async () => canOpen,
+      openURL: async (uri: string) => {
+        calls.push("open:" + uri);
+      },
+    };
+    const disk = {
+      fileExists: async () => true,
+      getContentUriAsync: async () => {
+        throw Error("ANDROID_URI_ON_IOS");
+      },
+    };
+    const intents = {
+      startActivityAsync: async () => {
+        throw Error("ANDROID_INTENT_ON_IOS");
+      },
+    };
+    await openAttachment(file, sharing, "ios", opener, disk, intents);
+    assert.deepEqual(calls, [(canOpen ? "open:" : "share:") + file.uri]);
+    await assert.rejects(
+      openAttachment(
+        file,
+        sharing,
+        "ios",
+        opener,
+        { ...disk, fileExists: async () => false },
+        intents,
+      ),
+      /ATTACHMENT_FILE_MISSING/,
+    );
+  }
+});
+
 const nativeModules = new Set([
   "expo-image-picker",
   "expo-linking",

@@ -43,7 +43,7 @@ export async function retryCirclePushRevocations(
   request?: CloudRequest,
   owner?: string,
 ) {
-  if (Platform.OS !== "android") return;
+  if (Platform.OS !== "android" && Platform.OS !== "ios") return;
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return;
@@ -94,7 +94,7 @@ export async function retryCirclePushRevocations(
 
 export function prepareCirclePushSignOut(owner: string) {
   return serializePushRegistration(owner, async () => {
-    if (Platform.OS !== "android") return;
+    if (Platform.OS !== "android" && Platform.OS !== "ios") return;
     await (
       await pushRevocations()
     ).prepare(owner, await AsyncStorage.getItem(storageKey(owner)));
@@ -157,7 +157,7 @@ export async function listenForCirclePush(
   owner: string,
   open: (noticeId?: string) => void,
 ) {
-  if (Platform.OS !== "android") return undefined;
+  if (Platform.OS !== "android" && Platform.OS !== "ios") return undefined;
   const notifications = await import("expo-notifications");
   let disposed = false;
   const seen = new Set<string>();
@@ -206,7 +206,7 @@ export function setCircleForegroundOwner(owner: string | undefined) {
 
 export async function showRegisteredCirclePush(owner: string) {
   if (
-    Platform.OS !== "android" ||
+    (Platform.OS !== "android" && Platform.OS !== "ios") ||
     !(await AsyncStorage.getItem(storageKey(owner)))
   )
     return;
@@ -232,6 +232,7 @@ export async function showRegisteredCirclePush(owner: string) {
 async function configureAlertChannel(
   notifications: typeof import("expo-notifications"),
 ) {
+  if (Platform.OS !== "android") return;
   await notifications.setNotificationChannelAsync("trust-circle-alerts", {
     name: "ViewState Trust Circle alerts",
     importance: notifications.AndroidImportance.HIGH,
@@ -255,7 +256,7 @@ async function setCirclePushUnlocked(
   enabled: boolean,
 ) {
   if (!enabled) {
-    if (Platform.OS !== "android") return;
+    if (Platform.OS !== "android" && Platform.OS !== "ios") return;
     const queue = await pushRevocations();
     const binding = await queue.read(owner);
     const token =
@@ -266,8 +267,8 @@ async function setCirclePushUnlocked(
     if (token) await queue.assertReady(token, owner);
     return;
   }
-  if (Platform.OS !== "android")
-    throw new Error("CIRCLE_PUSH_ANDROID_REQUIRED");
+  if (Platform.OS !== "android" && Platform.OS !== "ios")
+    throw new Error("CIRCLE_PUSH_NATIVE_REQUIRED");
   const notifications = await import("expo-notifications");
   const projectId =
     Constants.easConfig?.projectId ??
@@ -278,7 +279,13 @@ async function setCirclePushUnlocked(
   const current = await notifications.getPermissionsAsync();
   if (
     !current.granted &&
-    !(await notifications.requestPermissionsAsync()).granted
+    !(
+      Platform.OS === "ios"
+        ? await notifications.requestPermissionsAsync({
+            ios: { allowAlert: true, allowBadge: true, allowSound: true },
+          })
+        : await notifications.requestPermissionsAsync()
+    ).granted
   ) {
     throw new Error("CIRCLE_PUSH_PERMISSION_REQUIRED");
   }
@@ -309,7 +316,11 @@ export function refreshRegisteredCirclePush(
   owner: string,
 ) {
   return serializePushRegistration(owner, async () => {
-    if (Platform.OS !== "android" || foregroundOwner !== owner) return;
+    if (
+      (Platform.OS !== "android" && Platform.OS !== "ios") ||
+      foregroundOwner !== owner
+    )
+      return;
     const notifications = await import("expo-notifications");
     const projectId =
       Constants.easConfig?.projectId ??
@@ -342,15 +353,20 @@ export async function getCirclePushStatus(
   const notifications = await import("expo-notifications");
   const [permission, channel, token] = await Promise.all([
     notifications.getPermissionsAsync(),
-    notifications.getNotificationChannelAsync("trust-circle-alerts"),
+    Platform.OS === "android"
+      ? notifications.getNotificationChannelAsync("trust-circle-alerts")
+      : Promise.resolve(null),
     AsyncStorage.getItem(storageKey(owner)),
   ]);
   return {
     permission: permission.granted,
-    channelAudible: Boolean(
-      channel?.sound &&
-      channel.importance >= notifications.AndroidImportance.DEFAULT,
-    ),
+    channelAudible:
+      Platform.OS === "ios"
+        ? permission.ios?.allowsSound === true
+        : Boolean(
+            channel?.sound &&
+            channel.importance >= notifications.AndroidImportance.DEFAULT,
+          ),
     registered: token
       ? await circleRpc<boolean>(request, "vs_circle_notification_device", {
           p_token: token,
@@ -370,12 +386,15 @@ export async function testCircleSound(owner: string) {
   const permission = await notifications.getPermissionsAsync();
   if (!permission.granted) throw new Error("CIRCLE_PUSH_PERMISSION_REQUIRED");
   await showRegisteredCirclePush(owner);
-  const channel = await notifications.getNotificationChannelAsync(
-    "trust-circle-alerts",
-  );
+  const channel =
+    Platform.OS === "android"
+      ? await notifications.getNotificationChannelAsync("trust-circle-alerts")
+      : null;
   if (
-    !channel?.sound ||
-    channel.importance < notifications.AndroidImportance.DEFAULT
+    Platform.OS === "ios"
+      ? permission.ios?.allowsSound !== true
+      : !channel?.sound ||
+        channel.importance < notifications.AndroidImportance.DEFAULT
   )
     throw new Error("CIRCLE_PUSH_CHANNEL_SILENT");
   await notifications.scheduleNotificationAsync({
@@ -385,6 +404,7 @@ export async function testCircleSound(owner: string) {
       sound: "default",
       data: { kind: "trust-circle-test" },
     },
-    trigger: { channelId: "trust-circle-alerts" },
+    trigger:
+      Platform.OS === "ios" ? null : { channelId: "trust-circle-alerts" },
   });
 }
