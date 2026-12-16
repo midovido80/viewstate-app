@@ -1,4 +1,4 @@
-import { navigateHome } from '@/services/homeNavigation';
+import { navigateHome } from "@/services/homeNavigation";
 import { Text } from "@/components/AppText";
 import { useImportAutosave } from "@/hooks/useImportAutosave";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -481,8 +481,12 @@ export default function ImportInbox() {
               "Choose ViewState in the Android share menu for supported content.",
             )
           : copy(
-              "المشاركة المباشرة وقراءة الصور تحتاج APK الجديد. يمكنك استخدام اللصق وإضافة المرفقات هنا.",
-              "Direct receiving and image text recognition require the new Android APK. Pasting and attachments work here.",
+              Platform.OS === "ios"
+                ? "استقبال مشاركة واتساب وقراءة النص من الصور غير متاحين على آيفون حاليًا. يمكنك لصق النص واختيار المرفقات هنا."
+                : "المشاركة المباشرة وقراءة الصور تحتاج APK الجديد. يمكنك استخدام اللصق وإضافة المرفقات هنا.",
+              Platform.OS === "ios"
+                ? "WhatsApp share receiving and image text recognition are not available on iPhone yet. Paste text and choose attachments here."
+                : "Direct receiving and image text recognition require the new Android APK. Pasting and attachments work here.",
             )}
       </Text>
       <BatchContactImportModal

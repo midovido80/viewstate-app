@@ -4,14 +4,15 @@ import { openWhatsAppComposeWithOpener } from './whatsappCompose';
 async function openWhatsAppCompose(
   query: string,
 ): Promise<void> {
-  if (Platform.OS !== 'android') {
+  if (Platform.OS !== 'android' && Platform.OS !== 'ios') {
     throw new Error('ANDROID_SHARE_DESTINATION_UNSUPPORTED');
   }
   await openWhatsAppComposeWithOpener(query, Linking);
 }
 
 /**
- * Opens an available Android WhatsApp variant's compose UI with the already-reviewed text.
+ * Opens WhatsApp's compose UI on Android or iOS with the reviewed text.
+ * Legacy exported names are retained for existing callers.
  * This never invokes a send action. Selected files must use the system share
  * path because React Native cannot safely target either package with files.
  */
@@ -22,7 +23,7 @@ export async function openAndroidPropertyShareCompose(
 }
 
 /**
- * Opens an available Android WhatsApp variant to the named contact without sending.
+ * Opens WhatsApp on Android or iOS to the named contact without sending.
  * The user must still review and press Send inside the destination app.
  */
 export async function openAndroidWhatsAppContactCompose(

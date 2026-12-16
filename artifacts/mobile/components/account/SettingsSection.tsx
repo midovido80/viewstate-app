@@ -285,8 +285,12 @@ export function UpdatesSection() {
       ) : (
         <Note>
           {L(
-            "التحقق من التحديث متاح داخل نسخة Android المثبّتة. معاينة التطوير لا تثبّت تحديثات.",
-            "Update checking is available in the installed Android app. Development previews do not install updates.",
+            Platform.OS === "ios"
+              ? "التحقق من التحديث متاح داخل نسخة iOS المثبّتة. معاينة التطوير لا تثبّت تحديثات."
+              : "التحقق من التحديث متاح داخل نسخة Android المثبّتة. معاينة التطوير لا تثبّت تحديثات.",
+            Platform.OS === "ios"
+              ? "Update checking is available in the installed iOS app. Development previews do not install updates."
+              : "Update checking is available in the installed Android app. Development previews do not install updates.",
           )}
         </Note>
       )}

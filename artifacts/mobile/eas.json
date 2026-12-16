@@ -14,6 +14,27 @@
       "pnpm": "10.26.1",
       "node": "24.22.1",
       "channel": "viewstate-next-pilot"
+    },
+    "ios-preview": {
+      "environment": "preview",
+      "distribution": "internal",
+      "channel": "viewstate-ios-pilot",
+      "pnpm": "10.26.1",
+      "node": "24.22.1",
+      "ios": {
+        "simulator": false
+      }
+    },
+    "ios-simulator": {
+      "extends": "ios-preview",
+      "ios": {
+        "simulator": true
+      }
+    },
+    "ios-production": {
+      "extends": "ios-preview",
+      "environment": "production",
+      "distribution": "store"
     }
   }
 }

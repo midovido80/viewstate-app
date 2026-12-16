@@ -144,9 +144,13 @@ Deno.serve(async (request) => {
       if (
         typeof body?.group !== "string" ||
         !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.group) ||
-        body.channel !== "viewstate-next-pilot" ||
         typeof body.runtime !== "string" ||
-        !/^viewstate-next-android-[0-9]{1,6}$/.test(body.runtime)
+        !(
+          (body.channel === "viewstate-next-pilot" &&
+            /^viewstate-next-android-[0-9]{1,6}$/.test(body.runtime)) ||
+          (body.channel === "viewstate-ios-pilot" &&
+            /^viewstate-next-ios-[0-9]{1,6}$/.test(body.runtime))
+        )
       ) {
         return Response.json({ error: "INVALID_UPDATE" }, { status: 400 });
       }

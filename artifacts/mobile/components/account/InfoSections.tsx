@@ -1,7 +1,7 @@
 import { Text } from "@/components/AppText";
 import { useRealAccount } from "@/contexts/RealAccountContext";
 import React, { useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import { useAccountColors as useColors } from "./accountTheme";
@@ -27,7 +27,10 @@ export function appVersion() {
   // Expo Go's host version is NOT ViewState's version or installed APK provenance.
   return {
     version: Constants.expoConfig?.version ?? "—",
-    build: Constants.expoConfig?.android?.versionCode ?? null,
+    build:
+      Platform.OS === "ios"
+        ? (Constants.expoConfig?.ios?.buildNumber ?? null)
+        : (Constants.expoConfig?.android?.versionCode ?? null),
   };
 }
 
@@ -417,7 +420,7 @@ export function AboutSection() {
         >
           {L("إصدار التطبيق", "App version")} {v.version}
           {v.build
-            ? ` · ${L("بناء Android المُعدّ", "Configured Android build")} ${v.build}`
+            ? ` · ${L(Platform.OS === "ios" ? "بناء iOS المُعدّ" : "بناء Android المُعدّ", Platform.OS === "ios" ? "Configured iOS build" : "Configured Android build")} ${v.build}`
             : ""}
         </Text>
       </Card>

@@ -36,7 +36,12 @@ export function CircleNotificationSettings() {
 
   useFocusEffect(
     useCallback(() => {
-      if (!owner || !request || Platform.OS !== "android") return;
+      if (
+        !owner ||
+        !request ||
+        (Platform.OS !== "android" && Platform.OS !== "ios")
+      )
+        return;
       let active = true;
       const check = () => {
         if (actionInFlight.current) return;
@@ -60,7 +65,7 @@ export function CircleNotificationSettings() {
     }, [owner, request]),
   );
 
-  if (Platform.OS !== "android") return null;
+  if (Platform.OS !== "android" && Platform.OS !== "ios") return null;
   if (!owner || !request)
     return (
       <Card padded>
@@ -110,8 +115,12 @@ export function CircleNotificationSettings() {
         error: true,
         text: permission
           ? L(
-              "اسمح بالإشعارات من إعدادات أندرويد، وبعدها جرّب مرة ثانية.",
-              "Allow notifications in Android settings, then try again.",
+              Platform.OS === "ios"
+                ? "اسمح بالإشعارات من إعدادات آيفون، وبعدها جرّب مرة ثانية."
+                : "اسمح بالإشعارات من إعدادات أندرويد، وبعدها جرّب مرة ثانية.",
+              Platform.OS === "ios"
+                ? "Allow notifications in iPhone settings, then try again."
+                : "Allow notifications in Android settings, then try again.",
             )
           : action === "test"
             ? L(
@@ -120,8 +129,12 @@ export function CircleNotificationSettings() {
               )
             : action === "sound"
               ? L(
-                  "تعذّر اختبار الصوت. راجع إعدادات الإشعارات في أندرويد.",
-                  "Could not test sound. Check Android notification settings.",
+                  Platform.OS === "ios"
+                    ? "تعذّر اختبار الصوت. راجع إعدادات الإشعارات في آيفون."
+                    : "تعذّر اختبار الصوت. راجع إعدادات الإشعارات في أندرويد.",
+                  Platform.OS === "ios"
+                    ? "Could not test sound. Check iPhone notification settings."
+                    : "Could not test sound. Check Android notification settings.",
                 )
               : L(
                   "تعذّر تحديث تسجيل الهاتف. تأكد من الاتصال والإذن.",
@@ -176,14 +189,21 @@ export function CircleNotificationSettings() {
       />
       <Row
         icon="settings"
-        title={L("إعدادات أندرويد", "Android settings")}
+        title={L(
+          Platform.OS === "ios" ? "إعدادات آيفون" : "إعدادات أندرويد",
+          Platform.OS === "ios" ? "iPhone settings" : "Android settings",
+        )}
         disabled={busy}
         onPress={() =>
           void Linking.openSettings().catch(() =>
             setMessage({
               text: L(
-                "تعذّر فتح إعدادات أندرويد.",
-                "Could not open Android settings.",
+                Platform.OS === "ios"
+                  ? "تعذّر فتح إعدادات آيفون."
+                  : "تعذّر فتح إعدادات أندرويد.",
+                Platform.OS === "ios"
+                  ? "Could not open iPhone settings."
+                  : "Could not open Android settings.",
               ),
               error: true,
             }),
