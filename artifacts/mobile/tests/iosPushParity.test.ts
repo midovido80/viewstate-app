@@ -11,6 +11,7 @@ const state = {
   secure: new Map<string, string>(),
   token: "ExpoPushToken[abcdefgh]",
   sequence: 0,
+  listener: undefined as undefined | ((response: any) => void),
 };
 (globalThis as any).__iosParity = state;
 const stubs = new Map([
@@ -38,7 +39,7 @@ const stubs = new Map([
   ],
   [
     "expo-notifications",
-    `const s=globalThis.__iosParity;export const AndroidImportance={HIGH:4,DEFAULT:3};export const getPermissionsAsync=async()=>({granted:s.permission,ios:{allowsSound:s.sound}});export const requestPermissionsAsync=async(...args)=>{s.calls.push(['permission',...args]);s.permission=true;return {granted:true}};export const setNotificationChannelAsync=async(...args)=>s.calls.push(['channel',...args]);export const getNotificationChannelAsync=async()=>{s.calls.push(['getChannel']);return {sound:'default',importance:4}};export const getExpoPushTokenAsync=async()=>({data:s.token});export const setNotificationHandler=()=>s.calls.push(['handler']);export const scheduleNotificationAsync=async o=>{s.calls.push(['schedule',o]);};`,
+    `const s=globalThis.__iosParity;export const AndroidImportance={HIGH:4,DEFAULT:3};export const getPermissionsAsync=async()=>({granted:s.permission,ios:{allowsSound:s.sound}});export const requestPermissionsAsync=async(...args)=>{s.calls.push(['permission',...args]);s.permission=true;return {granted:true}};export const setNotificationChannelAsync=async(...args)=>s.calls.push(['channel',...args]);export const getNotificationChannelAsync=async()=>{s.calls.push(['getChannel']);return {sound:'default',importance:4}};export const getExpoPushTokenAsync=async()=>({data:s.token});export const setNotificationHandler=()=>s.calls.push(['handler']);export const scheduleNotificationAsync=async o=>{s.calls.push(['schedule',o]);};export const addNotificationResponseReceivedListener=f=>{s.listener=f;return {remove(){s.listener=undefined}}};export const getLastNotificationResponseAsync=async()=>null;export const clearLastNotificationResponseAsync=async()=>s.calls.push(['clearResponse']);`,
   ],
 ]);
 registerHooks({
@@ -175,5 +176,48 @@ for (const platform of ["android", "ios"])
           "whatsapp://send?text=" + encodeURIComponent("شقة للإيجار"),
         ],
       ]);
+    },
+  );
+
+for (const platform of ["android", "ios"])
+  test(
+    platform + ": notification tap opens once and cannot cross accounts",
+    async () => {
+      const push = await import("../services/circlePush");
+      state.platform = platform;
+      state.calls = [];
+      state.local.clear();
+      state.local.set("@viewstate_circle_push_owner", state.token);
+      push.setCircleForegroundOwner("owner");
+      const opened: (string | undefined)[] = [];
+      const dispose = await push.listenForCirclePush("owner", (id) =>
+        opened.push(id),
+      );
+      const notice = "11111111-1111-4111-8111-111111111111";
+      const response = {
+        notification: {
+          request: {
+            identifier: "one",
+            content: { data: { kind: "trust-circle-match", noticeId: notice } },
+          },
+        },
+      };
+      state.listener!(response);
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.deepEqual(opened, [notice]);
+      state.listener!(response);
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.deepEqual(opened, [notice]);
+      push.setCircleForegroundOwner("other");
+      state.listener!({
+        ...response,
+        notification: {
+          request: { ...response.notification.request, identifier: "two" },
+        },
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.deepEqual(opened, [notice]);
+      dispose!();
+      assert.equal(state.listener, undefined);
     },
   );

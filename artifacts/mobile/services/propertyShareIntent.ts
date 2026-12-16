@@ -11,7 +11,8 @@ async function openWhatsAppCompose(
 }
 
 /**
- * Opens WhatsApp on Android or iOS (legacy exported name retained)'s compose UI with the already-reviewed text.
+ * Opens WhatsApp's compose UI on Android or iOS with the reviewed text.
+ * Legacy exported names are retained for existing callers.
  * This never invokes a send action. Selected files must use the system share
  * path because React Native cannot safely target either package with files.
  */
@@ -22,7 +23,7 @@ export async function openAndroidPropertyShareCompose(
 }
 
 /**
- * Opens an available Android WhatsApp variant to the named contact without sending.
+ * Opens WhatsApp on Android or iOS to the named contact without sending.
  * The user must still review and press Send inside the destination app.
  */
 export async function openAndroidWhatsAppContactCompose(

@@ -21,7 +21,7 @@ Incoming WhatsApp/system-share reception and local image OCR remain Android-only
 ## Verification
 
 - Baseline mobile suite: 1,286 passing tests.
-- Final mobile suite: 1,295 passing tests, including iOS/Android push, WhatsApp compose, iOS file-open/share fallback and OTA recovery.
+- Final mobile suite: 1,297 passing tests, including iOS/Android push, WhatsApp compose, iOS file-open/share fallback and OTA recovery.
 - Mobile TypeScript: passed.
 - Property-domain tests: 30 passed; property-domain TypeScript passed.
 - PostgreSQL integration/RLS suite: 31 passed, including owner scoping, Android/iOS update isolation and announcement idempotency.
@@ -35,7 +35,7 @@ Evidence logs and exports are local under `test-output/ios-parity/`; they are no
 
 ## Remaining release gates
 
-Native simulator-build status is recorded in the delivery report. A successful native build is compilation evidence, not proof of execution on an iPhone.
+Native simulator compilation succeeded on Expo (build `5330b687-a085-416a-95ed-f48a3d8584b0`). A second build from commit `0190f5f` is tracked as `ad01acb5-8d39-4ffc-9347-ee396d922798`; subsequent changes add test coverage/documentation only. A successful native build is compilation evidence, not proof of execution on an iPhone.
 
 Before a physical-device/TestFlight release:
 
