@@ -179,6 +179,27 @@ export function analyzeImportMessage(raw: string): ImportFacts {
   };
   assignCount("bedroomCount", "غرف نوم|غرف|غرفه|غرفة|bedrooms?|beds?");
   assignCount("bathroomCount", "حمامات|حمام|bathrooms?|baths?");
+  for (const [field, short] of [
+    ["bedroomCount", "غ"],
+    ["bathroomCount", "ح"],
+  ] as const) {
+    const counts = values(
+      new RegExp(`(?:^|[\\s،,؛;])${N}\\s*${short}(?=$|[\\s،,؛;])`, "gu"),
+    );
+    if (
+      counts.length === 1 &&
+      Number.isInteger(counts[0]) &&
+      counts[0] <= 1000
+    ) {
+      if (facts.details[field] && facts.details[field] !== String(counts[0])) {
+        delete facts.details[field];
+        warnings.push("numbers");
+      } else facts.details[field] = String(counts[0]);
+    } else if (counts.length > 1) {
+      delete facts.details[field];
+      warnings.push("numbers");
+    }
+  }
   assignCount("parkingSpaceCount", "مواقف|موقف|parking spaces?");
   assignCount("masterBedroomCount", "غرف ماستر|ماستر|master bedrooms?");
   assignCount("floorNumber", "رقم الدور|الطابق|الدور|floor number");
@@ -198,7 +219,10 @@ export function analyzeImportMessage(raw: string): ImportFacts {
   if (area.length === 1 && area[0] > 0) facts.areaSquareMeters = area[0];
   else if (area.length > 1) warnings.push("numbers");
   const blocks = values(
-    new RegExp(`(?:قطعه|قطعة|block)\\s*[:：]?\\s*${N}`, "gu"),
+    new RegExp(
+      `(?:قطعه|قطعة|block|(?<![\\p{L}\\p{N}])ق)\\s*[:：]?\\s*${N}`,
+      "gu",
+    ),
   );
   if (blocks.length === 1 && blocks[0] >= 1 && blocks[0] <= 12)
     facts.block = String(blocks[0]);
@@ -214,18 +238,37 @@ export function analyzeImportMessage(raw: string): ImportFacts {
   const foreign = /ريال|درهم|دولار|جنيه|\b(?:sar|aed|usd|egp|dollar)\b|\$/.test(
     text,
   );
+  // Charges are not the listing price, even if they are the only amount with a currency.
+  const charge =
+    "(?:التامين|تامين|التأمين|تأمين|العموله|العمولة|عموله|عمولة|deposit|commission|brokerage|security deposit)";
+  const currency = "(?:د\\s*\\.?\\s*ك|دينار|kwd|kd)";
+  const priceText = text
+    .replace(
+      new RegExp(`${charge}\\s*[:：]?\\s*${N}\\s*(?:${currency})?`, "gu"),
+      " ",
+    )
+    .replace(new RegExp(`${N}\\s*(?:${currency})?\\s*${charge}`, "gu"), " ");
   const prices = unique([
     ...values(
+      new RegExp(
+        `${N}\\s*(?:${currency}\\s*)?(?:شهري|بالشهر|سنوي|بالسنه|يومي|باليوم|monthly|yearly|daily|per month|per year)(?![\\p{L}])`,
+        "gu",
+      ),
+      priceText,
+    ),
+    ...values(
       new RegExp(`${N}\\s*(?:د\\s*\\.?\\s*ك|دينار|kwd|kd)(?![\\p{L}])`, "gu"),
+      priceText,
     ),
     ...values(
       new RegExp(
         `(?:السعر|الايجار|الميزانيه|الميزانية|price|rent|budget)\\s*[:：]?\\s*${N}`,
         "gu",
       ),
+      priceText,
     ),
   ]).filter((n) => n > 0);
-  const range = text.match(
+  const range = priceText.match(
     new RegExp(
       `(?:من|between|budget|الميزانيه|الميزانية)\\s*[:：]?\\s*${N}\\s*(?:دينار|د\\.?\\s*ك|kwd|kd)?\\s*(?:الي|الى|to|and|[-–])\\s*${N}`,
       "u",

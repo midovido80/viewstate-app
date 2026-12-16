@@ -3,10 +3,13 @@
     "name": "ViewState App",
     "slug": "viewstate-app",
     "owner": "midovido80",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": ["mobile", "viewstate"],
+    "scheme": [
+      "mobile",
+      "viewstate"
+    ],
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
@@ -17,16 +20,19 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.midovido80.viewstateapp",
-      "buildNumber": "1",
-      "runtimeVersion": "viewstate-next-ios-1",
+      "buildNumber": "2",
+      "runtimeVersion": "viewstate-next-ios-2",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "LSApplicationQueriesSchemes": ["whatsapp", "comgooglemaps"]
+        "LSApplicationQueriesSchemes": [
+          "whatsapp",
+          "comgooglemaps"
+        ]
       }
     },
     "android": {
       "package": "com.midovido80.viewstateapp",
-      "versionCode": 7,
+      "versionCode": 8,
       "softwareKeyboardLayoutMode": "resize",
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -94,7 +100,7 @@
         "projectId": "d6978e84-7f06-4074-a641-eef1f9b9021c"
       }
     },
-    "runtimeVersion": "viewstate-next-android-1",
+    "runtimeVersion": "viewstate-next-android-2",
     "updates": {
       "url": "https://u.expo.dev/d6978e84-7f06-4074-a641-eef1f9b9021c",
       "checkAutomatically": "ON_ERROR_RECOVERY",

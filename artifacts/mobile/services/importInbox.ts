@@ -9,7 +9,14 @@ import {
 } from "./quickPersonDraft";
 import type { Person } from "./people";
 
+export interface ImportFileFailure {
+  deliveryId?: string;
+  index: number;
+  name: string;
+  error: string;
+}
 export interface ImportEntry {
+  failures?: ImportFileFailure[];
   id: string;
   createdAt: string;
   text: string;
@@ -86,6 +93,19 @@ function validEntry(v: any): v is ImportEntry {
         !Array.isArray(v.facts.details) &&
         Object.values(v.facts.details).every((a) => typeof a === "string"))) &&
     ["received", "reviewed", "transferred"].includes(v.status) &&
+    (v.failures === undefined ||
+      (Array.isArray(v.failures) &&
+        v.failures.length <= 100 &&
+        v.failures.every(
+          (f: any) =>
+            Number.isInteger(f.index) &&
+            f.index >= 0 &&
+            f.index < 20 &&
+            typeof f.name === "string" &&
+            typeof f.error === "string" &&
+            (f.deliveryId === undefined ||
+              /^[a-zA-Z0-9_-]{1,100}$/.test(f.deliveryId)),
+        ))) &&
     Array.isArray(v.files) &&
     v.files.length <= 20 &&
     v.files.every(
@@ -150,6 +170,125 @@ export function createImportInbox(storage: ImportStorage) {
   };
   return {
     read,
+    merge: (sourceId: string, targetId: string) =>
+      change((entries, cancelled) => {
+        if (
+          sourceId === targetId ||
+          cancelled.includes(sourceId) ||
+          cancelled.includes(targetId)
+        )
+          throw Error("IMPORT_TARGET_INVALID");
+        const source = entries.find((e) => e.id === sourceId),
+          target = entries.find((e) => e.id === targetId);
+        if (
+          !source ||
+          !target ||
+          source.status === "transferred" ||
+          target.status === "transferred" ||
+          source.personDraft ||
+          target.personDraft ||
+          source.mergedInto ||
+          target.mergedInto ||
+          source.splitIds?.length ||
+          target.splitIds?.length
+        )
+          throw Error("IMPORT_TARGET_INVALID");
+        const files = [
+          ...target.files,
+          ...source.files.filter(
+            (f) =>
+              !target.files.some(
+                (c) => c.id === f.id || Boolean(c.hash && c.hash === f.hash),
+              ),
+          ),
+        ].map((f, order) => ({ ...f, order }));
+        if (files.length > 20) throw Error("IMPORT_FILE_LIMIT");
+        const text =
+          source.text.trim() && !sameImportText(target.text, source.text)
+            ? [target.text, source.text].filter(Boolean).join("\n\n")
+            : target.text;
+        if (text.length > 40000) throw Error("IMPORT_TEXT_LIMIT");
+        return entries.map((e) =>
+          e.id === targetId
+            ? {
+                ...e,
+                text,
+                files,
+                failures: [
+                  ...(e.failures ?? []),
+                  ...(source.failures ?? []).map((f) => ({
+                    ...f,
+                    deliveryId: f.deliveryId ?? source.id,
+                  })),
+                ],
+              }
+            : e.id === sourceId
+              ? { ...e, mergedInto: targetId }
+              : e,
+        );
+      }),
+    acceptFiles: (
+      initial: ImportEntry,
+      files: ImportEntry["files"],
+      failures: ImportFileFailure[],
+    ) =>
+      change((entries, cancelled) => {
+        if (cancelled.includes(initial.id)) throw Error("IMPORT_CANCELLED");
+        const previous = entries.find((e) => e.id === initial.id) ?? initial;
+        const next = {
+          ...previous,
+          files: [
+            ...previous.files,
+            ...files.filter(
+              (f) =>
+                !previous.files.some(
+                  (c) => c.id === f.id || Boolean(c.hash && c.hash === f.hash),
+                ),
+            ),
+          ],
+          failures,
+        };
+        const target = previous.mergedInto
+          ? entries.find((e) => e.id === previous.mergedInto)
+          : undefined;
+        if (
+          target?.status === "transferred" &&
+          files.some((f) => !previous.files.some((c) => c.id === f.id))
+        )
+          throw Error("IMPORT_ALREADY_SAVED");
+        const updated = entries.some((e) => e.id === initial.id)
+          ? entries.map((e) => (e.id === initial.id ? next : e))
+          : [...entries, next];
+        return target
+          ? updated.map((e) =>
+              e.id === target.id
+                ? {
+                    ...e,
+                    failures: [
+                      ...(e.failures ?? []).filter(
+                        (f) => f.deliveryId !== initial.id,
+                      ),
+                      ...failures.map((f) => ({
+                        ...f,
+                        deliveryId: initial.id,
+                      })),
+                    ],
+                    files: [
+                      ...e.files,
+                      ...next.files.filter(
+                        (f) =>
+                          !e.files.some(
+                            (c) =>
+                              c.id === f.id ||
+                              Boolean(c.hash && c.hash === f.hash),
+                          ),
+                      ),
+                    ].map((f, order) => ({ ...f, order })),
+                  }
+                : e,
+            )
+          : updated;
+      }),
     isCancelled: async (id: string) =>
       (await readEnvelope()).cancelledIds.includes(id),
     subscribe(fn: () => void) {
@@ -202,7 +341,14 @@ export function createImportInbox(storage: ImportStorage) {
 export function parseNativeDelivery(value: unknown): {
   id: string;
   text: string;
-  files: { uri: string; name: string; mimeType: string }[];
+  files: {
+    uri: string;
+    name: string;
+    mimeType: string;
+    sourceIndex?: number;
+    hash?: string;
+  }[];
+  failures: ImportFileFailure[];
 } {
   const v = value as any;
   if (
@@ -228,6 +374,41 @@ export function parseNativeDelivery(value: unknown): {
     )
       throw Error("IMPORT_FILE_UNSUPPORTED");
   }
-  if (!v.text.trim() && !v.files.length) throw Error("IMPORT_EMPTY");
-  return { id: v.id, text: v.text, files: v.files };
+  const failures = v.failures ?? [];
+  if (
+    !Array.isArray(failures) ||
+    failures.length > 20 ||
+    failures.some(
+      (f: any) =>
+        !Number.isInteger(f.index) ||
+        f.index < 0 ||
+        f.index >= 20 ||
+        typeof f.name !== "string" ||
+        typeof f.error !== "string",
+    )
+  )
+    throw Error("IMPORT_DELIVERY_INVALID");
+  if (
+    v.files.some(
+      (f: any) =>
+        (f.sourceIndex !== undefined &&
+          (!Number.isInteger(f.sourceIndex) ||
+            f.sourceIndex < 0 ||
+            f.sourceIndex >= 20)) ||
+        (f.hash !== undefined && !/^[a-f0-9]{64}$/.test(f.hash)),
+    )
+  )
+    throw Error("IMPORT_DELIVERY_INVALID");
+  if (!v.text.trim() && !v.files.length && !failures.length)
+    throw Error("IMPORT_EMPTY");
+  return {
+    id: v.id,
+    text: v.text,
+    files: v.files,
+    failures: failures.map((f: any) => ({
+      index: f.index,
+      name: f.name,
+      error: f.error,
+    })),
+  };
 }

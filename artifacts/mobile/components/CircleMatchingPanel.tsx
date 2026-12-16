@@ -1,3 +1,9 @@
+import { CircleCoverImage } from "./CircleCoverImage";
+import { CircleCoverPicker } from "./CircleCoverPicker";
+import {
+  publishReviewedCircleProperty,
+  type PreparedCircleCover,
+} from "@/services/circleCover";
 import type {
   CircleDirectory,
   CircleDirectoryMember,
@@ -231,6 +237,7 @@ export function CircleMatchingPanel({
                 "تعذّر تنفيذ الإجراء. حاول مرة أخرى.",
                 "Could not complete this action. Try again.",
               );
+  const [publishCover, setPublishCover] = useState<PreparedCircleCover>();
   const [name, setName] = useState("");
   const router = useRouter();
   const [tools, setTools] = useState<CircleTool | null>(null);
@@ -651,11 +658,13 @@ export function CircleMatchingPanel({
         const fresh = await store.getProperty(property.core.id);
         const facts = fresh && circlePropertyFacts(fresh);
         if (!facts) throw new Error("CIRCLE_LISTING_CHANGED");
-        await publishCircleProperty(
+        await publishReviewedCircleProperty(
           api.current,
+          owner,
           selected.id,
-          facts,
+          fresh!,
           Crypto.randomUUID(),
+          publishCover,
         );
         setSelectedPropertyId(null);
         setTools(null);
@@ -1559,6 +1568,10 @@ export function CircleMatchingPanel({
                         }
                         style={{ minHeight: 48, gap: 8 }}
                       >
+                        <CircleCoverImage
+                          circleId={selected!.id}
+                          propertyId={row.id}
+                        />
                         <PropertyCardContent
                           property={property}
                           title={summary.typeLabel}
@@ -1826,6 +1839,12 @@ export function CircleMatchingPanel({
                   />
                   {selectedProperty && (
                     <>
+                      <CircleCoverPicker
+                        key={selectedProperty.core.id}
+                        property={selectedProperty}
+                        onChange={setPublishCover}
+                        disabled={busy}
+                      />
                       <AssistantText>
                         {listingLabel(selectedProperty)}
                       </AssistantText>
@@ -2064,6 +2083,8 @@ export function CircleMatchingPanel({
         />
       )}
       <CircleSharedDetails
+        circleId={selected?.id}
+        publicationId={detail?.kind === "property" ? detail.id : undefined}
         member={
           detail?.kind === "property"
             ? memberFor(

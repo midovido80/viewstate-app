@@ -760,6 +760,7 @@ function ImportReview({ initial }: { initial: ImportEntry }) {
         )
       }
     >
+      {!!entry.failures?.length && <Button title={copy("ملفات تعذّر حفظها — عرض وإعادة المحاولة","Failed files — view and retry")} onPress={()=>router.push(`/intake-link/${entry.id}` as never)}/>}
       {entry.mergedInto ? (
         <NextSurface
           title={copy(
@@ -1599,16 +1600,9 @@ function ImportReview({ initial }: { initial: ImportEntry }) {
                             !e.mergedInto,
                         );
                         if (!current) throw Error('IMPORT_TARGET_MISSING');
-                        const files = [
-                          ...current.files,
-                          ...entry.files.filter(
-                            (f) => !current.files.some((c) => c.id === f.id),
-                          ),
-                        ].map((f, order) => ({ ...f, order }));
-                        await inbox.update({ ...current, files });
-                        const merged = { ...entry, mergedInto: current.id };
-                        await inbox.update(merged);
-                        if (active.current) setEntry(merged);
+                        await inbox.merge(entry.id,current.id);
+                        const merged=(await inbox.read()).find(e=>e.id===entry.id)!;
+                        if(active.current)setEntry(merged);
                         setNotice(
                           copy(
                             'أُلحقت المرفقات. راجع المسودة المختارة.',

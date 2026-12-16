@@ -6,8 +6,16 @@ const config = require("../app.json").expo;
 const configure = require("../app.config.js");
 const builds = require("../eas.json").build;
 
-test("Android release configuration is identical to the pre-iOS baseline", () => {
+test("Android identity, permissions and shared configuration survive the explicit native-version upgrade", () => {
   const { ios, ...androidAndShared } = config;
+  const baseline = require("./fixtures/android-release-config.json");
+  assert.ok(config.android.versionCode > baseline.android.versionCode);
+  androidAndShared.android = {
+    ...androidAndShared.android,
+    versionCode: baseline.android.versionCode,
+  };
+  androidAndShared.version = baseline.version;
+  androidAndShared.runtimeVersion = baseline.runtimeVersion;
   assert.deepEqual(
     androidAndShared,
     require("./fixtures/android-release-config.json"),
@@ -24,7 +32,7 @@ test("Android release configuration is identical to the pre-iOS baseline", () =>
 test("iOS has its own OTA runtime, build identity and distribution profiles", () => {
   const output = configure({ config });
   assert.equal(output.ios.bundleIdentifier, "com.midovido80.viewstateapp");
-  assert.equal(output.ios.runtimeVersion, "viewstate-next-ios-1");
+  assert.equal(output.ios.runtimeVersion, "viewstate-next-ios-2");
   assert.notEqual(output.ios.runtimeVersion, output.runtimeVersion);
   assert.equal(builds["ios-preview"].channel, "viewstate-ios-pilot");
   assert.notEqual(builds["ios-preview"].channel, builds.internal.channel);

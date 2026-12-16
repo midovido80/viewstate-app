@@ -1,3 +1,4 @@
+import { CircleCoverImage } from "./CircleCoverImage";
 import { CircleMemberAttribution } from "./CircleMemberAttribution";
 import type { CircleMemberContact } from "@/services/circleMemberAttribution";
 import { Text } from "@/components/AppText";
@@ -23,11 +24,15 @@ import {
 } from "@/services/compactRequirementPresentation";
 
 export function CircleSharedDetails({
+  circleId,
+  publicationId,
   property,
   requirement,
   member,
   onClose,
 }: {
+  circleId?: string;
+  publicationId?: string;
   member?: CircleMemberContact;
   property?: Property;
   requirement?: SeekerRequirement;
@@ -135,6 +140,9 @@ export function CircleSharedDetails({
         >
           {title}
         </Text>
+        {circleId && publicationId && (
+          <CircleCoverImage circleId={circleId} propertyId={publicationId} />
+        )}
         <ScrollView contentContainerStyle={{ paddingBottom: 12 }}>
           {member && <CircleMemberAttribution member={member} />}
           <View

@@ -66,3 +66,6 @@ attached_assets
 **/*.aab
 **/*.ipa
 **/*.xcarchive
+# Generated native projects: regenerate from the reviewed Expo config on EAS.
+/android/
+/ios/

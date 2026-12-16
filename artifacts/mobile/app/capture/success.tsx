@@ -1,18 +1,24 @@
+import { useUserData } from "@/contexts/UserDataContext";
+import { PropertyCircleShare } from "@/components/PropertyCircleShare";
+import type { Property } from "@workspace/property-domain";
 import { Text } from "@/components/AppText";
-import { useDraftBack } from '@/hooks/useDraftBack';
-import { matchingEntryHref } from '@/services/matchingScope';
-import { useRef } from 'react';
-import { Feather } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
-import { useScreenInsets } from '@/hooks/useScreenInsets';
-import { Button } from '@/components/Button';
-import { useColors } from '@/hooks/useColors';
-import { useI18n } from '@/contexts/I18nContext';
-import { getPropertySuccessRoutes } from '@/services/propertyDetailPresentation';
+import { useDraftBack } from "@/hooks/useDraftBack";
+import { matchingEntryHref } from "@/services/matchingScope";
+import { useRef, useState, useEffect } from "react";
+import { Feather } from "@expo/vector-icons";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { StyleSheet, View } from "react-native";
+import { useScreenInsets } from "@/hooks/useScreenInsets";
+import { Button } from "@/components/Button";
+import { useColors } from "@/hooks/useColors";
+import { useI18n } from "@/contexts/I18nContext";
+import { getPropertySuccessRoutes } from "@/services/propertyDetailPresentation";
 
 export default function SuccessScreen() {
   const router = useRouter();
+  const { store } = useUserData();
+  const [savedProperty, setSavedProperty] = useState<Property>();
+  const [sharing, setSharing] = useState(false);
   const navigationStartedRef = useRef(false);
   const {
     propertyCoreId,
@@ -25,18 +31,45 @@ export default function SuccessScreen() {
     basicCaptureFollowUp?: string;
     basicApartmentFollowUp?: string;
   }>();
+  useEffect(() => {
+    let active = true;
+    if (propertyCoreId)
+      void store
+        .getProperty(propertyCoreId)
+        .then((p) => {
+          if (active) setSavedProperty(p ?? undefined);
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [propertyCoreId, store]);
   const colors = useColors();
   const insets = useScreenInsets();
   const { t, isRTL, fonts, language } = useI18n();
-  const closeSavedFlow = (destination: string) => { router.dismissAll(); router.replace(destination as never); };
-  const { back: savedBack, exit: savedExit } = useDraftBack({ persist: async () => true, localExit: () => closeSavedFlow(linkPersonId ? `/person/${encodeURIComponent(linkPersonId)}` : propertyCoreId ? `/property/${encodeURIComponent(propertyCoreId)}` : '/properties') });
+  const closeSavedFlow = (destination: string) => {
+    router.dismissAll();
+    router.replace(destination as never);
+  };
+  const { back: savedBack, exit: savedExit } = useDraftBack({
+    persist: async () => true,
+    localExit: () =>
+      closeSavedFlow(
+        linkPersonId
+          ? `/person/${encodeURIComponent(linkPersonId)}`
+          : propertyCoreId
+            ? `/property/${encodeURIComponent(propertyCoreId)}`
+            : "/properties",
+      ),
+  });
   const navigateOnce = (destination: string, replace = false) => {
     if (navigationStartedRef.current) return;
     navigationStartedRef.current = true;
     savedExit(() => closeSavedFlow(destination));
   };
   const destinations = getPropertySuccessRoutes(propertyCoreId);
-  const showCaptureFollowUp = basicCaptureFollowUp === '1' || basicApartmentFollowUp === '1';
+  const showCaptureFollowUp =
+    basicCaptureFollowUp === "1" || basicApartmentFollowUp === "1";
 
   return (
     <View
@@ -55,31 +88,77 @@ export default function SuccessScreen() {
       <Text
         style={[
           styles.title,
-          { color: colors.foreground, fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' },
+          {
+            color: colors.foreground,
+            fontFamily: fonts.bold,
+            textAlign: isRTL ? "right" : "left",
+          },
         ]}
       >
-        {t('summary.success')}
+        {t("summary.success")}
       </Text>
       <Text
         style={[
           styles.detail,
-          { color: colors.mutedForeground, fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' },
+          {
+            color: colors.mutedForeground,
+            fontFamily: fonts.regular,
+            textAlign: isRTL ? "right" : "left",
+          },
         ]}
       >
-        {t('summary.success_detail')}
+        {language === "ar"
+          ? "اتحفظ عندك فقط — لم يُنشر في دائرة الثقة. تقدر تشاركه الآن أو تدعو زميلًا لاحقًا بدون إعادة إدخاله."
+          : "Saved to your account only — not published to Trust Circles. Share now or invite a colleague later without entering it again."}
       </Text>
-      <Button title={t('capture.back')} onPress={savedBack} variant="outline" testID="saved-flow-back" /><View style={styles.spacer} />
-      {propertyCoreId && <Button title={language === 'ar' ? 'مطابقة الآن' : 'Match now'} onPress={() => navigateOnce(matchingEntryHref({ kind: 'property', id: propertyCoreId }))} size="large" testID="property-match-now" />}
+      {savedProperty && (
+        <Button
+          title={
+            language === "ar" ? "شارك في دائرة الثقة" : "Share to Trust Circles"
+          }
+          onPress={() => setSharing(true)}
+          testID="saved-share-circle"
+        />
+      )}
+      {sharing && savedProperty && (
+        <PropertyCircleShare
+          property={savedProperty}
+          onClose={() => setSharing(false)}
+        />
+      )}
+      <Button
+        title={t("capture.back")}
+        onPress={savedBack}
+        variant="outline"
+        testID="saved-flow-back"
+      />
+      <View style={styles.spacer} />
+      {propertyCoreId && (
+        <Button
+          title={language === "ar" ? "مطابقة الآن" : "Match now"}
+          onPress={() =>
+            navigateOnce(
+              matchingEntryHref({ kind: "property", id: propertyCoreId }),
+            )
+          }
+          size="large"
+          testID="property-match-now"
+        />
+      )}
       {showCaptureFollowUp && propertyCoreId ? (
         <>
           <Button
-            title={t('summary.add_details')}
-            onPress={() => navigateOnce(`/property/${encodeURIComponent(propertyCoreId)}/enrich`)}
+            title={t("summary.add_details")}
+            onPress={() =>
+              navigateOnce(
+                `/property/${encodeURIComponent(propertyCoreId)}/enrich`,
+              )
+            }
             size="large"
             testID="btn-add-property-details"
           />
           <Button
-            title={t('summary.later')}
+            title={t("summary.later")}
             onPress={() => navigateOnce(destinations.home, true)}
             variant="outline"
             size="large"
@@ -89,21 +168,25 @@ export default function SuccessScreen() {
       ) : propertyCoreId ? (
         <>
           <Button
-            title={t('summary.view_property')}
-            onPress={() => destinations.detail && navigateOnce(destinations.detail)}
+            title={t("summary.view_property")}
+            onPress={() =>
+              destinations.detail && navigateOnce(destinations.detail)
+            }
             size="large"
             testID="btn-view-property"
           />
           <Button
-            title={t('summary.view_properties')}
-            onPress={() => destinations.properties && navigateOnce(destinations.properties)}
+            title={t("summary.view_properties")}
+            onPress={() =>
+              destinations.properties && navigateOnce(destinations.properties)
+            }
             variant="outline"
             size="large"
             testID="btn-view-properties"
           />
           <Button
-            title={t('summary.done')}
-            onPress={() => navigateOnce('/', true)}
+            title={t("summary.done")}
+            onPress={() => navigateOnce("/", true)}
             variant="outline"
             size="large"
             testID="btn-later"
@@ -111,8 +194,15 @@ export default function SuccessScreen() {
         </>
       ) : (
         <Button
-          title={t('summary.done')}
-          onPress={() => navigateOnce(linkPersonId ? `/person/${encodeURIComponent(linkPersonId)}` : '/', true)}
+          title={t("summary.done")}
+          onPress={() =>
+            navigateOnce(
+              linkPersonId
+                ? `/person/${encodeURIComponent(linkPersonId)}`
+                : "/",
+              true,
+            )
+          }
           variant="outline"
           size="large"
           testID="btn-later"
@@ -131,8 +221,8 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginTop: 72,
     marginBottom: 32,
   },

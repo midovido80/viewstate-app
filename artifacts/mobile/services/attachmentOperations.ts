@@ -2,6 +2,7 @@ export type AttachmentKind = 'image' | 'video' | 'pdf';
 
 export interface LocalAttachment {
   readonly id: string;
+  readonly hash?: string;
   readonly kind: AttachmentKind;
   readonly originalName: string;
   readonly mimeType: string;

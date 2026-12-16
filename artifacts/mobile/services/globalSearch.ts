@@ -1,3 +1,4 @@
+import { propertyPrice } from "./propertySearchFilters";
 import type {
   Property,
   PropertyType,
@@ -310,6 +311,10 @@ export function createGlobalSearch(
             value,
           })),
           { field: "description", value: property.listingTitle ?? "" },
+          {
+            field: "description",
+            value: String(propertyPrice(property) ?? ""),
+          },
           { field: "description", value: searchableDescription(property) },
           ...(["en", "ar"] as const).flatMap((language) =>
             propertyVisualFacts(property, language).map((fact) => ({
