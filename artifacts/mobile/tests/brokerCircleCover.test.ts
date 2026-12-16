@@ -108,3 +108,48 @@ test("facts-only publication uploads no files; explicit reviewed cover uploads o
     "a changed photo requires a new review before any publication",
   );
 });
+
+test("an existing immutable cover can be retried but validation errors cannot publish facts", async () => {
+  const cover = {
+    uri: "file:///cache/clean.jpg",
+    sourceUri: "file:///private/a.jpg",
+    bytes: new Uint8Array([255, 216, 255, 217]).buffer,
+    hash: "a".repeat(64),
+    attachmentId: "photo",
+  };
+  for (const failure of ["Duplicate", "InvalidMimeType"]) {
+    const calls: string[] = [];
+    const request = async (path: string) => {
+      calls.push(path);
+      if (path.includes("/storage/"))
+        return Response.json({ error: failure }, { status: 400 });
+      return Response.json(
+        path.endsWith("vs_circle_my_publication") ? 0 : null,
+      );
+    };
+    if (failure === "Duplicate") {
+      await publishReviewedCircleProperty(
+        request,
+        owner,
+        circle,
+        property,
+        "same-operation",
+        cover,
+      );
+      assert.ok(calls.some((p) => p.endsWith("vs_circle_set_cover")));
+    } else {
+      await assert.rejects(
+        publishReviewedCircleProperty(
+          request,
+          owner,
+          circle,
+          property,
+          "same-operation",
+          cover,
+        ),
+        /CIRCLE_COVER_UPLOAD_FAILED/,
+      );
+      assert.equal(calls.length, 1);
+    }
+  }
+});

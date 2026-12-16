@@ -39,12 +39,23 @@ export async function publishReviewedCircleProperty(
     )
       throw Error("CIRCLE_COVER_INVALID");
     object = `${circle}/${owner}/${cover.hash}.jpg`;
-    await request(`/storage/v1/object/${bucket}/${object}`, {
+    const uploaded = await request(`/storage/v1/object/${bucket}/${object}`, {
       method: "POST",
       body: cover.bytes,
       contentType: "image/jpeg",
-      allowedStatus: [409],
+      allowedStatus: [400, 409],
     });
+    if (!uploaded.ok) {
+      const error = await uploaded.json().catch(() => null);
+      // Storage reports an existing immutable object as 400/Duplicate on some
+      // versions and 409 on others. Never swallow another validation error.
+      if (
+        uploaded.status !== 409 &&
+        error?.error !== "Duplicate" &&
+        error?.code !== "Duplicate"
+      )
+        throw Error("CIRCLE_COVER_UPLOAD_FAILED");
+    }
   }
   await publishCircleProperty(request, circle, facts, operation);
   await circleRpc(request, "vs_circle_set_cover", {
