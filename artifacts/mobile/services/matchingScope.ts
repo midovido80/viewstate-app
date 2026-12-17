@@ -1,6 +1,6 @@
 import { validateSeekerRequirement, MATCH_ENGINE_VERSION, type MatchingPolicy, type SeekerRequirement } from '@workspace/property-domain';
 import { BrokerInitiatedMatching, type BrokerMatchingRequirementStore, type BrokerMatchingCandidateSource, type BrokerMatchingRunResult } from './brokerInitiatedMatching';
-import { runMatchingForAllRequirements, groupMatchAllResultsByPerson } from './matchingUi';
+import { validMatchingRequirements, runMatchingForAllRequirements, groupMatchAllResultsByPerson } from './matchingUi';
 import type { Person } from './people';
 
 export type MatchingScope = { kind: 'all' | 'best' } | { kind: 'property' | 'requirement'; id: string } | { kind: 'invalid' };
@@ -42,7 +42,7 @@ export async function runSavedMatchingScope(input: {
   if (scope.kind === 'invalid') throw new Error('MATCHING_SCOPE_INVALID');
   const selected = scope.kind === 'requirement'
     ? input.requirements.filter(item => item.id === scope.id && validateSeekerRequirement(item).ok)
-    : input.requirements.filter(item => validateSeekerRequirement(item).ok);
+    : validMatchingRequirements(input.requirements, true);
   if (scope.kind === 'requirement' && selected.length !== 1) throw new Error('MATCHING_REQUIREMENT_NOT_FOUND');
   const candidates = scope.kind === 'property' ? (await source.getCandidates()).filter(candidate => candidate.property.core.id === scope.id) : undefined;
   if (scope.kind === 'property' && candidates?.length !== 1) throw new Error('MATCHING_PROPERTY_NOT_FOUND');
