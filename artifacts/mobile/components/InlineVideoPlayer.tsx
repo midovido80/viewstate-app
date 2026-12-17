@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { StyleSheet } from "react-native";
 import { useVideoPlayer, VideoView } from "expo-video";
 /** Mounted only after a tap and a capability check; hook releases the player on close. */
@@ -9,6 +9,7 @@ export default function InlineVideoPlayer({
   uri: string;
   onError: () => void;
 }) {
+  const started = useRef(false);
   const player = useVideoPlayer({ uri }, (p) => {
     p.loop = false;
     p.play();
@@ -23,6 +24,12 @@ export default function InlineVideoPlayer({
   return (
     <VideoView
       player={player}
+      onFirstFrameRender={() => {
+        if (!started.current) {
+          started.current = true;
+          player.play();
+        }
+      }}
       nativeControls
       allowsPictureInPicture={false}
       contentFit="contain"
