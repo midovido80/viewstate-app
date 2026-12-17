@@ -1,3 +1,4 @@
+import { StarMotion } from "./DiscoveryMotion";
 import { CircleCoverImage } from "./CircleCoverImage";
 import { CircleCoverPicker } from "./CircleCoverPicker";
 import {
@@ -591,11 +592,16 @@ export function CircleMatchingPanel({
     }
   }
 
+  const memberDirectoryScope = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!selected || section !== "members") return;
+    if (!selected || section !== "members") {
+      memberDirectoryScope.current = undefined;
+      return;
+    }
     let live = true;
     setMembersFailed(false);
-    setMembers([]);
+    if (memberDirectoryScope.current !== selected.id) setMembers([]);
+    memberDirectoryScope.current = selected.id;
     void rpc<CircleDirectory>("vs_circle_directory", { p_circle: selected.id })
       .then((value) => {
         if (live) {
@@ -1322,17 +1328,19 @@ export function CircleMatchingPanel({
                                   L("اسم غير متاح", "Name unavailable")}
                               </AssistantText>
                             </View>
-                            {member.starred && (
-                              <Feather
-                                name="star"
-                                size={17}
-                                color={colors.primary}
-                                accessibilityLabel={L(
-                                  "عضو مميز",
-                                  "Starred member",
-                                )}
-                              />
-                            )}
+                            <StarMotion active={member.starred}>
+                              {member.starred && (
+                                <Feather
+                                  name="star"
+                                  size={17}
+                                  color={colors.primary}
+                                  accessibilityLabel={L(
+                                    "عضو مميز",
+                                    "Starred member",
+                                  )}
+                                />
+                              )}
+                            </StarMotion>
                             {(member.is_owner || member.is_manager) && (
                               <AssistantText muted>
                                 {member.is_owner

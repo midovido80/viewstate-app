@@ -1,3 +1,4 @@
+import { SelectionMotion } from "./DiscoveryMotion";
 import { useState } from "react";
 import { View, Pressable } from "react-native";
 import { Text } from "./AppText";
@@ -66,21 +67,23 @@ export function PropertySearchControls({
               borderColor: c.border,
             }}
           >
-            <Text
-              style={{
-                textAlign: "center",
-                color: source === key ? c.primaryForeground : c.foreground,
-                fontFamily: fonts.bold,
-              }}
-            >
-              {key === "mine"
-                ? ar
-                  ? "عقاراتي"
-                  : "My properties"
-                : ar
-                  ? "دائرة الثقة"
-                  : "Trust Circles"}
-            </Text>
+            <SelectionMotion selected={source === key}>
+              <Text
+                style={{
+                  textAlign: "center",
+                  color: source === key ? c.primaryForeground : c.foreground,
+                  fontFamily: fonts.bold,
+                }}
+              >
+                {key === "mine"
+                  ? ar
+                    ? "عقاراتي"
+                    : "My properties"
+                  : ar
+                    ? "دائرة الثقة"
+                    : "Trust Circles"}
+              </Text>
+            </SelectionMotion>
           </Pressable>
         ))}
       </View>
