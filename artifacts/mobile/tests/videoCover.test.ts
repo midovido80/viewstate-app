@@ -237,3 +237,66 @@ test("web resolves private blob for a muted preview and releases URL on unmount"
   f.unmount();
   assert.deepEqual(f.urls, ["blob:owned"]);
 });
+test("inline playback starts after its view mounts and does not restart a paused player on rerender", () => {
+  let attached = false,
+    played = 0;
+  const effects: Array<() => any> = [],
+    started = { current: false };
+  const player = {
+    pause: () => {},
+    play: () => {
+      if (attached) played++;
+    },
+    addListener: () => ({ remove: () => {} }),
+    status: "readyToPlay",
+  };
+  const jsx = (type: any, props: any) => ({ type, props });
+  const modules: any = {
+    react: { useRef: () => started, useEffect: (fn: any) => effects.push(fn) },
+    "react/jsx-runtime": { jsx, jsxs: jsx },
+    "react-native": { StyleSheet: { absoluteFill: {} } },
+    "expo-video": {
+      useVideoPlayer: (_source: any, setup: any) => {
+        setup(player);
+        return player;
+      },
+      VideoView: "VideoView",
+    },
+  };
+  const exports: any = {};
+  const code = ts.transpileModule(
+    readFileSync(
+      new NodeURL("../components/InlineVideoPlayer.tsx", import.meta.url),
+      "utf8",
+    ),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.ReactJSX,
+        esModuleInterop: true,
+      },
+    },
+  ).outputText;
+  vm.runInNewContext(code, {
+    exports,
+    require: (name: string) => modules[name],
+  });
+  exports.default({
+    uri: "file:///owner/video.mp4",
+    onError: () => {
+      throw Error("unexpected");
+    },
+  });
+  assert.equal(played, 0, "setup preceded native/web view attachment");
+  attached = true;
+  const effect = effects[0];
+  const cleanup = effect();
+  assert.equal(played, 1);
+  cleanup();
+  effect();
+  assert.equal(
+    played,
+    1,
+    "listener refresh must not restart user-paused video",
+  );
+});
