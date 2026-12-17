@@ -123,11 +123,24 @@ export default function ImportLink() {
       ))}
       {!!entry?.failures?.length && (
         <Button
-          disabled={busy || !incomingImportNative?.retryFailed}
+          disabled={
+            busy ||
+            (!entry.id.startsWith("zip-") && !incomingImportNative?.retryFailed)
+          }
           title={
-            ar ? "إعادة محاولة الملفات الفاشلة فقط" : "Retry failed files only"
+            entry.id.startsWith("zip-")
+              ? ar
+                ? "اختر نفس باقة ZIP لإكمال الملفات الفاشلة"
+                : "Choose the same ZIP to retry failed files"
+              : ar
+                ? "إعادة محاولة الملفات الفاشلة فقط"
+                : "Retry failed files only"
           }
           onPress={() => {
+            if (entry.id.startsWith("zip-")) {
+              router.push("/intake" as never);
+              return;
+            }
             setBusy(true);
             void Promise.all(
               [

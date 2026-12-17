@@ -1,3 +1,8 @@
+import {
+  importPropertyPackage,
+  PACKAGE_MAX_BYTES,
+} from "@/services/propertyPackageImport";
+import * as Crypto from "expo-crypto";
 import { AttachmentStatus } from "@/components/MotionFeedback";
 import { navigateHome } from "@/services/homeNavigation";
 import { Text } from "@/components/AppText";
@@ -230,6 +235,128 @@ export default function ImportInbox() {
       setAddingFiles(false);
     }
   };
+  const addPackage = async () => {
+    if (saveFlight.current || busy) return;
+    saveFlight.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      // Preserve an unrelated composition; importing a package never replaces it.
+      await persist();
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: ["application/zip", "application/x-zip-compressed"],
+        multiple: false,
+        copyToCacheDirectory: true,
+      });
+      if (picked.canceled) return;
+      const asset = picked.assets[0];
+      if ((asset.size ?? 0) > PACKAGE_MAX_BYTES)
+        throw Error("PROPERTY_PACKAGE_INVALID");
+      const source =
+        Platform.OS === "web" ? asset.file : new FileSystem.File(asset.uri);
+      if (!source || source.size > PACKAGE_MAX_BYTES)
+        throw Error("PROPERTY_PACKAGE_INVALID");
+      const bytes = new Uint8Array(await source.arrayBuffer());
+      const blobStore = media.createIndexedDbWebAttachmentBlobStore();
+      const fileStore =
+        Platform.OS === "web" ? null : media.createExpoFileStore(FileSystem);
+      const entry = await importPropertyPackage({
+        bytes,
+        storage,
+        assertActive: () => media.access?.assertActive(),
+        hash: async (data) =>
+          Array.from(
+            new Uint8Array(
+              await Crypto.digest(
+                Crypto.CryptoDigestAlgorithm.SHA256,
+                data.buffer.slice(
+                  data.byteOffset,
+                  data.byteOffset + data.byteLength,
+                ) as ArrayBuffer,
+              ),
+            ),
+            (b) => b.toString(16).padStart(2, "0"),
+          ).join(""),
+        write: async (draftId, fileId, file) => {
+          if (Platform.OS === "web") {
+            const uri =
+              "viewstate-web-attachment:" +
+              encodeURIComponent("import-" + draftId) +
+              ":" +
+              encodeURIComponent(fileId);
+            await blobStore.put(
+              uri,
+              new Blob(
+                [
+                  file.bytes.buffer.slice(
+                    file.bytes.byteOffset,
+                    file.bytes.byteOffset + file.bytes.byteLength,
+                  ) as ArrayBuffer,
+                ],
+                { type: file.mimeType },
+              ),
+            );
+            return uri;
+          }
+          const dir = new FileSystem.Directory(
+            FileSystem.Paths.cache,
+            "package-" +
+              (media.access?.cacheDirectory ?? "local").replace(/\//g, "-"),
+          );
+          dir.create({ idempotent: true, intermediates: true });
+          const temp = new FileSystem.File(
+            dir,
+            fileId + "." + file.name.split(".").at(-1),
+          );
+          try {
+            temp.write(file.bytes);
+            return await fileStore!.copyToProperty(
+              "import-" + draftId,
+              fileId,
+              { uri: temp.uri, name: file.name, mimeType: file.mimeType },
+            );
+          } finally {
+            if (temp.exists) temp.delete();
+          }
+        },
+        remove: async (uri) => {
+          if (Platform.OS === "web") await blobStore.delete(uri);
+          else await fileStore!.delete(uri);
+        },
+      });
+      await refresh();
+      setNotice(
+        copy(
+          entry.status === "transferred"
+            ? "سبق حفظ هذه الباقة. افتح السجل من صندوق الاستيراد."
+            : "الباقة محفوظة كمسودة خاصة. راجع البيانات والمرفقات قبل الحفظ.",
+          entry.status === "transferred"
+            ? "This package was already saved. Open its record from the import inbox."
+            : "Package saved as a private draft. Review details and attachments before saving.",
+        ),
+      );
+      if (
+        entry.status === "transferred" ||
+        entry.mergedInto ||
+        entry.splitIds?.length
+      )
+        router.push("/intake" as never);
+      else
+        router.push(
+          ("/intake-review/" + encodeURIComponent(entry.id)) as never,
+        );
+    } catch (error) {
+      setError(
+        copy(
+          "تعذر استيراد الباقة: ملف تالف، صيغة غير مدعومة أو تجاوز للحد. اختر باقة ViewState سليمة: حتى ٢٠ مرفقًا، ٥٠ ميجابايت للملف و٦٠ ميجابايت إجمالًا. النص والملفات المحفوظة باقية.",
+          "Could not import this package. Choose a valid ViewState ZIP: up to 20 attachments, 50 MB per file and 60 MB total. Saved text and files are retained.",
+        ),
+      );
+    } finally {
+      saveFlight.current = false;
+      setBusy(false);
+    }
+  };
   const keepMessage = async (reviewNow = false) => {
     if (saveFlight.current || busy || (!text.trim() && !files.length)) return;
     saveFlight.current = true;
@@ -454,6 +581,13 @@ export default function ImportInbox() {
                 "Add photos, video or PDF",
               )}
               onPress={() => void addFiles()}
+            />
+            <Button
+              variant="outline"
+              disabled={busy || !ready}
+              title={copy("استيراد باقة عقار ZIP", "Import property ZIP")}
+              testID="import-property-package"
+              onPress={() => void addPackage()}
             />
             <Button
               title={copy("مراجعة الآن", "Review now")}
