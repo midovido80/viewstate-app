@@ -1,3 +1,5 @@
+import Animated from "react-native-reanimated";
+import { useSettledResultsMotion } from "./DiscoveryMotion";
 import { CircleCoverImage } from "./CircleCoverImage";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
@@ -113,6 +115,10 @@ export function CirclePropertySearch({
           requirements: [],
         })(query).properties.length > 0),
   );
+  const resultMotion = useSettledResultsMotion(
+    filtered.map((item) => item.circleId + item.row.id).join(":"),
+    !busy && !failed,
+  );
   if (!account)
     return (
       <Text>
@@ -122,7 +128,10 @@ export function CirclePropertySearch({
       </Text>
     );
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+    <Animated.ScrollView
+      style={resultMotion}
+      contentContainerStyle={{ padding: 16, gap: 12 }}
+    >
       {busy ? (
         <ActivityIndicator />
       ) : failed ? (
@@ -202,6 +211,6 @@ export function CirclePropertySearch({
         property={safeDetail?.property}
         onClose={() => setDetail(undefined)}
       />
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }

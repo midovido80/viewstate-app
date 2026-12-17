@@ -1,3 +1,5 @@
+import Animated from "react-native-reanimated";
+import { useMatchPulse } from "../DiscoveryMotion";
 import { Text } from "@/components/AppText";
 import { AppUpdateAction } from "@/components/AppUpdateAction";
 import React, { useCallback, useState } from "react";
@@ -63,6 +65,7 @@ export function NextHomeCanvas({
   openRequests,
   notice,
 }: Props) {
+  const matchPulse = useMatchPulse(matches, matchStatus === "ready");
   const router = useRouter(),
     { language, fonts, isRTL } = useI18n();
   const [page, setPage] = useState<"home" | "today">("home");
@@ -234,23 +237,33 @@ export function NextHomeCanvas({
               <Pressable
                 testID="next-home-open-matches"
                 accessibilityRole="button"
-                onPress={() =>
-                  router.push(matchingTarget({ kind: "best" }) as never)
-                }
+                onPress={() => {
+                  matchPulse.seen();
+                  router.push(matchingTarget({ kind: "best" }) as never);
+                }}
                 style={[
                   s.stat,
                   { flexDirection: row, backgroundColor: theme.color.match },
                 ]}
               >
-                <Feather name="star" size={25} color={theme.color.onMatch} />
-                {matchStatus === "loading" ? (
-                  <ActivityIndicator color={theme.color.onMatch} />
-                ) : (
-                  <Text style={[type.heading, { color: theme.color.onMatch }]}>
-                    {matchStatus === "error" ? "—" : matches}{" "}
-                    {ar ? "فرص" : "opportunities"}
-                  </Text>
-                )}
+                <Animated.View
+                  style={[
+                    matchPulse.style,
+                    { flexDirection: row, alignItems: "center", gap: 8 },
+                  ]}
+                >
+                  <Feather name="star" size={25} color={theme.color.onMatch} />
+                  {matchStatus === "loading" ? (
+                    <ActivityIndicator color={theme.color.onMatch} />
+                  ) : (
+                    <Text
+                      style={[type.heading, { color: theme.color.onMatch }]}
+                    >
+                      {matchStatus === "error" ? "—" : matches}{" "}
+                      {ar ? "فرص" : "opportunities"}
+                    </Text>
+                  )}
+                </Animated.View>
               </Pressable>
             </View>
             {matchStatus === "error" && (

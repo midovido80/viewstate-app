@@ -1,3 +1,5 @@
+import Animated from "react-native-reanimated";
+import { useSettledResultsMotion } from "@/components/DiscoveryMotion";
 import { PropertySearchControls } from "@/components/PropertySearchControls";
 import { CirclePropertySearch } from "@/components/CirclePropertySearch";
 import {
@@ -427,6 +429,17 @@ export default function GlobalSearchScreen() {
       (visible("followups") ? taskResults.length : 0)
     : 0;
   const hasResults = resultCount > 0;
+  const resultsMotion = useSettledResultsMotion(
+    JSON.stringify([
+      source,
+      scope,
+      filters,
+      results?.people.map((p) => p.id),
+      results?.properties.map((p) => p.core.id),
+      results?.requirements.map((r) => r.requirement.id),
+    ]),
+    state.status === "ready",
+  );
 
   const recordMissing = () => {
     setNotice(t("search.record_missing"));
@@ -643,7 +656,8 @@ export default function GlobalSearchScreen() {
       {source === "circle" ? (
         <CirclePropertySearch query={query} filters={filters} />
       ) : (
-        <ScrollView
+        <Animated.ScrollView
+          style={resultsMotion}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             styles.content,
@@ -981,7 +995,7 @@ export default function GlobalSearchScreen() {
               ) : null}
             </>
           )}
-        </ScrollView>
+        </Animated.ScrollView>
       )}
       <SettingsNavigation />
     </View>
