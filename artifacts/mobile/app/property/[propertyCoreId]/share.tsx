@@ -92,7 +92,8 @@ function CheckRow({
 }
 
 export default function PropertyShareScreen() {
-  const { store, media: { access } } = useUserData();
+  const { store, media } = useUserData();
+  const { access } = media;
   const account = useRealAccount(), guest = useGuestAccount();
   const signature = (include: boolean) => account ? accountShareSignature(account.profile, include, language) : include && guest ? '\n\n' + [language === 'ar' ? 'للتواصل' : 'Contact', guest.identity.name, guest.identity.phone].filter(Boolean).join('\n') : '';
   const [includeMyDetails, setIncludeMyDetails] = useState(false);
@@ -122,6 +123,9 @@ export default function PropertyShareScreen() {
   const [contacts, setContacts] = useState<Person[]>([]);
   const [sharing, setSharing] = useState(false);
   const [shareOpened, setShareOpened] = useState(false);
+  const [packageProgress,setPackageProgress]=useState<{stage:'reading'|'packaging'|'opening';percent:number}|null>(null);
+  const packageCancelled=useRef(false);
+  useEffect(()=>()=>{packageCancelled.current=true},[access]);
   const shareT = (key: string) => t(key as any);
   useEffect(() => {
     let active = true; setMatchReady(!noticeId && !recipientId); setRecipient(null); setRecipientPicker(false); setRecipientOptions([]);
@@ -248,8 +252,21 @@ export default function PropertyShareScreen() {
         },
       } : undefined,
       access,
+      {
+        assertNotCancelled:()=>{if(packageCancelled.current)throw Error('PROPERTY_SHARE_CANCELLED')},
+        onProgress:(stage,percent)=>setPackageProgress(previous=>previous?.stage===stage&&previous.percent===percent?previous:{stage,percent}),
+        ...(Platform.OS==='web'?{
+          readFile:async(uri:string)=>{const blob=await media.createIndexedDbWebAttachmentBlobStore().get(uri);if(!blob)throw Error('ATTACHMENT_FILE_MISSING');if(blob.size>50*1024*1024)throw Error('PROPERTY_PACKAGE_TOO_LARGE');return blob.arrayBuffer()},
+          shareBytes:async(bytes:Uint8Array)=>{
+            access?.assertActive();
+            const file=new File([bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer],'viewstate-property.zip',{type:'application/zip'});
+            if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});
+            else {const url=URL.createObjectURL(file);try{const link=document.createElement('a');link.href=url;link.download=file.name;link.click()}finally{setTimeout(()=>URL.revokeObjectURL(url),60000)}}
+          },
+        }:{}),
+      },
     );
-  }, [property, selection, t, account, access]);
+  }, [property, selection, t, account, access, media]);
   if (!property || !selection) return <View style={[styles.center, { backgroundColor: colors.background }]}><Text style={{ color: colors.foreground }}>{error || t('edit.loading')}</Text></View>;
   const shareDetails = studio ? propertyMessageSelectableDetails(property) : getPropertyShareDetails(property);
   const openRecipientPicker = () => {
@@ -263,7 +280,7 @@ export default function PropertyShareScreen() {
   const hasShareableContent = !!preview && (preview.text.length > 0 || preview.attachmentIds.length > 0);
   const runShare = async () => {
     if (!preview || !hasShareableContent || sharing || shareFlight.current || !matchReady) return;
-    shareFlight.current = true; setSharing(true); setShareOpened(false);
+    shareFlight.current = true; packageCancelled.current=false;setPackageProgress(null);setSharing(true); setShareOpened(false);
     setError('');
     try {
       account?.assertActive();
@@ -274,8 +291,8 @@ export default function PropertyShareScreen() {
       await sharePropertyPreview(preview, fileAdapter, text => { account?.assertActive(); return Share.share({ message: text }); });
       setShareOpened(true);
       if (noticeId && recipient) setFollowupPrompt(true);
-    } catch {
-      setError(t('share.failed'));
+    } catch(error) {
+      setError((error as Error).message==='PROPERTY_SHARE_CANCELLED'?(language==='ar'?'تم إلغاء تجهيز المشاركة. العقار والمرفقات باقية.':'Share preparation cancelled. Property and attachments are retained.'):(error as Error).message==='PROPERTY_PACKAGE_TOO_LARGE'?(language==='ar'?'الباقة كبيرة. اختر حتى ٢٠ مرفقًا، ٥٠ ميجابايت للملف و٦٠ ميجابايت إجمالًا.':'Package too large: up to 20 files, 50 MB per file and 60 MB total.'):t('share.failed'));
     } finally {
       shareFlight.current = false; setSharing(false);
     }
@@ -342,10 +359,11 @@ export default function PropertyShareScreen() {
         </> : null}
 
       </> : null}
-      <Text testID="share-delivery-boundary" style={{ color: colors.mutedForeground, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? (shareOpened ? 'تم فتح خيارات المشاركة. أكمل الإرسال في التطبيق المختار؛ لم يتم تأكيد الاستلام.' : 'المشاركة الخارجية لا تؤكد الإرسال أو الاستلام. باقة ZIP لا تُستورد كعقار داخل ViewState حاليًا.') : (shareOpened ? 'Sharing options opened. Complete sending in the selected app; receipt is not confirmed.' : 'External sharing does not confirm sending or receipt. ZIP packages cannot currently be imported as a ViewState property.')}</Text>
+      <Text testID="share-delivery-boundary" style={{ color: colors.mutedForeground, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? (shareOpened ? 'تم تجهيز المشاركة. أكمل الإرسال أو التنزيل في الوجهة المختارة؛ لم يتم تأكيد الاستلام.' : 'المشاركة الخارجية لا تؤكد الإرسال أو الاستلام. يمكن استيراد باقة ZIP كمسودة خاصة من تبويب الاستيراد.') : (shareOpened ? 'Sharing prepared. Complete sending or downloading in the selected destination; receipt is not confirmed.' : 'External sharing does not confirm sending or receipt. Import a ZIP package as a private draft from the Import tab.')}</Text>
       {error ? <Text accessibilityRole="alert" style={{ color: colors.destructive }}>{error}</Text> : null}
     </KeyboardAwareScrollViewCompat>
     <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16), borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.background }}>
+        {sharing&&packageProgress?<View testID="share-package-progress" style={{gap:6,paddingBottom:8}}><Text accessibilityLiveRegion="polite" style={{color:colors.foreground,textAlign:isRTL?'right':'left'}}>{packageProgress.stage==='opening'?(language==='ar'?'الباقة جاهزة؛ جارٍ فتح المشاركة…':'Package ready; opening sharing…'):(packageProgress.stage==='reading'?(language==='ar'?'قراءة المرفقات':'Reading attachments'):(language==='ar'?'تجهيز الباقة':'Preparing package'))+' '+packageProgress.percent+'%'}</Text>{packageProgress.stage!=='opening'?<Button title={language==='ar'?'إلغاء التجهيز':'Cancel preparation'} variant="outline" onPress={()=>{packageCancelled.current=true}} testID="cancel-package-preparation"/>:null}</View>:null}
         <View style={{ direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', gap: 12 }}>
           <Button style={{ flex: 1 }} title={Platform.OS === 'android' || studio ? shareT('share.system_share') : t('share.send')} testID="share-send" disabled={!hasShareableContent || sharing || !matchReady} loading={sharing} onPress={() => void runShare()} />
           {studio ? <Button style={{ flex: 1 }} title={shareFormat === 'viewstate' ? 'ViewState ✓' : 'ViewState'} variant="outline" testID="share-viewstate-card" disabled={sharing} onPress={() => setShareFormat(current => current === 'viewstate' ? 'message' : 'viewstate')} /> : null}
