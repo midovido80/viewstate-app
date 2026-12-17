@@ -384,3 +384,4 @@ test("corrupt shared ZIP records actionable failure, while transient storage fai
     /DISK/,
   );
 });
+test('media-only ZIP becomes a reviewable draft without guessing missing property fields',async()=>{const bytes=await pack('STORE',zip=>zip.file('property-preview.txt',''));const f=fixture();const entry=await importPropertyPackage({...f,bytes});assert.equal(entry.text,'');assert.equal(entry.files.length,3);assert.equal(entry.status,'received');assert.equal(entry.facts,undefined)});
