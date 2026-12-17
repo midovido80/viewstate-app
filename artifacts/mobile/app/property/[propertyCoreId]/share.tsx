@@ -16,9 +16,9 @@ import { Action, AssistantField, AssistantSheet, AssistantText } from '@/compone
 import { formatPropertyDetailValue } from '@/services/propertyDetailPresentation';
 import { useScreenInsets } from '@/hooks/useScreenInsets';
 import { navigationButtonStyle, navigationButtonTextStyle } from '@/constants/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { Feather } from '@expo/vector-icons';
 import { PROPERTY_SHARE_NORMAL_FIELDS, getPropertyShareDetails, PropertyDetailField, Property, PropertyShareSelection, buildPropertySharePreview, createPropertyShareSelection } from '@workspace/property-domain';
@@ -128,6 +128,7 @@ export default function PropertyShareScreen() {
   const [packageProgress,setPackageProgress]=useState<{stage:'reading'|'packaging'|'opening';percent:number}|null>(null);
   const packageCancelled=useRef(false);
   const nativeOperation=useRef('');
+  useFocusEffect(useCallback(()=>()=>{packageCancelled.current=true;if(nativeOperation.current)incomingImportNative?.cancelSharePackage?.(nativeOperation.current)},[access]));
   const [fileTransport,setFileTransport]=useState<'files'|'zip'>('files');
   const directAvailable=Platform.OS==='android'&&!!incomingImportNative?.shareReviewedFiles&&!!access;
   useEffect(()=>{const listener=incomingImportNative?.addListener('sharePackageProgress',event=>{if(event.operation===nativeOperation.current&&['reading','packaging'].includes(String(event.stage))&&typeof event.percent==='number')setPackageProgress({stage:event.stage as 'reading'|'packaging',percent:event.percent})});return()=>{listener?.remove();if(nativeOperation.current)incomingImportNative?.cancelSharePackage?.(nativeOperation.current)}},[access]);
