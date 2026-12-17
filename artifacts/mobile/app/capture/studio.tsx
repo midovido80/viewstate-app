@@ -54,6 +54,7 @@ import {
   buildStudioProperty,
   buildStudioRequirement,
   createStudioFormValues,
+  normalizeImportedStudioValues,
   isStudioProperty,
   isStudioRequirement,
   readStudioProperty,
@@ -451,7 +452,7 @@ function StudioCaptureForm() {
     identity: importedSessionIdentity(`studio:${editPropertyId ?? editRequirementId ?? 'new'}:${modeParam ?? ''}:${routeTransaction ?? ''}:${seekerParam ?? ''}:${linkPersonId ?? ''}`, firstParam(params.importId)),
     value: { values, step, attachments, selectedPersonId, baselineProperty, baselineRequirement, propertyId: draftPropertyId.current, offerId: draftOfferId.current, requirementId: draftRequirementId.current },
     ready: recordLoaded && !loading, complete: !!savedProperty || !!savedRequirement,
-    restore: saved => { setValues(withStudioTransaction(saved.values, saved.baselineProperty?.activeOffer.transaction ?? (saved.baselineRequirement ? saved.baselineRequirement.purpose === 'buy' ? 'sale' : 'rent' : routeTransaction ?? values.transaction))); setStep(saved.step); setAttachments(saved.attachments); setSelectedPersonId(saved.selectedPersonId); setBaselineProperty(saved.baselineProperty); setBaselineRequirement(saved.baselineRequirement); draftPropertyId.current=saved.propertyId; draftOfferId.current=saved.offerId; draftRequirementId.current=saved.requirementId; preserveStagedFiles.current=true; },
+    restore: saved => { setValues(withStudioTransaction(firstParam(params.importId) ? normalizeImportedStudioValues(saved.values) : saved.values, saved.baselineProperty?.activeOffer.transaction ?? (saved.baselineRequirement ? saved.baselineRequirement.purpose === 'buy' ? 'sale' : 'rent' : routeTransaction ?? values.transaction))); setStep(saved.step); setAttachments(saved.attachments); setSelectedPersonId(saved.selectedPersonId); setBaselineProperty(saved.baselineProperty); setBaselineRequirement(saved.baselineRequirement); draftPropertyId.current=saved.propertyId; draftOfferId.current=saved.offerId; draftRequirementId.current=saved.requirementId; preserveStagedFiles.current=true; },
     onPersist: () => { preserveStagedFiles.current=true; },
   });
   const { back: handleHeaderBack, exit: studioExit } = useDraftBack({ persist: persistStudio, fallback: studioBackTarget ? { ...studioBackTarget, params: { ...studioBackTarget.params, ...(matchingReturn ? { matchingReturn } : {}) } } : { pathname: '/capture/property-type', params: { mode, transaction: values.transaction, ...(selectedPersonId ? { seekerId: selectedPersonId } : {}), ...(linkPersonId ? { linkPersonId } : {}) } }, completed: () => !!committedRequirement.current || !!savedProperty || !!savedRequirement,

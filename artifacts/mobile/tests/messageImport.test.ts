@@ -411,3 +411,32 @@ test("cross-window account lock covers the whole inbox read/modify/write", async
   assert.equal((await a.read()).length, 2);
   assert.equal(locks, 2);
 });
+import { buildStudioProperty, buildStudioRequirement, normalizeImportedStudioValues, validateStudioForm } from '../services/studioFormModel';
+test('imported offered/wanted studios validate, save and reopen without opposite-mode hidden fields', async () => {
+ const { WebStore } = await import('../services/persistence');
+ const storage=memory(); const locks={request:async(_name:string,_options:unknown,work:()=>Promise<unknown>)=>work()};
+ const store=new WebStore(storage,locks as never);await store.init();
+ await store.savePerson({id:'studio-client',name:'Test client',displayPhone:'50000000',normalizedPhone:'50000000',classifications:['seeker'],notes:''});
+ for(const mode of ['offered','wanted'] as const){
+  const text=mode==='wanted'?'مطلوب استوديو للإيجار في السالمية، بحد أقصى ٤٥٠ دينار شهرياً، غرفة واحدة وحمام واحد':'استوديو للإيجار في السالمية ٤٠٠ دينار شهري';
+  const e=entry('studio-'+mode,text),facts=analyzeImportMessage(text);
+  assert.equal(facts.intent,mode);
+  await prepareImportedForm(storage,e,facts,mode==='wanted'?'studio-client':undefined,randomUUID);
+  const identity=importedSessionIdentity(`studio:new:${mode}:rent:${mode==='wanted'?'studio-client':''}:`,e.id);
+  const session=createFormSession(storage,identity);const draft=await session.read<any>();
+  assert.equal(validateStudioForm(draft.values).ok,true,JSON.stringify(validateStudioForm(draft.values).errors));
+  // Simulate an older autosaved import with contamination, retaining deliberate visible edits.
+  const dirty={...draft.values,price:mode==='offered'?'410':'450',budgetMaximum:mode==='wanted'?'460':'400',locationAreaId:'salmiya',preferredAreaIds:['salmiya'],description:'Edited description'};
+  await session.write({...draft,values:dirty});
+  const restored=normalizeImportedStudioValues((await session.read<any>()).values);
+  assert.equal(validateStudioForm(restored).ok,true);
+  assert.equal(restored.description,'Edited description');
+  if(mode==='offered')await store.saveProperty(buildStudioProperty(restored,draft.propertyId,draft.offerId));
+  else await store.saveRequirement(buildStudioRequirement(restored,draft.requirementId,'studio-client'));
+ }
+ const reopened=new WebStore(storage,locks as never);await reopened.init();
+ const offer=(await reopened.getProperties())[0].activeOffer;
+ assert.equal(offer.transaction,'rent');
+ assert.equal(offer.transaction==='rent'?offer.rentalPrice?.amount:undefined,410);
+ assert.equal((await reopened.getRequirements())[0].budget.maximum,460);
+});

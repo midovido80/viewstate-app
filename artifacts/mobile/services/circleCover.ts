@@ -1,9 +1,5 @@
 import type { Property } from "@workspace/property-domain";
-import {
-  circleRpc,
-  circlePropertyFacts,
-  publishCircleProperty,
-} from "./circleMatchingApi";
+import { circleRpc, circlePropertyFacts } from "./circleMatchingApi";
 import type { CloudRequest } from "./workspaceCloud";
 export interface PreparedCircleCover {
   uri: string;
@@ -57,8 +53,15 @@ export async function publishReviewedCircleProperty(
         throw Error("CIRCLE_COVER_UPLOAD_FAILED");
     }
   }
-  await publishCircleProperty(request, circle, facts, operation);
-  await circleRpc(request, "vs_circle_set_cover", {
+  const revision = await circleRpc<number>(
+    request,
+    "vs_circle_my_publication",
+    { p_circle: circle, p_source: facts.core.id },
+  );
+  await circleRpc(request, "vs_circle_publish_reviewed", {
+    p_expected: revision,
+    p_operation: operation,
+    p_facts: facts,
     p_circle: circle,
     p_source: facts.core.id,
     p_object: object,
