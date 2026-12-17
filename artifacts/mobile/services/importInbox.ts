@@ -368,7 +368,7 @@ export function parseNativeDelivery(value: unknown): {
       !f.uri.startsWith("file:") ||
       typeof f.name !== "string" ||
       typeof f.mimeType !== "string" ||
-      !/^(image\/(jpeg|png|webp)|video\/(mp4|quicktime)|application\/pdf)$/.test(
+      !/^(image\/(jpeg|png|webp)|video\/(mp4|quicktime)|application\/(pdf|zip|x-zip-compressed))$/.test(
         f.mimeType,
       )
     )

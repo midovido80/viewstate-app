@@ -241,3 +241,101 @@ test("cancellation during native ZIP streaming closes handle and removes partial
   assert.equal(f.deleted.length, 1);
   assert.ok(f.files.has("photo"));
 });
+test("native package preparation passes only reviewed media metadata and skips JS reads", async () => {
+  const f = fixture();
+  let prepared: any,
+    opened = "";
+  await f.share({
+    text: "Reviewed text",
+    files: [
+      {
+        attachmentId: "video",
+        uri: "file:///owner/video.mp4",
+        mimeType: "video/mp4",
+        name: "video.mp4",
+      },
+    ],
+    access: {
+      assertActive: () => {},
+      assertUri: (uri: string) => assert.ok(uri.startsWith("file:///owner/")),
+    },
+    feedback: {
+      nativePrepare: async (text: string, files: any[]) => {
+        prepared = { text, files };
+        return "private-cache/property.zip";
+      },
+      readFile: async () => {
+        throw Error("JS_READ_FORBIDDEN");
+      },
+    },
+    shareZip: async (uri: string) => {
+      opened = uri;
+    },
+  });
+  assert.equal(prepared.text, "Reviewed text");
+  assert.equal(prepared.files.length, 1);
+  assert.equal(opened, "private-cache/property.zip");
+  assert.equal(f.files.size, 0);
+});
+test("direct native file sharing never prepares a ZIP and receives exactly the selected files", async () => {
+  const f = fixture();
+  let payload: any;
+  const source = readFileSync(
+    new URL("../services/propertySharePackage.ts", import.meta.url),
+    "utf8",
+  );
+  const code = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      esModuleInterop: true,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText;
+  const exports: any = {};
+  vm.runInNewContext(code, {
+    exports,
+    require: (name: string) =>
+      name === "jszip"
+        ? JSZip
+        : name === "expo-crypto"
+          ? {}
+          : name === "expo-file-system"
+            ? {}
+            : (() => {
+                throw Error(name);
+              })(),
+    setTimeout,
+    Date,
+  });
+  const adapter = exports.createPropertyPackageShareAdapter(
+    [
+      {
+        id: "selected",
+        managedUri: "private://selected",
+        mimeType: "video/mp4",
+        originalName: "a.mp4",
+      },
+      {
+        id: "unselected",
+        managedUri: "private://unselected",
+        mimeType: "image/jpeg",
+        originalName: "private.jpg",
+      },
+    ],
+    async () => {
+      throw Error("ZIP_FORBIDDEN");
+    },
+    undefined,
+    undefined,
+    {
+      directShare: async (text: string, files: any[]) => {
+        payload = { text, files };
+      },
+    },
+  );
+  const files = await adapter.resolveSelectedLocalFiles(["selected"]);
+  await adapter.shareSelectedLocalFiles({ text: "Reviewed", files });
+  assert.equal(payload.files.length, 1);
+  assert.equal(payload.files[0].attachmentId, "selected");
+  assert.equal(payload.text, "Reviewed");
+});

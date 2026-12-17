@@ -1,3 +1,4 @@
+import { incomingImportNative } from "@/services/incomingImportNative";
 import {
   Component,
   createElement,
@@ -10,6 +11,7 @@ import {
 } from "react";
 import {
   ActivityIndicator,
+  Image,
   AppState,
   Modal,
   Platform,
@@ -62,6 +64,7 @@ export function VideoCover({
     video.id +
     ":" +
     video.managedUri;
+  const [poster, setPoster] = useState<{ key: string; uri: string }>();
   const [source, setSource] = useState<{ key: string; uri: string }>(),
     [playing, setPlaying] = useState(false),
     [failed, setFailed] = useState(false),
@@ -72,6 +75,7 @@ export function VideoCover({
     setPlaying(false);
     setFailed(false);
     setSource(undefined);
+    setPoster(undefined);
     void (async () => {
       media.access?.assertActive();
       if (Platform.OS === "web") {
@@ -85,6 +89,22 @@ export function VideoCover({
       } else {
         media.access?.assertUri(video.managedUri);
         if (live) setSource({ key, uri: video.managedUri });
+        if (
+          Platform.OS === "android" &&
+          media.access &&
+          incomingImportNative?.videoThumbnail
+        ) {
+          try {
+            const thumb = await incomingImportNative.videoThumbnail(
+              media.access.cacheDirectory,
+              video.managedUri,
+            );
+            media.access.assertActive();
+            if (live && thumb) setPoster({ key, uri: thumb });
+          } catch {
+            /* A missing thumbnail must not prevent playback. */
+          }
+        }
       }
     })().catch(() => {
       if (live) setFailed(true);
@@ -133,6 +153,13 @@ export function VideoCover({
       testID="saved-property-cover"
       style={[{ backgroundColor: "#EAF0F8", overflow: "hidden" }, style]}
     >
+      {poster?.key === key ? (
+        <Image
+          source={{ uri: poster.uri }}
+          resizeMode="cover"
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
       {Platform.OS === "web" && uri ? (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           {/* First frame only; playback requires the explicit tap below. */}

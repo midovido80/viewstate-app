@@ -2,6 +2,6 @@
   "repository": "midovido80/viewstate-app",
   "branch": "codex/latest-pilot-2026-11-23",
   "channel": "viewstate-next-pilot",
-  "runtime": "viewstate-next-android-2",
+  "runtime": "viewstate-next-android-3",
   "previewPort": 8081
 }

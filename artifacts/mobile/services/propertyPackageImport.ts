@@ -256,7 +256,12 @@ export async function importPropertyPackage(input: {
   remove: (uri: string) => Promise<void>;
 }) {
   input.assertActive();
-  const parsed = await readPropertyPackage(input.bytes);
+  let parsed: Awaited<ReturnType<typeof readPropertyPackage>>;
+  try {
+    parsed = await readPropertyPackage(input.bytes);
+  } catch {
+    throw Error("PROPERTY_PACKAGE_INVALID");
+  }
   input.assertActive();
   const digest = await input.hash(input.bytes);
   if (!/^[a-f0-9]{64}$/.test(digest)) fail();

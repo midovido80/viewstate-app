@@ -32,7 +32,7 @@ test("Android identity, permissions and shared configuration survive the explici
 test("iOS has its own OTA runtime, build identity and distribution profiles", () => {
   const output = configure({ config });
   assert.equal(output.ios.bundleIdentifier, "com.midovido80.viewstateapp");
-  assert.equal(output.ios.runtimeVersion, "viewstate-next-ios-2");
+  assert.equal(output.ios.runtimeVersion, "viewstate-next-ios-3");
   assert.notEqual(output.ios.runtimeVersion, output.runtimeVersion);
   assert.equal(builds["ios-preview"].channel, "viewstate-ios-pilot");
   assert.notEqual(builds["ios-preview"].channel, builds.internal.channel);

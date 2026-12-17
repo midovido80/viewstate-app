@@ -232,3 +232,155 @@ test("cancelled package cannot resurrect a discarded import and saved package ca
   );
   assert.equal((await createImportInbox(g.storage).read()).length, 0);
 });
+import { receiveImportDelivery } from "../services/receiveImportDelivery";
+import { parseNativeDelivery } from "../services/importInbox";
+test("native ZIP intent routes into one private draft, never creates a PDF shell, and keeps partial failures retryable", async () => {
+  const f = fixture(),
+    bytes = await pack();
+  const delivery = parseNativeDelivery({
+    id: "native-zip",
+    text: "",
+    files: [
+      {
+        uri: "file:///incoming/package.zip",
+        name: "property.zip",
+        mimeType: "application/zip",
+        sourceIndex: 0,
+      },
+    ],
+    failures: [],
+  });
+  let staged = 0;
+  const result = await receiveImportDelivery(
+    f.storage,
+    {
+      copyToProperty: async () => {
+        throw Error("SYNC_COPY_FORBIDDEN");
+      },
+      delete: async () => {},
+    },
+    delivery,
+    {
+      stage: async (uri) => {
+        staged++;
+        return uri;
+      },
+      importPackage: async () => importPropertyPackage({ ...f, bytes }),
+    },
+  );
+  assert.equal(result.complete, true);
+  assert.ok(result.targetId?.startsWith("zip-"));
+  assert.equal(staged, 1);
+  const entries = await createImportInbox(f.storage).read();
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].files.length, 3);
+  assert.equal(
+    entries[0].files.some((file) => file.originalName === "property.zip"),
+    false,
+  );
+  await receiveImportDelivery(
+    f.storage,
+    {
+      copyToProperty: async () => {
+        throw Error("SYNC_COPY_FORBIDDEN");
+      },
+      delete: async () => {},
+    },
+    delivery,
+    {
+      stage: async (uri) => uri,
+      importPackage: async () => importPropertyPackage({ ...f, bytes }),
+    },
+  );
+  assert.equal((await createImportInbox(f.storage).read()).length, 1);
+  assert.equal(f.writes.length, 3);
+});
+test("native video intent uses background staging and keeps text if a file fails", async () => {
+  const f = fixture(),
+    delivery = parseNativeDelivery({
+      id: "native-video",
+      text: "Private caption",
+      files: [
+        {
+          uri: "file:///incoming/video.mp4",
+          name: "video.mp4",
+          mimeType: "video/mp4",
+          sourceIndex: 0,
+        },
+        {
+          uri: "file:///incoming/photo.png",
+          name: "photo.png",
+          mimeType: "image/png",
+          sourceIndex: 1,
+        },
+      ],
+      failures: [],
+    });
+  const result = await receiveImportDelivery(
+    f.storage,
+    {
+      copyToProperty: async () => {
+        throw Error("SYNC_COPY_FORBIDDEN");
+      },
+      delete: async () => {},
+    },
+    delivery,
+    {
+      stage: async (uri) => {
+        if (uri.endsWith("photo.png")) throw Error("DISK");
+        return "file:///owner/video.mp4";
+      },
+      importPackage: async () => {
+        throw Error("UNEXPECTED_ZIP");
+      },
+    },
+  );
+  assert.equal(result.complete, false);
+  const entry = (await createImportInbox(f.storage).read())[0];
+  assert.equal(entry.text, "Private caption");
+  assert.equal(entry.files.length, 1);
+  assert.equal(entry.failures?.length, 1);
+});
+test("corrupt shared ZIP records actionable failure, while transient storage failure remains unacknowledged", async () => {
+  const f = fixture(),
+    delivery = parseNativeDelivery({
+      id: "invalid-zip",
+      text: "",
+      files: [
+        {
+          uri: "file:///incoming/package.zip",
+          name: "property.zip",
+          mimeType: "application/zip",
+        },
+      ],
+      failures: [],
+    });
+  const fileStore = { copyToProperty: async () => "", delete: async () => {} };
+  const result = await receiveImportDelivery(f.storage, fileStore, delivery, {
+    stage: async (uri) => uri,
+    importPackage: async () => {
+      throw Error("PROPERTY_PACKAGE_INVALID");
+    },
+  });
+  assert.equal(result.complete, true);
+  assert.equal(
+    (await createImportInbox(f.storage).read())[0].failures?.[0].error,
+    "INVALID_PACKAGE",
+  );
+  await assert.rejects(
+    receiveImportDelivery(
+      f.storage,
+      fileStore,
+      { ...delivery, id: "disk-error" },
+      {
+        stage: async () => {
+          throw Error("DISK");
+        },
+        importPackage: async () => {
+          throw Error("UNEXPECTED");
+        },
+      },
+    ),
+    /DISK/,
+  );
+});

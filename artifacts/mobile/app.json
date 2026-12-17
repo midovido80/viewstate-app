@@ -3,7 +3,7 @@
     "name": "ViewState App",
     "slug": "viewstate-app",
     "owner": "midovido80",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": [
@@ -20,8 +20,8 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.midovido80.viewstateapp",
-      "buildNumber": "2",
-      "runtimeVersion": "viewstate-next-ios-2",
+      "buildNumber": "3",
+      "runtimeVersion": "viewstate-next-ios-3",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "LSApplicationQueriesSchemes": [
@@ -32,7 +32,7 @@
     },
     "android": {
       "package": "com.midovido80.viewstateapp",
-      "versionCode": 8,
+      "versionCode": 9,
       "softwareKeyboardLayoutMode": "resize",
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -100,7 +100,7 @@
         "projectId": "d6978e84-7f06-4074-a641-eef1f9b9021c"
       }
     },
-    "runtimeVersion": "viewstate-next-android-2",
+    "runtimeVersion": "viewstate-next-android-3",
     "updates": {
       "url": "https://u.expo.dev/d6978e84-7f06-4074-a641-eef1f9b9021c",
       "checkAutomatically": "ON_ERROR_RECOVERY",
