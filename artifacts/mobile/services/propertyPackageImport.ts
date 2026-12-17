@@ -214,7 +214,7 @@ export async function readPropertyPackage(bytes: Uint8Array) {
     zip.file("property-preview.txt")!,
     declared.get("property-preview.txt")!,
   );
-  if (!text.trim() || text.length > 40000) fail();
+  if (text.length > 40000) fail();
   if (zip.file("viewstate-package.json")) {
     let manifest: any;
     try {
@@ -240,6 +240,7 @@ export async function readPropertyPackage(bytes: Uint8Array) {
     verifyMedia(data, mimeType);
     files.push({ name, mimeType, bytes: data });
   }
+  if(!text.trim()&&!files.length)fail();
   return { text, files };
 }
 /** Local inbox only. This service cannot write a Property, publish, match or send a notice. */
@@ -256,7 +257,12 @@ export async function importPropertyPackage(input: {
   remove: (uri: string) => Promise<void>;
 }) {
   input.assertActive();
-  const parsed = await readPropertyPackage(input.bytes);
+  let parsed: Awaited<ReturnType<typeof readPropertyPackage>>;
+  try {
+    parsed = await readPropertyPackage(input.bytes);
+  } catch {
+    throw Error("PROPERTY_PACKAGE_INVALID");
+  }
   input.assertActive();
   const digest = await input.hash(input.bytes);
   if (!/^[a-f0-9]{64}$/.test(digest)) fail();

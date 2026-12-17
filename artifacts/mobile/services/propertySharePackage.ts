@@ -8,6 +8,14 @@ import type {
 } from "@/services/propertySharing";
 
 export interface PackageFeedback {
+  nativePrepare?: (
+    text: string,
+    files: readonly ResolvedLocalShareFile[],
+  ) => Promise<string>;
+  directShare?: (
+    text: string,
+    files: readonly ResolvedLocalShareFile[],
+  ) => Promise<void>;
   onProgress?: (
     stage: "reading" | "packaging" | "opening",
     percent: number,
@@ -49,6 +57,21 @@ export async function shareReviewedPropertyPackage(input: {
   check();
   if (input.files.length > 20 || input.text.length > 40000)
     throw Error("PROPERTY_PACKAGE_TOO_LARGE");
+  if (input.feedback?.nativePrepare) {
+    input.files.forEach((file) => input.access?.assertUri(file.uri));
+    const uri = await input.feedback.nativePrepare(input.text, input.files);
+    try {
+      check();
+      input.feedback.onProgress?.("opening", 100);
+      await input.shareZip(uri);
+      return;
+    } catch (error) {
+      try {
+        await new FileSystem.File(uri).delete();
+      } catch {}
+      throw error;
+    }
+  }
   let total = 0;
   zip.file(
     "viewstate-package.json",
@@ -231,6 +254,12 @@ export function createPropertyPackageShareAdapter(
     async shareSelectedLocalFiles({ text, files }) {
       access?.assertActive();
       files.forEach((file) => access?.assertUri(file.uri));
+      feedback?.assertNotCancelled?.();
+      if (feedback?.directShare) {
+        feedback.onProgress?.("opening", 100);
+        await feedback.directShare(text, files);
+        return;
+      }
       if (
         coverShare &&
         files.length === 1 &&

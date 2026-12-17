@@ -107,17 +107,25 @@ export default function ImportLink() {
           <AttachmentStatus state={busy ? "saving" : "failed"} name={f.name} />
           <Text>
             {f.name} ·{" "}
-            {f.error === "FILE_TOO_LARGE"
+            {f.error === "INVALID_PACKAGE"
               ? ar
-                ? "الحجم يتجاوز الحد"
-                : "Size limit exceeded"
-              : f.error === "UNSUPPORTED_FORMAT"
+                ? "باقة ZIP تالفة أو غير مدعومة؛ أعد اختيار باقة سليمة."
+                : "Invalid or unsupported ZIP package. Choose a valid package."
+              : f.error === "UNSUPPORTED_COMBINATION"
                 ? ar
-                  ? "صيغة غير مدعومة"
-                  : "Unsupported format"
-                : ar
-                  ? "تعذّر حفظ الملف"
-                  : "Could not save file"}
+                  ? "شارك باقة ZIP وحدها حتى لا تختلط بعقار آخر."
+                  : "Share a ZIP package on its own to avoid mixing properties."
+                : f.error === "FILE_TOO_LARGE"
+                  ? ar
+                    ? "الحجم يتجاوز الحد"
+                    : "Size limit exceeded"
+                  : f.error === "UNSUPPORTED_FORMAT"
+                    ? ar
+                      ? "صيغة غير مدعومة"
+                      : "Unsupported format"
+                    : ar
+                      ? "تعذّر حفظ الملف"
+                      : "Could not save file"}
           </Text>
         </View>
       ))}
@@ -125,10 +133,19 @@ export default function ImportLink() {
         <Button
           disabled={
             busy ||
-            (!entry.id.startsWith("zip-") && !incomingImportNative?.retryFailed)
+            (!entry.id.startsWith("zip-") &&
+              !entry.failures?.some((f) =>
+                ["INVALID_PACKAGE", "UNSUPPORTED_COMBINATION"].includes(
+                  f.error,
+                ),
+              ) &&
+              !incomingImportNative?.retryFailed)
           }
           title={
-            entry.id.startsWith("zip-")
+            entry.id.startsWith("zip-") ||
+            entry.failures?.some((f) =>
+              ["INVALID_PACKAGE", "UNSUPPORTED_COMBINATION"].includes(f.error),
+            )
               ? ar
                 ? "اختر نفس باقة ZIP لإكمال الملفات الفاشلة"
                 : "Choose the same ZIP to retry failed files"
@@ -137,7 +154,14 @@ export default function ImportLink() {
                 : "Retry failed files only"
           }
           onPress={() => {
-            if (entry.id.startsWith("zip-")) {
+            if (
+              entry.id.startsWith("zip-") ||
+              entry.failures?.some((f) =>
+                ["INVALID_PACKAGE", "UNSUPPORTED_COMBINATION"].includes(
+                  f.error,
+                ),
+              )
+            ) {
               router.push("/intake" as never);
               return;
             }

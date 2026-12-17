@@ -1,3 +1,4 @@
+import { importReceivedPackage } from "@/services/nativePackageDelivery";
 import { receiveImportDelivery } from "@/services/receiveImportDelivery";
 import { Text } from "@/components/AppText";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -25,6 +26,25 @@ export function IncomingImportBanner() {
   const { storage, media } = useUserData(),
     router = useRouter(),
     { language, fonts } = useI18n();
+  const [progress, setProgress] = useState<{
+    name: string;
+    bytes: number;
+  } | null>(null);
+  const owner = media.access?.cacheDirectory ?? "legacy";
+  useEffect(() => {
+    incomingImportNative?.setActiveOwner?.(owner);
+    return () => incomingImportNative?.releaseOwner?.(owner);
+  }, [owner]);
+  useEffect(() => {
+    const listener = incomingImportNative?.addListener(
+      "incomingProgress",
+      (event) => {
+        if (typeof event.name === "string" && typeof event.bytes === "number")
+          setProgress({ name: event.name, bytes: event.bytes });
+      },
+    );
+    return () => listener?.remove();
+  }, []);
   const pathname = usePathname();
   const pathRef = useRef(pathname);
   pathRef.current = pathname;
@@ -87,17 +107,37 @@ export function IncomingImportBanner() {
             storage,
             media.createExpoFileStore(FileSystem),
             delivery,
+            incomingImportNative.stageToOwner
+              ? {
+                  stage: (uri: string) =>
+                    incomingImportNative!.stageToOwner!(
+                      delivery.id,
+                      owner,
+                      uri,
+                    ),
+                  importPackage: (uri: string) =>
+                    importReceivedPackage(
+                      storage,
+                      media.access,
+                      media.createExpoFileStore(FileSystem),
+                      uri,
+                    ),
+                }
+              : undefined,
           );
           if (result.complete)
             await incomingImportNative.acknowledge(delivery.id);
           if (
+            !result.ignored &&
             !existing &&
             active.current &&
             !routed.current.has(delivery.id) &&
             ["/", "/properties"].includes(pathRef.current)
           ) {
             routed.current.add(delivery.id);
-            router.push(`/intake-link/${delivery.id}` as never);
+            router.push(
+              `/intake-link/${result.targetId ?? delivery.id}` as never,
+            );
           }
         }
         if (active.current) {
@@ -111,6 +151,7 @@ export function IncomingImportBanner() {
           setCanDismiss(!nativeRead);
         }
       } finally {
+        if (active.current) setProgress(null);
         running.current = false;
         if (drain.current && active.current) {
           drain.current = false;
@@ -140,6 +181,24 @@ export function IncomingImportBanner() {
       app.remove();
     };
   }, [inbox, read, receive]);
+  if (progress)
+    return (
+      <View style={{ backgroundColor: n.soft, padding: 10 }}>
+        <Text
+          accessibilityLiveRegion="polite"
+          style={{
+            fontFamily: fonts.regular,
+            color: n.ink,
+            textAlign: language === "ar" ? "right" : "left",
+          }}
+        >
+          {language === "ar"
+            ? "جارٍ استقبال المرفق في الخلفية…"
+            : "Receiving attachment in the background…"}{" "}
+          {progress.name} ({(progress.bytes / 1048576).toFixed(1)} MB)
+        </Text>
+      </View>
+    );
   if (
     isNotificationScreen(pathname) ||
     isRequirementEditorPath(pathname) ||
@@ -157,7 +216,7 @@ export function IncomingImportBanner() {
         testID="incoming-import-review"
         onPress={() =>
           error
-            ? void read()
+            ? void receive()
                 .then(() => setError(false))
                 .then(receive)
                 .catch(() => setError(true))

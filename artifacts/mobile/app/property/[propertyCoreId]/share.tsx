@@ -1,3 +1,5 @@
+import { incomingImportNative } from '@/services/incomingImportNative';
+import * as Crypto from 'expo-crypto';
 import { HomeButton } from "@/components/navigation/HomeButton";
 import { Text } from "@/components/AppText";
 import { StudioShareCard } from '@/components/studio/StudioShareCard';
@@ -14,9 +16,9 @@ import { Action, AssistantField, AssistantSheet, AssistantText } from '@/compone
 import { formatPropertyDetailValue } from '@/services/propertyDetailPresentation';
 import { useScreenInsets } from '@/hooks/useScreenInsets';
 import { navigationButtonStyle, navigationButtonTextStyle } from '@/constants/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { Feather } from '@expo/vector-icons';
 import { PROPERTY_SHARE_NORMAL_FIELDS, getPropertyShareDetails, PropertyDetailField, Property, PropertyShareSelection, buildPropertySharePreview, createPropertyShareSelection } from '@workspace/property-domain';
@@ -125,6 +127,11 @@ export default function PropertyShareScreen() {
   const [shareOpened, setShareOpened] = useState(false);
   const [packageProgress,setPackageProgress]=useState<{stage:'reading'|'packaging'|'opening';percent:number}|null>(null);
   const packageCancelled=useRef(false);
+  const nativeOperation=useRef('');
+  useFocusEffect(useCallback(()=>()=>{packageCancelled.current=true;if(nativeOperation.current)incomingImportNative?.cancelSharePackage?.(nativeOperation.current)},[access]));
+  const [fileTransport,setFileTransport]=useState<'files'|'zip'>('files');
+  const directAvailable=Platform.OS==='android'&&!!incomingImportNative?.shareReviewedFiles&&!!access;
+  useEffect(()=>{const listener=incomingImportNative?.addListener('sharePackageProgress',event=>{if(event.operation===nativeOperation.current&&['reading','packaging'].includes(String(event.stage))&&typeof event.percent==='number')setPackageProgress({stage:event.stage as 'reading'|'packaging',percent:event.percent})});return()=>{listener?.remove();if(nativeOperation.current)incomingImportNative?.cancelSharePackage?.(nativeOperation.current)}},[access]);
   useEffect(()=>()=>{packageCancelled.current=true},[access]);
   const shareT = (key: string) => t(key as any);
   useEffect(() => {
@@ -253,6 +260,8 @@ export default function PropertyShareScreen() {
       } : undefined,
       access,
       {
+        ...(directAvailable&&fileTransport==='files'?{directShare:async(text:string,files:readonly {uri:string;mimeType:string}[])=>{access?.assertActive();await incomingImportNative!.shareReviewedFiles!(access!.cacheDirectory,text,JSON.stringify(files))}}:{}),
+        ...(incomingImportNative?.prepareSharePackage&&access?{nativePrepare:async(text:string,files:readonly {uri:string;mimeType:string}[])=>{access.assertActive();try{return await incomingImportNative!.prepareSharePackage!(access.cacheDirectory,text,JSON.stringify(files),nativeOperation.current)}catch(error){const message=(error as Error).message;if(message.includes('PROPERTY_SHARE_CANCELLED'))throw Error('PROPERTY_SHARE_CANCELLED');if(message.includes('PROPERTY_PACKAGE_TOO_LARGE'))throw Error('PROPERTY_PACKAGE_TOO_LARGE');throw error}}}:{}),
         assertNotCancelled:()=>{if(packageCancelled.current)throw Error('PROPERTY_SHARE_CANCELLED')},
         onProgress:(stage,percent)=>setPackageProgress(previous=>previous?.stage===stage&&previous.percent===percent?previous:{stage,percent}),
         ...(Platform.OS==='web'?{
@@ -266,7 +275,7 @@ export default function PropertyShareScreen() {
         }:{}),
       },
     );
-  }, [property, selection, t, account, access, media]);
+  }, [property, selection, t, account, access, media, directAvailable, fileTransport]);
   if (!property || !selection) return <View style={[styles.center, { backgroundColor: colors.background }]}><Text style={{ color: colors.foreground }}>{error || t('edit.loading')}</Text></View>;
   const shareDetails = studio ? propertyMessageSelectableDetails(property) : getPropertyShareDetails(property);
   const openRecipientPicker = () => {
@@ -280,7 +289,7 @@ export default function PropertyShareScreen() {
   const hasShareableContent = !!preview && (preview.text.length > 0 || preview.attachmentIds.length > 0);
   const runShare = async () => {
     if (!preview || !hasShareableContent || sharing || shareFlight.current || !matchReady) return;
-    shareFlight.current = true; packageCancelled.current=false;setPackageProgress(null);setSharing(true); setShareOpened(false);
+    shareFlight.current = true; packageCancelled.current=false;nativeOperation.current=Crypto.randomUUID();setPackageProgress(null);setSharing(true); setShareOpened(false);
     setError('');
     try {
       account?.assertActive();
@@ -337,6 +346,7 @@ export default function PropertyShareScreen() {
         <Action label="ViewState" icon="file-text" tone={shareFormat === 'viewstate' ? 'primary' : 'secondary'} onPress={() => setShareFormat('viewstate')} disabled={sharing} testID="share-viewstate-card" />
         <Action label={language === 'ar' ? 'تطبيقات الهاتف' : 'Phone apps'} icon="share-2" tone={shareFormat === 'message' ? 'primary' : 'secondary'} onPress={() => setShareFormat('message')} disabled={sharing} testID="share-phone-apps" />
       </View> : null}
+      {directAvailable&&selectedAttachments.length>0?<View style={{flexDirection:isRTL?'row-reverse':'row',gap:8}}><Button style={{flex:1}} title={language==='ar'?'مشاركة الملفات مباشرة':'Share files directly'} variant={fileTransport==='files'?'primary':'outline'} disabled={sharing} testID="share-direct-files" onPress={()=>setFileTransport('files')}/><Button style={{flex:1}} title={language==='ar'?'باقة ZIP':'ZIP package'} variant={fileTransport==='zip'?'primary':'outline'} disabled={sharing} testID="share-zip-package" onPress={()=>setFileTransport('zip')}/></View>:null}
       <Button title={language === 'ar' ? 'خيارات المشاركة' : 'Sharing options'} variant="outline" testID="share-options" onPress={() => setOptionsOpen(!optionsOpen)} />
       {optionsOpen ? <>
       <Text style={[styles.heading, { color: colors.foreground, fontFamily: fonts.bold, textAlign: isRTL ? 'right' : 'left' }]}>{t('share.normal_fields')}</Text>
@@ -363,7 +373,7 @@ export default function PropertyShareScreen() {
       {error ? <Text accessibilityRole="alert" style={{ color: colors.destructive }}>{error}</Text> : null}
     </KeyboardAwareScrollViewCompat>
     <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16), borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.background }}>
-        {sharing&&packageProgress?<View testID="share-package-progress" style={{gap:6,paddingBottom:8}}><Text accessibilityLiveRegion="polite" style={{color:colors.foreground,textAlign:isRTL?'right':'left'}}>{packageProgress.stage==='opening'?(language==='ar'?'الباقة جاهزة؛ جارٍ فتح المشاركة…':'Package ready; opening sharing…'):(packageProgress.stage==='reading'?(language==='ar'?'قراءة المرفقات':'Reading attachments'):(language==='ar'?'تجهيز الباقة':'Preparing package'))+' '+packageProgress.percent+'%'}</Text>{packageProgress.stage!=='opening'?<Button title={language==='ar'?'إلغاء التجهيز':'Cancel preparation'} variant="outline" onPress={()=>{packageCancelled.current=true}} testID="cancel-package-preparation"/>:null}</View>:null}
+        {sharing&&packageProgress?<View testID="share-package-progress" style={{gap:6,paddingBottom:8}}><Text accessibilityLiveRegion="polite" style={{color:colors.foreground,textAlign:isRTL?'right':'left'}}>{packageProgress.stage==='opening'?(language==='ar'?'الملفات جاهزة؛ جارٍ فتح المشاركة…':'Files ready; opening sharing…'):(packageProgress.stage==='reading'?(language==='ar'?'قراءة المرفقات':'Reading attachments'):(language==='ar'?'تجهيز الباقة':'Preparing package'))+' '+packageProgress.percent+'%'}</Text>{packageProgress.stage!=='opening'?<Button title={language==='ar'?'إلغاء التجهيز':'Cancel preparation'} variant="outline" onPress={()=>{packageCancelled.current=true;if(nativeOperation.current)incomingImportNative?.cancelSharePackage?.(nativeOperation.current)}} testID="cancel-package-preparation"/>:null}</View>:null}
         <View style={{ direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', gap: 12 }}>
           <Button style={{ flex: 1 }} title={Platform.OS === 'android' || studio ? shareT('share.system_share') : t('share.send')} testID="share-send" disabled={!hasShareableContent || sharing || !matchReady} loading={sharing} onPress={() => void runShare()} />
           {studio ? <Button style={{ flex: 1 }} title={shareFormat === 'viewstate' ? 'ViewState ✓' : 'ViewState'} variant="outline" testID="share-viewstate-card" disabled={sharing} onPress={() => setShareFormat(current => current === 'viewstate' ? 'message' : 'viewstate')} /> : null}

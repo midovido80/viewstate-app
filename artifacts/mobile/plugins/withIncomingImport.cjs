@@ -25,6 +25,8 @@ module.exports = (config) =>
           "video/mp4",
           "video/quicktime",
           "application/pdf",
+          "application/zip",
+          "application/x-zip-compressed",
         ].map((type) => ({ $: { "android:mimeType": type } })),
       });
     }

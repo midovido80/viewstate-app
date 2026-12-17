@@ -76,6 +76,7 @@ function fixture(platform = "android", native = false) {
     },
     "@expo/vector-icons": { Feather: "Icon" },
     "expo-sharing": {},
+    "@/services/incomingImportNative":{incomingImportNative:null},
     "./AppText": { Text: "Text" },
     "@/contexts/I18nContext": {
       useI18n: () => ({ language: "ar", fonts: { regular: "font" } }),
