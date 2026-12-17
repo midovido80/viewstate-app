@@ -82,7 +82,7 @@ test("Matching hides result layouts until there are results, and circle actions 
   ]);
   sourceMatch(
     match,
-    /!loading && resultGroups && !activeUnlinked && savedResults/,
+    /!loading && resultGroups && savedResults/,
   );
   sourceMatch(match, /completedEmpty && <View/);
   sourceMatch(

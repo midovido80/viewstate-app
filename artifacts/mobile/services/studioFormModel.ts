@@ -60,6 +60,13 @@ export interface StudioFormValues {
   readonly description: string;
 }
 
+/** Repair import-only hidden fields without replacing the user's visible edits. */
+export function normalizeImportedStudioValues(values: StudioFormValues): StudioFormValues {
+  return values.mode === 'offered'
+    ? { ...values, preferredAreaMode: 'specific_areas', preferredAreaIds: [], budgetMinimum: '', budgetMaximum: '', budgetOpen: false }
+    : { ...values, locationAreaId: '', price: '', preferredAreaIds: values.preferredAreaMode === 'all_kuwait' ? [] : values.preferredAreaIds };
+}
+
 export type StudioFormErrorCode =
   | 'required'
   | 'invalid_number'

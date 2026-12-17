@@ -56,9 +56,10 @@ export interface MatchAllPersonGroup {
 
 export function validMatchingRequirements(
   requirements: readonly SeekerRequirement[],
+  includeUnlinked = false,
 ): SeekerRequirement[] {
   return requirements.flatMap(requirement => {
-    if (!requirement.seekerId) return [];
+    if (!requirement.seekerId && !includeUnlinked) return [];
     const validation = validateSeekerRequirement(requirement, {
       isCanonicalAreaId: areaId => getAreaById(areaId) !== undefined,
     });

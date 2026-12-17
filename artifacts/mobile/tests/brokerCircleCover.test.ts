@@ -136,7 +136,7 @@ test("an existing immutable cover can be retried but validation errors cannot pu
         "same-operation",
         cover,
       );
-      assert.ok(calls.some((p) => p.endsWith("vs_circle_set_cover")));
+      assert.ok(calls.some((p) => p.endsWith("vs_circle_publish_reviewed")));
     } else {
       await assert.rejects(
         publishReviewedCircleProperty(

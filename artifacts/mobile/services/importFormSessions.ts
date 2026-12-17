@@ -4,7 +4,10 @@ import {
   type PropertyTypeChoice,
 } from "./propertySectorSelection";
 import { createFormSession, type FormSessionStorage } from "./formSession";
-import { createStudioFormValues } from "./studioFormModel";
+import {
+  createStudioFormValues,
+  normalizeImportedStudioValues,
+} from "./studioFormModel";
 import type { ImportEntry } from "./importInbox";
 import type { ImportFacts } from "./messageImport";
 import { getApplicablePropertyFormFieldsForMode } from "./propertyFormCatalog";
@@ -89,7 +92,7 @@ export async function prepareImportedForm(
     );
     const session = createFormSession(storage, identity);
     if (!(await session.read())) {
-      const values = {
+      const values = normalizeImportedStudioValues({
         ...createStudioFormValues(mode, transaction),
         locationAreaId: facts.areaIds.length === 1 ? facts.areaIds[0] : "",
         preferredAreaIds: facts.areaIds,
@@ -107,7 +110,7 @@ export async function prepareImportedForm(
           mode === "offered"
             ? [entry.text, entry.ocrText].filter(Boolean).join("\n\n")
             : "",
-      };
+      });
       const propertyId = createId();
       if (mode === "offered" && entry.files.length && !copyFiles)
         throw Error("IMPORT_COPY_REQUIRED");

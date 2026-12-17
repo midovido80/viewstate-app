@@ -56,3 +56,15 @@ test('Return from details retains the original scope; an unrelated previous retu
  assert.equal(matchingRestoreFits({kind:'requirement',id:ids[0]},{scopePropertyId:'selected'}),false);
  assert.equal(matchingRestoreFits({kind:'property',id:'selected'},{scopePropertyId:'selected'}),true);
 });
+test('property and all scopes include unlinked requests without inventing a person or mixing another property',async()=>{
+ const unlinked=req(ids[0],undefined),other={...req(ids[1],undefined,800,1000),propertyType:'villa' as const};
+ const result=await run({kind:'property',id:'selected'},[unlinked,other]);
+ assert.equal(result.groups.length,0);
+ assert.deepEqual(result.unlinkedRequests[0].run.matches.map(m=>m.propertyId),['selected']);
+ assert.equal(result.unlinkedRequests[1].run.matches.length,0);
+ const all=await run({kind:'all'},[unlinked,other]);
+ assert.equal(all.unlinkedRequests.length,2);
+ assert.ok(all.unlinkedRequests[1].run.matches.some(m=>m.propertyId==='other'));
+ const invalid={...unlinked,budget:{maximum:-1,currencyCode:'KWD'}} as SeekerRequirement;
+ assert.equal((await run({kind:'all'},[invalid])).unlinkedRequests.length,0);
+});

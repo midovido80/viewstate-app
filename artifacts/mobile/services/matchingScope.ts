@@ -42,7 +42,7 @@ export async function runSavedMatchingScope(input: {
   if (scope.kind === 'invalid') throw new Error('MATCHING_SCOPE_INVALID');
   const selected = scope.kind === 'requirement'
     ? input.requirements.filter(item => item.id === scope.id && validateSeekerRequirement(item).ok)
-    : validMatchingRequirements(input.requirements);
+    : validMatchingRequirements(input.requirements, true);
   if (scope.kind === 'requirement' && selected.length !== 1) throw new Error('MATCHING_REQUIREMENT_NOT_FOUND');
   const candidates = scope.kind === 'property' ? (await source.getCandidates()).filter(candidate => candidate.property.core.id === scope.id) : undefined;
   if (scope.kind === 'property' && candidates?.length !== 1) throw new Error('MATCHING_PROPERTY_NOT_FOUND');
@@ -52,5 +52,7 @@ export async function runSavedMatchingScope(input: {
   let groups = groupMatchAllResultsByPerson(selected, people, runs);
   if (scope.kind === 'property') groups = groups.map(group => ({ ...group, requirementGroups: group.requirementGroups.filter(request => request.matches.length || request.needsConfirmation.length) })).filter(group => group.requirementGroups.length);
   const unlinked: { requirement: SeekerRequirement; run: BrokerMatchingRunResult } | null = scope.kind === 'requirement' && !selected[0].seekerId ? { requirement: selected[0], run: runs[0] } : null;
-  return { groups, selected, runs, unlinked };
+  const unlinkedRequests = selected.flatMap((requirement, index) => !requirement.seekerId
+    ? [{ requirement, run: runs[index] }] : []);
+  return { groups, selected, runs, unlinked, unlinkedRequests };
 }

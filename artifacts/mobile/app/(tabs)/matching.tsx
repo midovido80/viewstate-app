@@ -76,7 +76,7 @@ export default function MatchingScreen() {
   const [budgetText, setBudgetText] = useState({minimum:'',maximum:''});
   const [resultScopeKey, setResultScopeKey] = useState('');
   const [matchAllGroups, setMatchAllGroups] = useState<MatchAllPersonGroup[] | null>(null);
-  const [unlinkedRun, setUnlinkedRun] = useState<{ requirement: SeekerRequirement; run: BrokerMatchingRunResult } | null>(null);
+  const [unlinkedRun, setUnlinkedRun] = useState<{ requirement: SeekerRequirement; run: BrokerMatchingRunResult }[]>([]);
   const [error, setError] = useState('');
   const [policies, setPolicies] = useState<Record<string, MatchingPolicy>>({});
   const [excluded, setExcluded] = useState<Record<string, string[]>>({});
@@ -98,7 +98,7 @@ export default function MatchingScreen() {
       runGenerationRef.current += 1;
       setLoading(false);
       setQuickResults(null);
-      setUnlinkedRun(null);
+      setUnlinkedRun([]);
       setMatchAllGroups(null);
       setError(scope.kind === 'invalid' ? (language === 'ar' ? 'تعذر تحديد سجل المطابقة. اختر مطابقة الكل أو افتح السجل من جديد.' : 'The matching record could not be identified. Choose Match all or reopen the record.') : '');
       const freshEntry = params.entry !== lastEntryRef.current;
@@ -146,7 +146,7 @@ export default function MatchingScreen() {
     runGenerationRef.current += 1;
     setLoading(false);
     setQuickResults(null);
-    setUnlinkedRun(null);
+    setUnlinkedRun([]);
     setMatchAllGroups(null);
     setError('');
   };
@@ -162,7 +162,7 @@ export default function MatchingScreen() {
     const isCurrent = () => runGenerationRef.current === generation && currentScopeRef.current === runScopeKey;
     setError('');
     setQuickResults(null);
-    setUnlinkedRun(null);
+    setUnlinkedRun([]);
     setMatchAllGroups(null);
     setLoading(true);
     try {
@@ -178,7 +178,7 @@ export default function MatchingScreen() {
             groups = groups.map(group => ({ ...group, requirementGroups: group.requirementGroups.map(request => ({ ...request, matches: request.matches.filter(item => keys.has(JSON.stringify([item.requirementId,item.propertyId]))), needsConfirmation: [] })).filter(request => request.matches.length) })).filter(group => group.requirementGroups.length);
           }
           setResultScopeKey(runScopeKey);
-          setUnlinkedRun(result.unlinked);
+          setUnlinkedRun(result.unlinkedRequests);
           setMatchAllGroups(groups);
         }
         return;
@@ -250,12 +250,12 @@ export default function MatchingScreen() {
   };
 
   const resultGroups = resultScopeKey === scopeKey && matchAllGroups ? groupsWithMatchingProperties(matchAllGroups) : null;
-  const activeUnlinked = resultScopeKey === scopeKey ? unlinkedRun : null;
+  const activeUnlinked = resultScopeKey === scopeKey ? unlinkedRun : [];
   const savedResults = resultGroups?.some(group =>
     group.requirementGroups.some(request => request.matches.length > 0 || request.needsConfirmation.length > 0));
-  const unlinkedResults = activeUnlinked && [...activeUnlinked.run.matches, ...activeUnlinked.run.needsConfirmation];
+  const unlinkedResults = activeUnlinked.flatMap(({ requirement, run }) => [...run.matches, ...run.needsConfirmation].map(result => ({ requirement, result })));
   const completedEmpty = !loading && !error && (
-    unlinkedResults ? unlinkedResults.length === 0 : resultGroups !== null ? !savedResults : quickResults?.length === 0
+    resultGroups !== null ? !savedResults && unlinkedResults.length === 0 : quickResults?.length === 0
   );
   const scopedRequest = requirements.find(item => item.id === requestedRequirementId);
   const scopedProperty = properties.find(item => item.core.id === requestedPropertyId);
@@ -419,12 +419,13 @@ export default function MatchingScreen() {
           {scopedRequest && <Button title={ar ? 'تعديل الطلب' : 'Edit request'} variant="outline"
             onPress={() => router.push({ pathname: '/requirement/[requirementId]', params: { requirementId: scopedRequest.id, edit: '1' } } as never)} />}
         </View>}
-        {!loading && activeUnlinked && unlinkedResults && unlinkedResults.length > 0 && <View style={styles.resultsSection} testID="matching-unlinked-request">
-          {unlinkedResults.map((result, index) => <MatchingResultCard key={result.propertyId} rank={index + 1} result={result}
-            requirement={activeUnlinked.requirement} property={properties.find(property => property.core.id === result.propertyId)}
-            onPress={() => void openMatchedProperty(result.propertyId)} onViewRequirement={() => openMatchedRequest(activeUnlinked.requirement.id)} />)}
+        {!loading && unlinkedResults.length > 0 && <View style={styles.resultsSection} testID="matching-unlinked-request">
+          <Text style={{ color: colors.foreground, fontFamily: fonts.bold }}>{ar ? 'طلبات غير مرتبطة بشخص' : 'Requests without a linked person'}</Text>
+          {unlinkedResults.map(({ requirement, result }, index) => <MatchingResultCard key={requirement.id + ':' + result.propertyId} rank={index + 1} result={result}
+            requirement={requirement} property={properties.find(property => property.core.id === result.propertyId)}
+            onPress={() => void openMatchedProperty(result.propertyId)} onViewRequirement={() => openMatchedRequest(requirement.id)} />)}
         </View>}
-        {!loading && resultGroups && !activeUnlinked && savedResults && <View style={styles.resultsSection} testID="matching-results">
+        {!loading && resultGroups && savedResults && <View style={styles.resultsSection} testID="matching-results">
           <View style={[styles.resultsHeader, { direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
             <Text style={{ color: '#173F78', fontFamily: fonts.bold, fontSize: 19 }}>{t('matching.results.title')}</Text>
             <TouchableOpacity onPress={clearRun} testID="matching-clear" accessibilityRole="button"><Text style={{ color: '#2563EB', fontFamily: fonts.semiBold }}>{t('matching.clear')}</Text></TouchableOpacity>

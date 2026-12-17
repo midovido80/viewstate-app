@@ -121,6 +121,7 @@ export default function PropertyShareScreen() {
   const [error, setError] = useState('');
   const [contacts, setContacts] = useState<Person[]>([]);
   const [sharing, setSharing] = useState(false);
+  const [shareOpened, setShareOpened] = useState(false);
   const shareT = (key: string) => t(key as any);
   useEffect(() => {
     let active = true; setMatchReady(!noticeId && !recipientId); setRecipient(null); setRecipientPicker(false); setRecipientOptions([]);
@@ -262,7 +263,7 @@ export default function PropertyShareScreen() {
   const hasShareableContent = !!preview && (preview.text.length > 0 || preview.attachmentIds.length > 0);
   const runShare = async () => {
     if (!preview || !hasShareableContent || sharing || shareFlight.current || !matchReady) return;
-    shareFlight.current = true; setSharing(true);
+    shareFlight.current = true; setSharing(true); setShareOpened(false);
     setError('');
     try {
       account?.assertActive();
@@ -271,6 +272,7 @@ export default function PropertyShareScreen() {
         if (current.match.result.propertyId !== id) throw new Error('MATCH_PROPERTY_MISMATCH');
       }
       await sharePropertyPreview(preview, fileAdapter, text => { account?.assertActive(); return Share.share({ message: text }); });
+      setShareOpened(true);
       if (noticeId && recipient) setFollowupPrompt(true);
     } catch {
       setError(t('share.failed'));
@@ -340,6 +342,7 @@ export default function PropertyShareScreen() {
         </> : null}
 
       </> : null}
+      <Text testID="share-delivery-boundary" style={{ color: colors.mutedForeground, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? (shareOpened ? 'تم فتح خيارات المشاركة. أكمل الإرسال في التطبيق المختار؛ لم يتم تأكيد الاستلام.' : 'المشاركة الخارجية لا تؤكد الإرسال أو الاستلام. باقة ZIP لا تُستورد كعقار داخل ViewState حاليًا.') : (shareOpened ? 'Sharing options opened. Complete sending in the selected app; receipt is not confirmed.' : 'External sharing does not confirm sending or receipt. ZIP packages cannot currently be imported as a ViewState property.')}</Text>
       {error ? <Text accessibilityRole="alert" style={{ color: colors.destructive }}>{error}</Text> : null}
     </KeyboardAwareScrollViewCompat>
     <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16), borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.background }}>
