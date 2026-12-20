@@ -1,18 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  FlatList,
+  ScrollView,
   Image,
   Modal,
   Pressable,
   StyleSheet,
   View,
-  type ViewToken,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { Text } from "./AppText";
 import { useAppMotion } from "@/hooks/useAppMotion";
-import { adjacentPhotoId, photoIndex } from "@/services/photoGallery";
+import {
+  adjacentPhotoId,
+  photoIndex,
+  photoPageIndex,
+} from "@/services/photoGallery";
 
 export interface GalleryPhoto {
   id: string;
@@ -35,10 +38,14 @@ export function PropertyPhotoGallery(props: Props) {
   const ar = language === "ar";
   const [width, setWidth] = useState(0);
   const [openedId, setOpenedId] = useState<string | null>(null);
-  const compact = useRef<FlatList<GalleryPhoto>>(null);
+  const compact = useRef<ScrollView>(null);
+  const [compactIndex, setCompactIndex] = useState(0);
   const close = (lastId: string) => {
     const index = photoIndex(photos, lastId);
-    if (index >= 0) compact.current?.scrollToIndex({ index, animated: false });
+    if (index >= 0) {
+      setCompactIndex(index);
+      compact.current?.scrollTo({ x: index * width, animated: false });
+    }
     setOpenedId(null);
   };
   return (
@@ -49,38 +56,49 @@ export function PropertyPhotoGallery(props: Props) {
           borderRadius: 19,
           overflow: "hidden",
           backgroundColor,
+          direction: "ltr",
         }}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        onLayout={(e) => {
+          if (e.nativeEvent.layout.width !== width) {
+            setCompactIndex(0);
+            setWidth(e.nativeEvent.layout.width);
+          }
+        }}
       >
         {width > 0 && (
-          <FlatList
+          <ScrollView
             ref={compact}
             key={width}
-            data={photos}
             horizontal
             pagingEnabled
             showsHorizontalScrollIndicator={false}
-            keyExtractor={(photo) => photo.id}
-            getItemLayout={(_, index) => ({
-              length: width,
-              offset: index * width,
-              index,
-            })}
-            initialNumToRender={1}
-            maxToRenderPerBatch={2}
-            windowSize={3}
+            style={{ direction: "ltr" }}
+            contentContainerStyle={{ direction: "ltr", flexDirection: "row" }}
+            scrollEventThrottle={16}
+            onScroll={(e) =>
+              setCompactIndex(
+                photoPageIndex(
+                  e.nativeEvent.contentOffset.x,
+                  width,
+                  photos.length,
+                ),
+              )
+            }
             testID="property-gallery-pager"
-            renderItem={({ item, index }) => (
-              <View style={{ width, height: 240 }}>
-                <Photo
-                  photo={item}
-                  width={width}
-                  height={240}
-                  fit="cover"
-                  error={error}
-                  ar={ar}
-                  fontFamily={fontFamily}
-                />
+          >
+            {photos.map((item, index) => (
+              <View key={item.id} style={{ width, height: 240 }}>
+                {Math.abs(index - compactIndex) <= 1 && (
+                  <Photo
+                    photo={item}
+                    width={width}
+                    height={240}
+                    fit="cover"
+                    error={error}
+                    ar={ar}
+                    fontFamily={fontFamily}
+                  />
+                )}
                 <View pointerEvents="none" style={styles.counter}>
                   <Text
                     testID="property-gallery-counter"
@@ -93,14 +111,14 @@ export function PropertyPhotoGallery(props: Props) {
                   onPress={() => setOpenedId(item.id)}
                   accessibilityRole="button"
                   accessibilityLabel={expandLabel}
-                  testID={`property-gallery-expand-${item.id}`}
+                  testID={"property-gallery-expand-" + item.id}
                   style={styles.expand}
                 >
                   <Feather name="maximize" size={22} color="#fff" />
                 </Pressable>
               </View>
-            )}
-          />
+            ))}
+          </ScrollView>
         )}
       </View>
       {photoIndex(photos, openedId) >= 0 && openedId && (
@@ -191,26 +209,27 @@ function FullScreenPhotos({
   const ar = language === "ar";
   const insets = useSafeAreaInsets();
   const animated = useAppMotion();
-  const pager = useRef<FlatList<GalleryPhoto>>(null);
+  const pager = useRef<ScrollView>(null);
+  const positioned = useRef(false);
   const [selectedId, setSelectedId] = useState(initialId);
   const selectedRef = useRef(initialId);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
-  const viewability = useRef({ itemVisiblePercentThreshold: 51 }).current;
-  const changed = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken<GalleryPhoto>[] }) => {
-      const photo = viewableItems.find((item) => item.isViewable)?.item;
-      if (photo) {
-        selectedRef.current = photo.id;
-        setSelectedId(photo.id);
-      }
-    },
-  ).current;
+  const initialOffset = useMemo(
+    () => ({
+      x: Math.max(0, photoIndex(photos, selectedRef.current)) * viewport.width,
+      y: 0,
+    }),
+    [viewport.width, viewport.height],
+  );
   const move = (step: -1 | 1) => {
     const next = adjacentPhotoId(photos, selectedRef.current, step);
     if (!next) return;
     selectedRef.current = next;
     setSelectedId(next);
-    pager.current?.scrollToIndex({ index: photoIndex(photos, next), animated });
+    pager.current?.scrollTo({
+      x: photoIndex(photos, next) * viewport.width,
+      animated,
+    });
   };
   const index = photoIndex(photos, selectedId);
   useEffect(() => {
@@ -228,6 +247,7 @@ function FullScreenPhotos({
         style={{
           flex: 1,
           backgroundColor: "#080d0e",
+          direction: "ltr",
           paddingTop: insets.top,
           paddingBottom: insets.bottom,
         }}
@@ -253,48 +273,69 @@ function FullScreenPhotos({
         </View>
         <View
           style={{ flex: 1 }}
-          onLayout={(e) =>
-            setViewport({
-              width: e.nativeEvent.layout.width,
-              height: e.nativeEvent.layout.height,
-            })
-          }
+          onLayout={(e) => {
+            const { width, height } = e.nativeEvent.layout;
+            if (width !== viewport.width || height !== viewport.height) {
+              positioned.current = false;
+              setViewport({ width, height });
+            }
+          }}
         >
           {viewport.width > 0 && viewport.height > 0 && (
-            <FlatList
-              key={`${viewport.width}:${viewport.height}`}
+            <ScrollView
               ref={pager}
-              data={photos}
+              key={viewport.width + ":" + viewport.height}
               horizontal
               pagingEnabled
               showsHorizontalScrollIndicator={false}
-              initialScrollIndex={Math.max(
-                0,
-                photoIndex(photos, selectedRef.current),
-              )}
-              getItemLayout={(_, i) => ({
-                length: viewport.width,
-                offset: i * viewport.width,
-                index: i,
-              })}
-              keyExtractor={(photo) => photo.id}
-              initialNumToRender={1}
-              maxToRenderPerBatch={2}
-              windowSize={3}
-              onViewableItemsChanged={changed}
-              viewabilityConfig={viewability}
+              contentOffset={initialOffset}
+              style={{ direction: "ltr" }}
+              contentContainerStyle={{ direction: "ltr", flexDirection: "row" }}
+              onContentSizeChange={() => {
+                if (!positioned.current) {
+                  pager.current?.scrollTo({
+                    ...initialOffset,
+                    animated: false,
+                  });
+                  positioned.current = true;
+                }
+              }}
+              scrollEventThrottle={16}
+              onScroll={(event) => {
+                if (!positioned.current) return;
+                const current =
+                  photos[
+                    photoPageIndex(
+                      event.nativeEvent.contentOffset.x,
+                      viewport.width,
+                      photos.length,
+                    )
+                  ];
+                if (current) {
+                  selectedRef.current = current.id;
+                  setSelectedId(current.id);
+                }
+              }}
               testID="property-photo-fullscreen-pager"
-              renderItem={({ item }) => (
-                <Photo
-                  photo={item}
-                  {...viewport}
-                  fit="contain"
-                  error={error}
-                  ar={ar}
-                  fontFamily={fontFamily}
-                />
-              )}
-            />
+            >
+              {photos.map((item, i) => (
+                <View
+                  key={item.id}
+                  style={{ width: viewport.width, height: viewport.height }}
+                >
+                  {Math.abs(i - index) <= 1 && (
+                    <Photo
+                      photo={item}
+                      {...viewport}
+                      fit="contain"
+                      error={error}
+                      ar={ar}
+                      fontFamily={fontFamily}
+                    />
+                  )}
+                </View>
+              ))}
+            </ScrollView>
           )}
         </View>
         <View style={styles.toolbar}>
