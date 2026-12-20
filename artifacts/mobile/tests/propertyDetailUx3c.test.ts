@@ -18,6 +18,7 @@ import {
   prioritizeHighlightedProperty,
 } from '../services/propertyDetailPresentation.ts';
 import { reorderAttachments, resolveWebAttachmentImageSources, setAttachmentCover } from '../services/attachmentOperations.ts';
+import { adjacentPhotoId, photoIndex } from '../services/photoGallery';
 import { getPropertyMapsWebHref } from '../services/mapsLink.ts';
 import { openStudioWebMapsLocation } from '../services/studioWebActions.ts';
 import {
@@ -182,8 +183,10 @@ test('Property Details gallery resolves web blob refs and reports missing image 
   const source = await readFile('app/property/[propertyCoreId].tsx', 'utf8');
   assert.match(source, /createIndexedDbWebAttachmentBlobStore\(\)/);
   assert.match(source, /resolveWebAttachmentImageSources\(images, webBlobStore\.current!\)/);
-  assert.match(source, /source=\{\{ uri: Platform\.OS === 'web' \? galleryImageSources\[img\.id\] : img\.managedUri \}\}/);
-  assert.match(source, /testID="property-gallery-resolution-error"/);
+  assert.match(source, /uri: Platform\.OS === 'web' \? galleryImageSources\[img\.id\] : img\.managedUri/);
+  const gallery = await readFile('components/PropertyPhotoGallery.tsx', 'utf8');
+  assert.match(gallery, /property-gallery-resolution-error/);
+  assert.match(source, /error=\{galleryResolutionError\}/);
   assert.match(source, /setGalleryResolutionError\(message\)/);
   assert.match(source, /revokeSources\(\)/);
 });
@@ -340,6 +343,22 @@ test('Gallery page offsets select the visible image and clamp to valid indices',
   assert.equal(getGalleryIndexFromScrollOffset(-300, 300, images.length), 0);
   assert.equal(getGalleryIndexFromScrollOffset(900, 300, images.length), 2);
   assert.equal(getGalleryIndexFromScrollOffset(300, 0, images.length), 0);
+});
+test('photo selection survives mixed attachments, cover changes and reordered IDs without falling back to another photo', () => {
+  const attachments = [
+    {id:'video',kind:'video'}, {id:'room',kind:'image'}, {id:'floorplan',kind:'pdf'},
+    {id:'bathroom',kind:'image'}, {id:'kitchen',kind:'image'},
+  ];
+  const photos = attachments.filter(a => a.kind === 'image');
+  for (const photo of photos) assert.equal(photos[photoIndex(photos,photo.id)].id,photo.id);
+  assert.equal(adjacentPhotoId(photos,'bathroom',1),'kitchen');
+  assert.equal(adjacentPhotoId(photos,'bathroom',-1),'room');
+  assert.equal(adjacentPhotoId(photos,'room',-1),null);
+  assert.equal(adjacentPhotoId(photos,'kitchen',1),null);
+  assert.equal(adjacentPhotoId(photos,'removed',1),null);
+  assert.equal(photoIndex([...photos].reverse(),'bathroom'),1);
+  assert.equal(photoIndex(photos,'video'),-1);
+  assert.equal(photoIndex([],null),-1);
 });
 
 test('Property location display projects only saved public location fields in detail order', () => {

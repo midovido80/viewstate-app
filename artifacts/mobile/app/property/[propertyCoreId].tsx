@@ -1,3 +1,4 @@
+import { PropertyPhotoGallery } from '@/components/PropertyPhotoGallery';
 import { WorkspaceHeader } from '@/components/next/WorkspaceHeader';
 import { discardPropertyDraftForAction, propertyActionBlocker } from '@/services/propertyActionRecovery';
 import { PropertyActionRecoveryDialog } from '@/components/PropertyActionRecoveryDialog';
@@ -34,7 +35,7 @@ import { ChoiceFact, ChoiceGrid } from '@/components/ChoiceTile';
 import { assertPropertyDetailsEditClassification, assertSavedPropertyClassificationUnchanged, getSavedPropertyTypeLabel } from '@/services/savedPropertyClassification';
 import { navigationButtonStyle, navigationButtonTextStyle } from '@/constants/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Platform, ScrollView, StyleSheet, TouchableOpacity, Image, useWindowDimensions, View } from 'react-native';
+import { Modal, Platform, ScrollView, StyleSheet, TouchableOpacity, Image, View } from 'react-native';
 import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useScreenInsets } from '@/hooks/useScreenInsets';
 import * as Sharing from 'expo-sharing';
@@ -100,7 +101,7 @@ import {
   type PropertyTransitionProposal,
   type PropertyTransitionState,
 } from '@/services/propertyTypeTransition';
-import { getGalleryIndexFromScrollOffset, getOfferedStudioDetailValues, getPropertyDetailActionHref, getPropertyDetailBackRoute, getPropertyDetailCategoryRows, getPropertyDetailLocationDisplay, getPropertyDetailVisibleContent, isOfferedStudio } from '@/services/propertyDetailPresentation';
+import { getOfferedStudioDetailValues, getPropertyDetailActionHref, getPropertyDetailBackRoute, getPropertyDetailCategoryRows, getPropertyDetailLocationDisplay, getPropertyDetailVisibleContent, isOfferedStudio } from '@/services/propertyDetailPresentation';
 import { confirmCommittedPropertyReadback, discardPropertyEditDraftAndCleanupOwnedAttachments, getPropertyDetailMapsHref, getPropertyEditMapsFieldError, propertyEditChoicesAreDirty, shouldShowPropertyGallery } from '@/services/propertyDetailEditorUx';
 import { getPropertyEditFormHref } from '@/services/propertyFormRoutes';
 import { projectPropertyIntent } from '@/services/recordIntentPresentation';
@@ -141,7 +142,6 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
   const detailBackRoute = matchingBackRoute(matchingReturnToken);
   const router = useRouter();
   const colors = useColors();
-  const { width: screenWidth } = useWindowDimensions();
   const insets = useScreenInsets();
   const { t, language, isRTL, fonts } = useI18n();
   const [property, setProperty] = useState<Property | null>(null);
@@ -205,7 +205,6 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
   const [mapsActionError, setMapsActionError] = useState('');
   const [galleryImageSources, setGalleryImageSources] = useState<Readonly<Record<string, string>>>({});
   const [galleryResolutionError, setGalleryResolutionError] = useState('');
-  const [activeGalleryIndex, setActiveGalleryIndex] = useState(0);
   const [conflictResolutions, setConflictResolutions] = useState<Record<string, 'canonical' | 'legacy'>>({});
   const [formPage,setFormPage]=useState<PropertyPage>(0);
   const [invalidQuickPickFields, setInvalidQuickPickFields] = useState<Set<PropertyDetailField>>(new Set());
@@ -323,7 +322,6 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
       .map(({ id: attachmentId, kind, managedUri }) => ({ id: attachmentId, kind, uri: managedUri }));
     setGalleryImageSources({});
     setGalleryResolutionError('');
-    setActiveGalleryIndex(0);
     if (Platform.OS !== 'web' || images.length === 0) {
       return () => { active = false; };
     }
@@ -1363,7 +1361,6 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
   const visibleContent = getPropertyDetailVisibleContent(property);
 
   const galleryImages = (property?.attachments ?? []).filter(a => a.kind === 'image');
-  const galleryPageWidth = Math.max(1, screenWidth - 24);
   const otherFiles = (property?.attachments ?? []).filter(a => a.kind !== 'image');
 
   const handleShare = () => {
@@ -1591,72 +1588,15 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
             <View style={{ paddingHorizontal: 12, gap: 8 }}>
             {shouldShowPropertyGallery(galleryImages.length) ? (
               <View style={{ paddingBottom: 4 }}>
-                  <View style={{ height: 240, borderRadius: 19, overflow: 'hidden', backgroundColor: colors.card }}>
-                  <ScrollView
-                    horizontal
-                    pagingEnabled
-                    showsHorizontalScrollIndicator={false}
-                    scrollEventThrottle={16}
-                    onScroll={event => {
-                      const nextIndex = getGalleryIndexFromScrollOffset(
-                        event.nativeEvent.contentOffset.x,
-                        galleryPageWidth,
-                        galleryImages.length,
-                      );
-                      setActiveGalleryIndex(current => current === nextIndex ? current : nextIndex);
-                    }}
-                    onScrollEndDrag={event => setActiveGalleryIndex(getGalleryIndexFromScrollOffset(
-                      event.nativeEvent.contentOffset.x,
-                      galleryPageWidth,
-                      galleryImages.length,
-                    ))}
-                    onMomentumScrollEnd={event => setActiveGalleryIndex(getGalleryIndexFromScrollOffset(
-                      event.nativeEvent.contentOffset.x,
-                      galleryPageWidth,
-                      galleryImages.length,
-                    ))}
-                  >
-                    {galleryImages.map(img => (
-                      (Platform.OS !== 'web' || galleryImageSources[img.id]) ? (
-                        <Image key={img.id} source={{ uri: Platform.OS === 'web' ? galleryImageSources[img.id] : img.managedUri }} style={{ width: galleryPageWidth, height: 240, resizeMode: 'cover' }} />
-                      ) : (
-                        <View key={img.id} style={{ width: galleryPageWidth, height: 240, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-                          {galleryResolutionError ? (
-                            <Text
-                              accessibilityRole="alert"
-                              testID="property-gallery-resolution-error"
-                              style={{ color: colors.destructive, fontFamily: fonts.medium, textAlign: 'center' }}
-                            >
-                              {galleryResolutionError}
-                            </Text>
-                          ) : (
-                            <Text style={{ color: colors.mutedForeground, fontFamily: fonts.regular, textAlign: 'center' }}>
-                              {language === 'ar' ? 'جارٍ تحميل الصورة…' : 'Loading photo…'}
-                            </Text>
-                          )}
-                        </View>
-                      )
-                    ))}
-                  </ScrollView>
-                  <View style={{ position: 'absolute', bottom: 16, left: 16, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 16, paddingVertical: 6, borderRadius: 16 }}>
-                    <Text testID="property-gallery-counter" style={{ color: '#fff', fontFamily: fonts.semiBold, fontSize: 14 }}>
-                      {activeGalleryIndex + 1} / {galleryImages.length}
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => {
-                      const image = galleryImages[activeGalleryIndex];
-                      if (image) void openPropertyAttachment(image);
-                    }}
-                    disabled={openingAttachmentId !== null}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('detail.expand_photo')}
-                    testID="property-gallery-expand"
-                    style={{ position: 'absolute', bottom: 16, right: 16, backgroundColor: 'rgba(0,0,0,0.6)', padding: 6, borderRadius: 16 }}
-                  >
-                    <Feather name="maximize" size={20} color="#fff" />
-                  </TouchableOpacity>
-                  </View>
+                <PropertyPhotoGallery
+                  key={property.core.id}
+                  photos={galleryImages.map(img => ({ id: img.id, name: img.originalName, uri: Platform.OS === 'web' ? galleryImageSources[img.id] : img.managedUri }))}
+                  language={language}
+                  fontFamily={fonts.semiBold}
+                  expandLabel={t('detail.expand_photo')}
+                  backgroundColor={colors.card}
+                  error={galleryResolutionError}
+                />
               </View>
             ) : null}
               <View testID="property-identity-card" style={{gap:8,paddingVertical:8}}>
