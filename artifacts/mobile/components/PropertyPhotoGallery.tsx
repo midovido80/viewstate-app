@@ -40,14 +40,27 @@ export function PropertyPhotoGallery(props: Props) {
   const [openedId, setOpenedId] = useState<string | null>(null);
   const compact = useRef<ScrollView>(null);
   const [compactIndex, setCompactIndex] = useState(0);
+  const closeTarget = useRef<string | null>(null);
+  const expandButtons = useRef(new Map<string, View>());
   const close = (lastId: string) => {
-    const index = photoIndex(photos, lastId);
-    if (index >= 0) {
-      setCompactIndex(index);
-      compact.current?.scrollTo({ x: index * width, animated: false });
-    }
+    closeTarget.current = lastId;
     setOpenedId(null);
   };
+  useEffect(() => {
+    if (openedId !== null || !closeTarget.current) return;
+    // Wait for Modal's focus restoration before returning to the last viewed page.
+    // Otherwise the browser focuses the old expand button and scrolls back to it.
+    const frame = requestAnimationFrame(() => {
+      const id = closeTarget.current;
+      closeTarget.current = null;
+      const index = photoIndex(photos, id);
+      if (index < 0) return;
+      if (id) expandButtons.current.get(id)?.focus();
+      setCompactIndex(index);
+      compact.current?.scrollTo({ x: index * width, animated: false });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [openedId, photos, width]);
   return (
     <>
       <View
@@ -108,6 +121,10 @@ export function PropertyPhotoGallery(props: Props) {
                   </Text>
                 </View>
                 <Pressable
+                  ref={(node) => {
+                    if (node) expandButtons.current.set(item.id, node);
+                    else expandButtons.current.delete(item.id);
+                  }}
                   onPress={() => setOpenedId(item.id)}
                   accessibilityRole="button"
                   accessibilityLabel={expandLabel}
