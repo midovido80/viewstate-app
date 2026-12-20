@@ -44,6 +44,98 @@ const entry = (id = "delivery-1", text = offer): ImportEntry => ({
   files: [],
   status: "received",
 });
+for (const [input, field, expected] of [
+  ["للايجار شقة الدور 3", "floorNumber", "3"],
+  ["غرف 3", "bedroomCount", "3"],
+  ["bedrooms: 3", "bedroomCount", "3"],
+  ["مواقف 2", "parkingSpaceCount", "2"],
+  ["حمامات: 2", "bathroomCount", "2"],
+] as const)
+  test(`label-first count survives review: ${input}`, () => {
+    const facts = analyzeImportMessage(input);
+    assert.equal(facts.details[field], expected);
+    assert.ok(!facts.warnings.includes("analysis"));
+  });
+for (const text of [
+  "٣ غرف ٢ حمام 400 شهري",
+  "3 غرف و 2 حمام 400 شهري",
+  "3 bedrooms 2 baths 400 monthly",
+  "غرف: 3 حمامات: 2 400 شهري",
+])
+  test(`adjacent counts do not steal the next field: ${text}`, () => {
+    const f = analyzeImportMessage(text);
+    assert.equal(f.details.bedroomCount, "3");
+    assert.equal(f.details.bathroomCount, "2");
+    assert.equal(f.price, 400);
+    assert.ok(!f.warnings.includes("numbers"));
+  });
+for (const text of [
+  "للبيع بيت السعر 450 ألف",
+  "للبيع بيت ٤٥٠ الف دينار",
+  "house for sale price 450k KWD",
+])
+  test(`thousands are explicit money: ${text}`, () => {
+    assert.equal(analyzeImportMessage(text).price, 450000);
+  });
+for (const text of [
+  "للايجار شقة 350 او 400 شهري",
+  "for rent 350 or 400 KWD",
+  "للايجار 300-450 دك",
+  "مطلوب استئجار 450-300 دك",
+  "مطلوب استئجار من 300 الى 450 دك او 600 دك",
+])
+  test(`ambiguous money requires review: ${text}`, () => {
+    const f = analyzeImportMessage(text);
+    assert.equal(f.price, undefined);
+    assert.ok(f.warnings.includes("price"));
+  });
+for (const text of [
+  "مطلوب استئجار شقة 300-450 دك",
+  "مطلوب استئجار شقة من 300 الى 450 شهري",
+])
+  test(`request preserves both budget bounds: ${text}`, () => {
+    const f = analyzeImportMessage(text);
+    assert.equal(f.minimum, 300);
+    assert.equal(f.price, 450);
+  });
+test("charge multipliers and unsupported area units never become listing facts", () => {
+  const f = analyzeImportMessage(
+    "شقة للايجار 400 شهري تامين 2 الف دك عمولة 100 دك 1200 قدم مربع",
+  );
+  assert.equal(f.price, 400);
+  assert.equal(f.areaSquareMeters, undefined);
+  assert.ok(f.warnings.includes("areaUnit"));
+});
+test("deterministic mixed Arabic/English inputs cannot crash suggestions", () => {
+  const parts = [
+    "غرف",
+    "حمام",
+    "3",
+    "٢",
+    "الدور",
+    ":",
+    "450 ألف",
+    "300-450 دك",
+    "شهري",
+    "bedrooms",
+    "ق١٠",
+    "\u0000",
+    "\ud800",
+    "💡",
+    ",",
+    "‏",
+  ];
+  let seed = 19;
+  for (let n = 0; n < 1000; n++) {
+    const raw = Array.from({ length: 8 }, () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return parts[seed % parts.length];
+    }).join(" ");
+    const f = analyzeImportMessage(raw);
+    assert.ok(!f.warnings.includes("analysis"), raw);
+    assert.ok(Object.values(f.details).every((v) => v !== "NaN"));
+  }
+});
 test("Arabic explicit counts, area, zero, services and unknowns", () => {
   const f = analyzeImportMessage(offer);
   assert.equal(f.intent, "offered");
@@ -411,32 +503,89 @@ test("cross-window account lock covers the whole inbox read/modify/write", async
   assert.equal((await a.read()).length, 2);
   assert.equal(locks, 2);
 });
-import { buildStudioProperty, buildStudioRequirement, normalizeImportedStudioValues, validateStudioForm } from '../services/studioFormModel';
-test('imported offered/wanted studios validate, save and reopen without opposite-mode hidden fields', async () => {
- const { WebStore } = await import('../services/persistence');
- const storage=memory(); const locks={request:async(_name:string,_options:unknown,work:()=>Promise<unknown>)=>work()};
- const store=new WebStore(storage,locks as never);await store.init();
- await store.savePerson({id:'studio-client',name:'Test client',displayPhone:'50000000',normalizedPhone:'50000000',classifications:['seeker'],notes:''});
- for(const mode of ['offered','wanted'] as const){
-  const text=mode==='wanted'?'مطلوب استوديو للإيجار في السالمية، بحد أقصى ٤٥٠ دينار شهرياً، غرفة واحدة وحمام واحد':'استوديو للإيجار في السالمية ٤٠٠ دينار شهري';
-  const e=entry('studio-'+mode,text),facts=analyzeImportMessage(text);
-  assert.equal(facts.intent,mode);
-  await prepareImportedForm(storage,e,facts,mode==='wanted'?'studio-client':undefined,randomUUID);
-  const identity=importedSessionIdentity(`studio:new:${mode}:rent:${mode==='wanted'?'studio-client':''}:`,e.id);
-  const session=createFormSession(storage,identity);const draft=await session.read<any>();
-  assert.equal(validateStudioForm(draft.values).ok,true,JSON.stringify(validateStudioForm(draft.values).errors));
-  // Simulate an older autosaved import with contamination, retaining deliberate visible edits.
-  const dirty={...draft.values,price:mode==='offered'?'410':'450',budgetMaximum:mode==='wanted'?'460':'400',locationAreaId:'salmiya',preferredAreaIds:['salmiya'],description:'Edited description'};
-  await session.write({...draft,values:dirty});
-  const restored=normalizeImportedStudioValues((await session.read<any>()).values);
-  assert.equal(validateStudioForm(restored).ok,true);
-  assert.equal(restored.description,'Edited description');
-  if(mode==='offered')await store.saveProperty(buildStudioProperty(restored,draft.propertyId,draft.offerId));
-  else await store.saveRequirement(buildStudioRequirement(restored,draft.requirementId,'studio-client'));
- }
- const reopened=new WebStore(storage,locks as never);await reopened.init();
- const offer=(await reopened.getProperties())[0].activeOffer;
- assert.equal(offer.transaction,'rent');
- assert.equal(offer.transaction==='rent'?offer.rentalPrice?.amount:undefined,410);
- assert.equal((await reopened.getRequirements())[0].budget.maximum,460);
+import {
+  buildStudioProperty,
+  buildStudioRequirement,
+  normalizeImportedStudioValues,
+  validateStudioForm,
+} from "../services/studioFormModel";
+test("imported offered/wanted studios validate, save and reopen without opposite-mode hidden fields", async () => {
+  const { WebStore } = await import("../services/persistence");
+  const storage = memory();
+  const locks = {
+    request: async (
+      _name: string,
+      _options: unknown,
+      work: () => Promise<unknown>,
+    ) => work(),
+  };
+  const store = new WebStore(storage, locks as never);
+  await store.init();
+  await store.savePerson({
+    id: "studio-client",
+    name: "Test client",
+    displayPhone: "50000000",
+    normalizedPhone: "50000000",
+    classifications: ["seeker"],
+    notes: "",
+  });
+  for (const mode of ["offered", "wanted"] as const) {
+    const text =
+      mode === "wanted"
+        ? "مطلوب استوديو للإيجار في السالمية، بحد أقصى ٤٥٠ دينار شهرياً، غرفة واحدة وحمام واحد"
+        : "استوديو للإيجار في السالمية ٤٠٠ دينار شهري";
+    const e = entry("studio-" + mode, text),
+      facts = analyzeImportMessage(text);
+    assert.equal(facts.intent, mode);
+    await prepareImportedForm(
+      storage,
+      e,
+      facts,
+      mode === "wanted" ? "studio-client" : undefined,
+      randomUUID,
+    );
+    const identity = importedSessionIdentity(
+      `studio:new:${mode}:rent:${mode === "wanted" ? "studio-client" : ""}:`,
+      e.id,
+    );
+    const session = createFormSession(storage, identity);
+    const draft = await session.read<any>();
+    assert.equal(
+      validateStudioForm(draft.values).ok,
+      true,
+      JSON.stringify(validateStudioForm(draft.values).errors),
+    );
+    // Simulate an older autosaved import with contamination, retaining deliberate visible edits.
+    const dirty = {
+      ...draft.values,
+      price: mode === "offered" ? "410" : "450",
+      budgetMaximum: mode === "wanted" ? "460" : "400",
+      locationAreaId: "salmiya",
+      preferredAreaIds: ["salmiya"],
+      description: "Edited description",
+    };
+    await session.write({ ...draft, values: dirty });
+    const restored = normalizeImportedStudioValues(
+      (await session.read<any>()).values,
+    );
+    assert.equal(validateStudioForm(restored).ok, true);
+    assert.equal(restored.description, "Edited description");
+    if (mode === "offered")
+      await store.saveProperty(
+        buildStudioProperty(restored, draft.propertyId, draft.offerId),
+      );
+    else
+      await store.saveRequirement(
+        buildStudioRequirement(restored, draft.requirementId, "studio-client"),
+      );
+  }
+  const reopened = new WebStore(storage, locks as never);
+  await reopened.init();
+  const offer = (await reopened.getProperties())[0].activeOffer;
+  assert.equal(offer.transaction, "rent");
+  assert.equal(
+    offer.transaction === "rent" ? offer.rentalPrice?.amount : undefined,
+    410,
+  );
+  assert.equal((await reopened.getRequirements())[0].budget.maximum, 460);
 });

@@ -232,8 +232,8 @@ function RealAccountSection() {
       />
       <Note>
         {L(
-          "حذف الحساب نهائيًا غير متاح في هذه المرحلة التجريبية.",
-          "Permanent account deletion is not available in this trial checkpoint.",
+          "بياناتك ومرفقات العقارات تُزامن تلقائيًا إلى مساحة خاصة بحسابك، وليست منشورة للدائرة. حذف سجل لا يمسح نسخ الاستعادة السابقة. حذف الحساب نهائيًا غير متاح في هذه المرحلة التجريبية.",
+          "Your data and property attachments sync automatically to private account storage, not to the circle. Deleting a record does not erase previous recovery revisions. Permanent account deletion is not available in this pilot.",
         )}
       </Note>
       <Confirm
@@ -302,8 +302,8 @@ function GuestAccountSection() {
       />
       <Note>
         {L(
-          "بعد التحقق من Google، تختار نقل بيانات الضيف إلى هذا الحساب أو البدء دون نقل. لن نرسل بيانات العقارات والميديا إلى السحابة تلقائيًا.",
-          "After Google verification, choose whether to bring guest data into this account or continue without importing. Properties and media are not automatically uploaded to the cloud.",
+          "بعد التحقق من Google، تختار نقل بيانات الضيف إلى هذا الحساب أو البدء دون نقل. بيانات الحساب المسجل ومرفقات العقارات تُزامن تلقائيًا إلى مساحة سحابية خاصة بحسابك، ولا تُنشر للدائرة دون اختيارك. حذف السجل لا يمسح نسخ الاستعادة السابقة؛ حذف الحساب نهائيًا غير متاح في النسخة التجريبية.",
+          "After Google verification, choose whether to bring guest data into this account or continue without importing. Signed-in account data and property attachments sync automatically to private account storage; circle publication requires your choice. Deleting a record does not erase previous recovery revisions. Account deletion is not available in this pilot.",
         )}
       </Note>
       {error ? <Body>{error}</Body> : null}

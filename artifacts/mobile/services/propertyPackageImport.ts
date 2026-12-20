@@ -146,7 +146,9 @@ async function boundedRead(
   meta: { size: number; crc: number },
 ): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
-    const chunks: Uint8Array[] = [];
+    // Directory validation already bounded this size. Fill one buffer instead of
+    // retaining all decompressed chunks and allocating a second full copy at end.
+    const output = new Uint8Array(meta.size);
     let length = 0,
       crc = 0xffffffff,
       done = false;
@@ -168,7 +170,7 @@ async function boundedRead(
         }
         for (const byte of chunk)
           crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
-        chunks.push(chunk);
+        output.set(chunk, length - chunk.length);
       })
       .on("error", reject)
       .on("end", () => {
@@ -176,12 +178,6 @@ async function boundedRead(
         if (length !== meta.size || (crc ^ 0xffffffff) >>> 0 !== meta.crc) {
           reject(Error("PROPERTY_PACKAGE_INVALID"));
           return;
-        }
-        const output = new Uint8Array(length);
-        let at = 0;
-        for (const chunk of chunks) {
-          output.set(chunk, at);
-          at += chunk.length;
         }
         resolve(output);
       })

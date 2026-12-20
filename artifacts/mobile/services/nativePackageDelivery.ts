@@ -26,10 +26,13 @@ export async function importReceivedPackage(
           new Uint8Array(
             await Crypto.digest(
               Crypto.CryptoDigestAlgorithm.SHA256,
-              bytes.buffer.slice(
-                bytes.byteOffset,
-                bytes.byteOffset + bytes.byteLength,
-              ) as ArrayBuffer,
+              bytes.byteOffset === 0 &&
+                bytes.byteLength === bytes.buffer.byteLength
+                ? (bytes.buffer as ArrayBuffer)
+                : (bytes.buffer.slice(
+                    bytes.byteOffset,
+                    bytes.byteOffset + bytes.byteLength,
+                  ) as ArrayBuffer),
             ),
           ),
           (b) => b.toString(16).padStart(2, "0"),

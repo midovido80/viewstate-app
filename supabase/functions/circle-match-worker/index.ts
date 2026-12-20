@@ -1,4 +1,5 @@
 import { matchCircleSnapshot, type CircleSnapshot } from "./engine.ts";
+import { cleanOrphanCovers } from "./coverCleanup.ts";
 
 type PushKind =
   "match" | "cooperation" | "invite" | "listing" | "test" | "app_update";
@@ -245,9 +246,13 @@ Deno.serve(async (request) => {
       );
       errors += batch.filter((outcome) => outcome.status === "rejected").length;
     }
+    // Cleanup failure must never block matching or push delivery. The durable queue retries.
+    let coversRemoved = 0;
+    try { coversRemoved = await cleanOrphanCovers(rpc, url, key); } catch { /* optional maintenance */ }
     return Response.json(
       {
         evaluated,
+        coversRemoved,
         accepted,
         deliveredToProvider,
         failed,

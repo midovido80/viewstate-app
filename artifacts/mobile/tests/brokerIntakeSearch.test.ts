@@ -7,6 +7,7 @@ import {
   parseNativeDelivery,
 } from "../services/importInbox";
 import { receiveImportDelivery } from "../services/receiveImportDelivery";
+import { drainIncomingDeliveries } from "../services/drainIncomingDeliveries";
 import { searchGlobalData } from "../services/globalSearch";
 import {
   filterProperty,
@@ -22,6 +23,67 @@ const memory = () => {
     },
   };
 };
+test("failed ZIP staging does not block later text receipt; retry does not lose saved text", async () => {
+  const storage = memory();
+  const acknowledged: string[] = [];
+  const fileStore = {
+    copyToProperty: async () => "file:///owned",
+    delete: async () => {},
+  };
+  const receipts = [
+    parseNativeDelivery({
+      id: "bad-zip",
+      text: "",
+      files: [
+        {
+          uri: "file:///native/property.zip",
+          name: "property.zip",
+          mimeType: "application/zip",
+        },
+      ],
+    }),
+    parseNativeDelivery({
+      id: "next-text",
+      text: "شقة للايجار 400 شهري",
+      files: [],
+    }),
+  ];
+  const failures = await drainIncomingDeliveries(
+    receipts,
+    async (delivery) => {
+      const result = await receiveImportDelivery(storage, fileStore, delivery, {
+        stage: async () => {
+          throw Error("TEMPORARY_STORAGE_FAILURE");
+        },
+        importPackage: async () => {
+          throw Error("UNEXPECTED");
+        },
+      });
+      if (result.complete) acknowledged.push(delivery.id);
+    },
+    () => true,
+  );
+  assert.equal(failures, 1);
+  assert.deepEqual(acknowledged, ["next-text"]);
+  assert.equal(
+    (await createImportInbox(storage).read())[0].text,
+    receipts[1].text,
+  );
+});
+test("receipt draining stops on account scope change", async () => {
+  let active = true;
+  const seen: number[] = [];
+  await drainIncomingDeliveries(
+    [1, 2],
+    async (id) => {
+      seen.push(id);
+      active = false;
+      throw Error("SCOPE_CLOSED");
+    },
+    () => active,
+  );
+  assert.deepEqual(seen, [1]);
+});
 const property: Property = {
   core: {
     id: "one",
