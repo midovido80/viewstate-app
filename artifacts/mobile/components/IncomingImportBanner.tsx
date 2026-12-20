@@ -1,5 +1,6 @@
 import { importReceivedPackage } from "@/services/nativePackageDelivery";
 import { receiveImportDelivery } from "@/services/receiveImportDelivery";
+import { drainIncomingDeliveries } from "@/services/drainIncomingDeliveries";
 import { Text } from "@/components/AppText";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Feather } from "@expo/vector-icons";
@@ -82,73 +83,72 @@ export function IncomingImportBanner() {
   const receive = useCallback(
     async function receivePending(): Promise<void> {
       if (!incomingImportNative) return;
+      const receiver = incomingImportNative;
       if (running.current) {
         drain.current = true;
         return;
       }
-      let nativeRead = false;
       running.current = true;
       try {
-        const deliveries = await incomingImportNative.pending(
+        const deliveries = await receiver.pending(
           media.access?.cacheDirectory ?? "legacy",
         );
-        nativeRead = true;
-        for (const raw of deliveries) {
-          if (!active.current) return;
-          const delivery = parseNativeDelivery(JSON.parse(raw));
-          if (await inbox.isCancelled(delivery.id)) {
-            await incomingImportNative.acknowledge(delivery.id);
-            continue;
-          }
-          const existing = (await inbox.read()).find(
-            (e) => e.id === delivery.id,
-          );
-          const result = await receiveImportDelivery(
-            storage,
-            media.createExpoFileStore(FileSystem),
-            delivery,
-            incomingImportNative.stageToOwner
-              ? {
-                  stage: (uri: string) =>
-                    incomingImportNative!.stageToOwner!(
-                      delivery.id,
-                      owner,
-                      uri,
-                    ),
-                  importPackage: (uri: string) =>
-                    importReceivedPackage(
-                      storage,
-                      media.access,
-                      media.createExpoFileStore(FileSystem),
-                      uri,
-                    ),
-                }
-              : undefined,
-          );
-          if (result.complete)
-            await incomingImportNative.acknowledge(delivery.id);
-          if (
-            !result.ignored &&
-            !existing &&
-            active.current &&
-            !routed.current.has(delivery.id) &&
-            ["/", "/properties"].includes(pathRef.current)
-          ) {
-            routed.current.add(delivery.id);
-            router.push(
-              `/intake-link/${result.targetId ?? delivery.id}` as never,
+        const failed = await drainIncomingDeliveries(
+          deliveries,
+          async (raw) => {
+            if (!active.current) return;
+            const delivery = parseNativeDelivery(JSON.parse(raw));
+            if (await inbox.isCancelled(delivery.id)) {
+              await receiver.acknowledge(delivery.id);
+              return;
+            }
+            const existing = (await inbox.read()).find(
+              (e) => e.id === delivery.id,
             );
-          }
-        }
+            const result = await receiveImportDelivery(
+              storage,
+              media.createExpoFileStore(FileSystem),
+              delivery,
+              receiver.stageToOwner
+                ? {
+                    stage: (uri: string) =>
+                      receiver.stageToOwner!(delivery.id, owner, uri),
+                    importPackage: (uri: string) =>
+                      importReceivedPackage(
+                        storage,
+                        media.access,
+                        media.createExpoFileStore(FileSystem),
+                        uri,
+                      ),
+                  }
+                : undefined,
+            );
+            if (result.complete) await receiver.acknowledge(delivery.id);
+            if (
+              !result.ignored &&
+              !existing &&
+              active.current &&
+              !routed.current.has(delivery.id) &&
+              ["/", "/properties"].includes(pathRef.current)
+            ) {
+              routed.current.add(delivery.id);
+              router.push(
+                `/intake-link/${result.targetId ?? delivery.id}` as never,
+              );
+            }
+          },
+          () => active.current,
+        );
         if (active.current) {
-          setError(false);
-          setCanDismiss(false);
+          setError(failed > 0);
+          // Hiding the error never discards the failed native receipt.
+          setCanDismiss(failed > 0);
         }
         await read();
       } catch {
         if (active.current) {
           setError(true);
-          setCanDismiss(!nativeRead);
+          setCanDismiss(true);
         }
       } finally {
         if (active.current) setProgress(null);
@@ -159,7 +159,7 @@ export function IncomingImportBanner() {
         }
       }
     },
-    [inbox, media, read],
+    [inbox, media, read, owner],
   );
   useEffect(() => {
     active.current = true;

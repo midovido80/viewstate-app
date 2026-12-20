@@ -109,8 +109,8 @@ export default function ImportLink() {
             {f.name} ·{" "}
             {f.error === "INVALID_PACKAGE"
               ? ar
-                ? "باقة ZIP تالفة أو غير مدعومة؛ أعد اختيار باقة سليمة."
-                : "Invalid or unsupported ZIP package. Choose a valid package."
+                ? "يدعم الاستيراد باقات ViewState بصيغة ZIP فقط. اختر باقة صادرة من التطبيق؛ أو الصق وصف العقار وشارك الصور والفيديو مباشرة."
+                : "ZIP import supports ViewState packages only. Choose a package exported by the app, or paste the property description and share photos and video directly."
               : f.error === "UNSUPPORTED_COMBINATION"
                 ? ar
                   ? "شارك باقة ZIP وحدها حتى لا تختلط بعقار آخر."

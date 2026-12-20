@@ -110,10 +110,11 @@ export function createWorkspaceSyncDevice(resources: UserResources, device: Devi
             `/storage/v1/object/authenticated/account-workspace-media/${resources.scope.userId}/${hash}`,
           );
           const body = await prior.arrayBuffer();
+          const expected = new Uint8Array(bytes);
           if (
             body.byteLength !== bytes.byteLength ||
             !new Uint8Array(body).every(
-              (x, i) => x === new Uint8Array(bytes)[i],
+              (x, i) => x === expected[i],
             )
           )
             throw new Error("SYNC_MEDIA_HASH_MISMATCH");

@@ -50,6 +50,14 @@ export const importWarningCopy: Record<string, [string, string]> = {
     "وردت أعداد أو مواصفات متعارضة؛ راجع الرسالة.",
     "Conflicting specifications; review the original message.",
   ],
+  analysis: [
+    "تعذر اقتراح الحقول تلقائيًا؛ النص محفوظ. راجع البيانات وأدخلها يدويًا.",
+    "Automatic suggestions could not be prepared. Your text is saved; review and enter the fields manually.",
+  ],
+  areaUnit: [
+    "وحدة المساحة غير مدعومة؛ راجع المساحة وأدخلها بالمتر المربع.",
+    "Unsupported area unit; review and enter the area in square metres.",
+  ],
   link: [
     "الرابط مرجع فقط؛ لم نجلب محتواه.",
     "Link retained as a reference; its content was not fetched.",
@@ -88,6 +96,14 @@ const token = (text: string, phrase: string) => {
 const N = "(\\d+(?:[,.٬٫]\\d+)*)";
 
 export function analyzeImportMessage(raw: string): ImportFacts {
+  try {
+    return analyzeMessage(raw);
+  } catch {
+    // Suggestions must never prevent reviewing the durable original message.
+    return { areaIds: [], details: {}, warnings: ["analysis"] };
+  }
+}
+function analyzeMessage(raw: string): ImportFacts {
   const text = normalizeImportText(raw),
     warnings: string[] = [];
   const wanted =
@@ -158,17 +174,37 @@ export function analyzeImportMessage(raw: string): ImportFacts {
             " ",
           )
         : text;
-    const all = values(
-      new RegExp(
-        `${N}\\s*(?:${names})(?![\\p{L}])|(?:${names})\\s*[:：]?\\s*${N}`,
-        "gu",
+    const first = [
+      ...countText.matchAll(
+        new RegExp(`${N}\\s*(?:${names})(?![\\p{L}])`, "gu"),
       ),
-      countText,
+    ].filter(
+      (m) =>
+        !/(?:غرف(?: نوم)?|غرفه|غرفة|حمامات|حمام|مواقف|موقف|الدور|الطابق|bedrooms?|bathrooms?|baths?|beds?|parking spaces?|floor number)\s*[:：]\s*$/u.test(
+          countText.slice(0, m.index),
+        ),
     );
-    // The second alternative's number is group 2.
+    const all = first.map((m) => numberValue(m[1]));
     const second = [
-      ...countText.matchAll(new RegExp(`(?:${names})\\s*[:：]?\\s*${N}`, "gu")),
-    ].map((m) => numberValue(m[1]));
+      ...countText.matchAll(
+        new RegExp(`(?:${names})(?![\\p{L}])\\s*[:：]?\\s*${N}`, "gu"),
+      ),
+    ]
+      .filter((m) => {
+        if (/[:：]/u.test(m[0])) return true;
+        const tail = countText.slice(m.index! + m[0].length);
+        // In "3 rooms 2 baths 400 monthly", 2 belongs to baths and 400 is money.
+        if (
+          /^\s*(?:غرف|غرفه|غرفة|حمام|موقف|ماستر|متر|د\s*\.?\s*ك|دينار|شهري|سنوي|يومي|bed|bath|parking|kwd|kd\b|monthly|yearly|daily|per\s|sqm|m2)/u.test(
+            tail,
+          )
+        )
+          return false;
+        return !first.some(
+          (p) => m.index! >= p.index! && m.index! < p.index! + p[0].length,
+        );
+      })
+      .map((m) => numberValue(m[1]));
     const nums = unique(
       [...all, ...second].filter(
         (n) => Number.isInteger(n) && n >= 0 && n <= 1000,
@@ -218,6 +254,8 @@ export function analyzeImportMessage(raw: string): ImportFacts {
   );
   if (area.length === 1 && area[0] > 0) facts.areaSquareMeters = area[0];
   else if (area.length > 1) warnings.push("numbers");
+  if (/قدم مربع|قدم|square feet|sq\.?\s*ft|\bsqft\b|ft²/u.test(text))
+    warnings.push("areaUnit");
   const blocks = values(
     new RegExp(
       `(?:قطعه|قطعة|block|(?<![\\p{L}\\p{N}])ق)\\s*[:：]?\\s*${N}`,
@@ -242,47 +280,75 @@ export function analyzeImportMessage(raw: string): ImportFacts {
   const charge =
     "(?:التامين|تامين|التأمين|تأمين|العموله|العمولة|عموله|عمولة|deposit|commission|brokerage|security deposit)";
   const currency = "(?:د\\s*\\.?\\s*ك|دينار|kwd|kd)";
+  const scale = "(?:الف|الاف|k)";
+  const amount = `${N}\\s*(${scale})?`;
+  const priceValue = (m: RegExpMatchArray, offset = 1) =>
+    numberValue(m[offset]) * (m[offset + 1] ? 1000 : 1);
+  const cadence =
+    "(?:شهري|بالشهر|سنوي|بالسنه|يومي|باليوم|monthly|yearly|daily|per month|per year)";
   const priceText = text
     .replace(
-      new RegExp(`${charge}\\s*[:：]?\\s*${N}\\s*(?:${currency})?`, "gu"),
+      new RegExp(`${charge}\\s*[:：]?\\s*${amount}\\s*(?:${currency})?`, "gu"),
       " ",
     )
-    .replace(new RegExp(`${N}\\s*(?:${currency})?\\s*${charge}`, "gu"), " ");
-  const prices = unique([
-    ...values(
+    .replace(
+      new RegExp(`${amount}\\s*(?:${currency})?\\s*${charge}`, "gu"),
+      " ",
+    );
+  const prices = unique(
+    [
+      ...priceText.matchAll(
+        new RegExp(
+          `${amount}\\s*(?:${currency}\\s*)?${cadence}(?![\\p{L}])`,
+          "gu",
+        ),
+      ),
+      ...priceText.matchAll(
+        new RegExp(`${amount}\\s*${currency}(?![\\p{L}])`, "gu"),
+      ),
+      ...priceText.matchAll(
+        new RegExp(
+          `(?:السعر|الايجار|الميزانيه|الميزانية|price|rent|budget)\\s*[:：]?\\s*${amount}`,
+          "gu",
+        ),
+      ),
+      ...priceText.matchAll(new RegExp(`${N}\\s*(${scale})(?![\\p{L}])`, "gu")),
+    ].map((m) => priceValue(m)),
+  ).filter((n) => n > 0 && Number.isFinite(n));
+  const alternatives = [
+    ...priceText.matchAll(
       new RegExp(
-        `${N}\\s*(?:${currency}\\s*)?(?:شهري|بالشهر|سنوي|بالسنه|يومي|باليوم|monthly|yearly|daily|per month|per year)(?![\\p{L}])`,
+        `${amount}\\s*(?:${currency})?\\s*(?:او|or)\\s*${amount}\\s*(?:${currency}|${cadence})(?![\\p{L}])`,
         "gu",
       ),
-      priceText,
     ),
-    ...values(
-      new RegExp(`${N}\\s*(?:د\\s*\\.?\\s*ك|دينار|kwd|kd)(?![\\p{L}])`, "gu"),
-      priceText,
-    ),
-    ...values(
+  ];
+  const range =
+    priceText.match(
       new RegExp(
-        `(?:السعر|الايجار|الميزانيه|الميزانية|price|rent|budget)\\s*[:：]?\\s*${N}`,
-        "gu",
+        `(?:من|between|budget|الميزانيه|الميزانية)\\s*[:：]?\\s*${amount}\\s*(?:${currency})?\\s*(?:الي|الى|to|and|[-–])\\s*${amount}`,
+        "u",
       ),
-      priceText,
-    ),
-  ]).filter((n) => n > 0);
-  const range = priceText.match(
-    new RegExp(
-      `(?:من|between|budget|الميزانيه|الميزانية)\\s*[:：]?\\s*${N}\\s*(?:دينار|د\\.?\\s*ك|kwd|kd)?\\s*(?:الي|الى|to|and|[-–])\\s*${N}`,
-      "u",
-    ),
-  );
+    ) ??
+    priceText.match(
+      new RegExp(
+        `${amount}\\s*(?:${currency})?\\s*[-–]\\s*${amount}\\s*(?:${currency}|${cadence})(?![\\p{L}])`,
+        "u",
+      ),
+    );
   if (foreign) warnings.push("currency");
+  else if (alternatives.length || periods.length > 1) warnings.push("price");
   else if (
     wanted &&
     range &&
-    numberValue(range[1]) > 0 &&
-    numberValue(range[2]) >= numberValue(range[1])
+    priceValue(range) > 0 &&
+    priceValue(range, 3) >= priceValue(range) &&
+    prices.every((p) => [priceValue(range), priceValue(range, 3)].includes(p))
   ) {
-    facts.minimum = numberValue(range[1]);
-    facts.price = numberValue(range[2]);
+    facts.minimum = priceValue(range);
+    facts.price = priceValue(range, 3);
+  } else if (range) {
+    warnings.push("price");
   } else if (prices.length === 1) facts.price = prices[0];
   else if (
     prices.length === 2 &&

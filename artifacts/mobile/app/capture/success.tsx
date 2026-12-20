@@ -111,8 +111,8 @@ export default function SuccessScreen() {
         ]}
       >
         {language === "ar"
-          ? "اتحفظ عندك فقط — لم يُنشر في دائرة الثقة. تقدر تشاركه الآن أو تدعو زميلًا لاحقًا بدون إعادة إدخاله."
-          : "Saved to your account only — not published to Trust Circles. Share now or invite a colleague later without entering it again."}
+          ? "اتحفظ عندك فقط — لم يُنشر في دائرة الثقة. الحساب المسجل يزامن البيانات والمرفقات إلى مساحة سحابية خاصة؛ الضيف يحفظها على الجهاز. تقدر تشاركه الآن أو تدعو زميلًا لاحقًا بدون إعادة إدخاله."
+          : "Saved to your account only — not published to Trust Circles. Signed-in accounts sync data and attachments to private cloud storage; guests save on this device. Share now or invite a colleague later without entering it again."}
       </Text>
       {savedProperty && (
         <Button
