@@ -18,7 +18,7 @@ import {
   prioritizeHighlightedProperty,
 } from '../services/propertyDetailPresentation.ts';
 import { reorderAttachments, resolveWebAttachmentImageSources, setAttachmentCover } from '../services/attachmentOperations.ts';
-import { adjacentPhotoId, photoIndex } from '../services/photoGallery';
+import { adjacentPhotoId, photoIndex, photoPageIndex } from '../services/photoGallery';
 import { getPropertyMapsWebHref } from '../services/mapsLink.ts';
 import { openStudioWebMapsLocation } from '../services/studioWebActions.ts';
 import {
@@ -359,6 +359,18 @@ test('photo selection survives mixed attachments, cover changes and reordered ID
   assert.equal(photoIndex([...photos].reverse(),'bathroom'),1);
   assert.equal(photoIndex(photos,'video'),-1);
   assert.equal(photoIndex([],null),-1);
+});
+test('measured photo pages retain the same identity at boundaries and resized widths', () => {
+  const photos = [{id:'one'},{id:'two'},{id:'three'},{id:'four'}];
+  for (const width of [320, 390, 760, 1241]) {
+    for (const sign of [-1,1]) {
+      const index = photoPageIndex(sign*width*3,width,photos.length);
+      assert.equal(photos[index].id,'four');
+      assert.equal(photoPageIndex(sign*width*9,width,photos.length),3);
+    }
+  }
+  assert.equal(photoPageIndex(NaN,390,4),0);
+  assert.equal(photoPageIndex(390,0,4),0);
 });
 
 test('Property location display projects only saved public location fields in detail order', () => {
