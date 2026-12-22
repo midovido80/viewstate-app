@@ -37,7 +37,10 @@ import {
   PHONE_COUNTRIES,
   PhoneCountryCode,
 } from "@/services/phoneEntry";
-import { personWithSamePhoneAndOtherName } from "@/services/recordDuplicates";
+import {
+  personWithSamePhoneAndOtherName,
+  saveConfirmedPhoneIdentity,
+} from "@/services/recordDuplicates";
 import { useRecordChoice } from "@/hooks/useRecordChoice";
 import { generateDomainId } from "@/services/identity";
 import { linkRequirementToSeeker } from "@/services/requirementOwnership";
@@ -238,6 +241,7 @@ export default function NewPersonScreen() {
         classifications,
       };
       const candidate = createPerson(input);
+      let saveConfirmed;
       const samePhone = personWithSamePhoneAndOtherName(
         candidate,
         await store.getPeople(),
@@ -272,14 +276,13 @@ export default function NewPersonScreen() {
           ],
         });
         if (!choice || !activeRoute.current) return;
-        if (
-          choice === "rename" &&
-          !(await store.updatePerson(samePhone, {
-            ...samePhone,
-            name: candidate.name,
-          }))
-        )
-          throw new Error("PERSON_UPDATE_CONFLICT");
+        saveConfirmed = (person: typeof candidate) =>
+          saveConfirmedPhoneIdentity(
+            store,
+            samePhone,
+            person,
+            choice === "rename",
+          );
       }
       const resolved = params.quickImportId
         ? await completeQuickPerson(
@@ -287,8 +290,11 @@ export default function NewPersonScreen() {
             params.quickImportId,
             { name, phone, phoneCountry, notes, classifications },
             store,
+            saveConfirmed,
           )
-        : await store.savePerson(candidate);
+        : await (saveConfirmed
+            ? saveConfirmed(candidate)
+            : store.savePerson(candidate));
       committed.current = true;
       await persistPerson();
       if (!activeRoute.current) return;

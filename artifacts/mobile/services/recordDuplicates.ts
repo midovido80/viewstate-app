@@ -1,5 +1,20 @@
 import type { Property } from "@workspace/property-domain";
-import type { Person } from "./people";
+import { enrichPersonIdentity, type Person, type PersonStore } from "./people";
+
+export async function saveConfirmedPhoneIdentity(
+  store: Pick<PersonStore, "updatePerson">,
+  expected: Person,
+  candidate: Person,
+  rename: boolean,
+): Promise<Person> {
+  const replacement = {
+    ...enrichPersonIdentity(expected, candidate),
+    name: rename ? candidate.name : expected.name,
+  };
+  if (!(await store.updatePerson(expected, replacement)))
+    throw new Error("PERSON_UPDATE_CONFLICT");
+  return replacement;
+}
 
 const priceOf = (property: Property) =>
   property.activeOffer.transaction === "rent"

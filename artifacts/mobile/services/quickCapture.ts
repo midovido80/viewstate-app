@@ -6,7 +6,7 @@ import {
 import { assertImportNotCancelled } from "./importCancellationState";
 import { withActiveImport } from "./importLifecycle";
 import { createFormSession, type FormSessionStorage } from "./formSession";
-import { createPerson, type PersonStore } from "./people";
+import { createPerson, type Person, type PersonStore } from "./people";
 import { normalizePhoneForCountry } from "./phoneEntry";
 import {
   validQuickPerson,
@@ -108,6 +108,7 @@ export async function completeQuickPerson(
   id: string,
   input: QuickPersonValues,
   store: Pick<PersonStore, "savePerson" | "getPerson" | "getPeople">,
+  saveConfirmed?: (candidate: Person) => Promise<Person>,
 ) {
   return withActiveImport(storage, id, async () => {
     const inbox = createImportInbox(storage);
@@ -133,7 +134,8 @@ export async function completeQuickPerson(
       entry = { ...entry, personSave: candidate };
       await inbox.update(entry);
     }
-    if (!result) result = await store.savePerson(entry.personSave!);
+    if (saveConfirmed) result = await saveConfirmed(entry.personSave!);
+    else if (!result) result = await store.savePerson(entry.personSave!);
     if (!(await store.getPerson(result.id)))
       throw Error("QUICK_PERSON_SAVE_UNCONFIRMED");
     await inbox.update({
