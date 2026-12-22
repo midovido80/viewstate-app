@@ -89,6 +89,7 @@ import {
   retryRequirementReadback,
   verifyUncertainRequirementWrite,
 } from '@/services/requirementSaveOutcome';
+import { useSimilarPropertyCheck } from '@/hooks/useSimilarPropertyCheck';
 import { localizedRequirementIssue } from '@/services/requirementIssueMessage';
 import {
   createExpoFileStore,
@@ -221,6 +222,7 @@ function StudioCaptureForm() {
   const [peopleLoading, setPeopleLoading] = useState(true);
   const [selectedPersonId, setSelectedPersonId] = useState(seekerParam ?? '');
   const [loading, setLoading] = useState(editing);
+  const { confirmSave, dialog: similarPropertyDialog } = useSimilarPropertyCheck();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<ReadonlyMap<string, StudioFormError>>(new Map());
@@ -782,6 +784,8 @@ function StudioCaptureForm() {
             ? { attachments: attachments.map(propertyAttachmentMetadata) }
             : { attachments: undefined }),
         };
+        // Import review already asks about similar records before this form.
+        if (!editing && !firstParam(params.importId) && !(await confirmSave(candidate))) return;
         let outcome: StudioPropertySaveResult;
         if (linkPersonId && !editing) {
           const sourceSave = await saveStudioPropertyFromPersonSource({
@@ -1713,6 +1717,7 @@ function StudioCaptureForm() {
             disabled={saving || !!propertyRecovery || !!committedRequirement.current || !!savedProperty || !!savedRequirement} testID="studio-save" />}
         </>
       )}
+      {similarPropertyDialog}
     </View>
   );
 }

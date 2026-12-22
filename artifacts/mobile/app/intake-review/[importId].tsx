@@ -1416,8 +1416,15 @@ function ImportReview({ initial }: { initial: ImportEntry }) {
                 </Text>
                 <Text style={labelStyle}>
                   {copy('السعر / الميزانية: ', 'Price / budget: ')}
-                  {facts.price ??
-                    copy('يحتاج استكمال', 'Complete in form')}{' '}
+                  {facts.intent === 'wanted' &&
+                  facts.minimum !== undefined &&
+                  facts.price !== undefined
+                    ? copy(
+                        `من ${facts.minimum.toLocaleString('en-US')} إلى ${facts.price.toLocaleString('en-US')}`,
+                        `${facts.minimum.toLocaleString('en-US')} to ${facts.price.toLocaleString('en-US')}`,
+                      )
+                    : (facts.price?.toLocaleString('en-US') ??
+                      copy('يحتاج استكمال', 'Complete in form'))}{' '}
                   {copy('د.ك', 'KWD')}{' '}
                   {facts.period === 'monthly'
                     ? copy('شهري', 'Monthly')

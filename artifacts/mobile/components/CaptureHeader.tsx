@@ -14,7 +14,11 @@ import { useState } from "react";
 import { View, TouchableOpacity, StyleSheet, Alert, Modal } from "react-native";
 import { useScreenInsets } from "@/hooks/useScreenInsets";
 import { Feather } from "@expo/vector-icons";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import {
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+} from "expo-router";
 import { useColors } from "@/hooks/useColors";
 import { useI18n } from "@/contexts/I18nContext";
 import { useCapture } from "@/contexts/CaptureContext";
@@ -63,8 +67,8 @@ export function CaptureHeader({
     persist: persistCurrentCapture,
     fallback: "/",
   });
+  const navigation = useNavigation();
   const [cancelVisible, setCancelVisible] = useState(false);
-  const [homeExit, setHomeExit] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const currentStep = step;
   const showProgress = currentStep !== undefined;
@@ -81,7 +85,6 @@ export function CaptureHeader({
   const showBack = Boolean(onBack || title || (currentStep && currentStep > 1));
 
   const handleCancel = () => {
-    setHomeExit(false);
     if (onCancel) {
       onCancel();
       return;
@@ -95,11 +98,17 @@ export function CaptureHeader({
     else safeBack();
   };
 
+  /** Leaves the whole capture stack; dismissAll would only return to its first step. */
+  const leaveCapture = () => {
+    const parent = navigation.getParent();
+    if (parent?.canGoBack()) parent.goBack();
+    else navigateHome(router);
+  };
+
   const handleKeepDraftAndExit = () => {
     safeExit(() => {
       setCancelVisible(false);
-      router.dismissAll();
-      if (homeExit) router.replace("/" as never);
+      leaveCapture();
     });
   };
 
@@ -110,8 +119,7 @@ export function CaptureHeader({
     try {
       await resetDraft();
       setCancelVisible(false);
-      router.dismissAll();
-      if (homeExit) router.replace("/" as never);
+      safeExit(leaveCapture);
     } catch (error) {
       console.error("Failed to discard draft:", error);
       Alert.alert(t("errors.draft_read_title"), t("errors.draft_reset"));

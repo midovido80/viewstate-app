@@ -37,6 +37,8 @@ import {
   PHONE_COUNTRIES,
   PhoneCountryCode,
 } from "@/services/phoneEntry";
+import { personWithSamePhoneAndOtherName } from "@/services/recordDuplicates";
+import { useRecordChoice } from "@/hooks/useRecordChoice";
 import { generateDomainId } from "@/services/identity";
 import { linkRequirementToSeeker } from "@/services/requirementOwnership";
 import {
@@ -88,6 +90,9 @@ export default function NewPersonScreen() {
       : "choose",
   );
   const [batchImportOpen, setBatchImportOpen] = useState(false);
+  const { ask, dialog: samePhoneDialog } = useRecordChoice<"keep" | "rename">(
+    "person-same-phone",
+  );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [quickReady, setQuickReady] = useState(!params.quickImportId);
@@ -232,6 +237,50 @@ export default function NewPersonScreen() {
         notes,
         classifications,
       };
+      const candidate = createPerson(input);
+      const samePhone = personWithSamePhoneAndOtherName(
+        candidate,
+        await store.getPeople(),
+      );
+      if (samePhone) {
+        const choice = await ask({
+          title:
+            language === "ar"
+              ? "هذا الرقم مسجل عندك"
+              : "This number is already saved",
+          message:
+            language === "ar"
+              ? `الرقم محفوظ باسم «${samePhone.name}»، وأنت كتبت «${candidate.name}». أي اسم نعتمد؟ الصفات المختارة تنضاف للسجل نفسه.`
+              : `The number belongs to “${samePhone.name}”, but you entered “${candidate.name}”. Which name should we keep? The selected roles are added to the same record.`,
+          cancelLabel:
+            language === "ar" ? "رجوع وتعديل الرقم" : "Go back and edit",
+          actions: [
+            {
+              key: "keep",
+              label:
+                language === "ar"
+                  ? `أبقِ «${samePhone.name}»`
+                  : `Keep “${samePhone.name}”`,
+            },
+            {
+              key: "rename",
+              label:
+                language === "ar"
+                  ? `غيّره إلى «${candidate.name}»`
+                  : `Change to “${candidate.name}”`,
+            },
+          ],
+        });
+        if (!choice || !activeRoute.current) return;
+        if (
+          choice === "rename" &&
+          !(await store.updatePerson(samePhone, {
+            ...samePhone,
+            name: candidate.name,
+          }))
+        )
+          throw new Error("PERSON_UPDATE_CONFLICT");
+      }
       const resolved = params.quickImportId
         ? await completeQuickPerson(
             storage,
@@ -239,7 +288,7 @@ export default function NewPersonScreen() {
             { name, phone, phoneCountry, notes, classifications },
             store,
           )
-        : await store.savePerson(createPerson(input));
+        : await store.savePerson(candidate);
       committed.current = true;
       await persistPerson();
       if (!activeRoute.current) return;
@@ -823,6 +872,7 @@ export default function NewPersonScreen() {
           </View>
         </View>
       </Modal>
+      {samePhoneDialog}
     </View>
   );
 }

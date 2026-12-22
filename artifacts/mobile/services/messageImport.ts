@@ -336,16 +336,31 @@ function analyzeMessage(raw: string): ImportFacts {
         "u",
       ),
     );
+  // "من 400 الى 550 الف" states the thousands once for both ends. A first number
+  // with its own scale or currency, or above the second, is not part of it.
+  const sharedScale =
+    range &&
+    !range[2] &&
+    range[4] &&
+    numberValue(range[1]) <= numberValue(range[3]) &&
+    !new RegExp(`${N}\\s*${currency}\\s*(?:الي|الى|to|and|[-–])`, "u").test(
+      range[0],
+    );
+  const rangeMinimum = range
+    ? priceValue(range) * (sharedScale ? 1000 : 1)
+    : 0;
   if (foreign) warnings.push("currency");
   else if (alternatives.length || periods.length > 1) warnings.push("price");
   else if (
     wanted &&
     range &&
-    priceValue(range) > 0 &&
-    priceValue(range, 3) >= priceValue(range) &&
+    rangeMinimum > 0 &&
+    priceValue(range, 3) >= rangeMinimum &&
+    // A hundredfold gap means one end was misread; ask instead of guessing.
+    priceValue(range, 3) < rangeMinimum * 100 &&
     prices.every((p) => [priceValue(range), priceValue(range, 3)].includes(p))
   ) {
-    facts.minimum = priceValue(range);
+    facts.minimum = rangeMinimum;
     facts.price = priceValue(range, 3);
   } else if (range) {
     warnings.push("price");
