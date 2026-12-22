@@ -6,7 +6,22 @@ export async function saveConfirmedPhoneIdentity(
   expected: Person,
   candidate: Person,
   rename: boolean,
+  confirmedCandidate: Person = candidate,
 ): Promise<Person> {
+  const signature = (person: Person) =>
+    JSON.stringify([
+      person.id,
+      person.normalizedPhone,
+      person.displayPhone,
+      person.name,
+      person.notes,
+      person.classifications,
+    ]);
+  if (
+    expected.normalizedPhone !== candidate.normalizedPhone ||
+    signature(candidate) !== signature(confirmedCandidate)
+  )
+    throw new Error("PERSON_CONFIRMATION_CHANGED");
   const replacement = {
     ...enrichPersonIdentity(expected, candidate),
     name: rename ? candidate.name : expected.name,

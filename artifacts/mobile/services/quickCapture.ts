@@ -103,6 +103,41 @@ export async function updateQuickPersonDraft(
     });
   });
 }
+
+function quickPersonSaveCandidate(
+  entry: ImportEntry,
+  input: QuickPersonValues,
+): Person {
+  if (!entry.personDraft) throw Error("QUICK_PERSON_DRAFT_UNAVAILABLE");
+  return (
+    entry.personSave ??
+    createPerson({
+      id: entry.personDraft.id,
+      name: input.name,
+      displayPhone: input.phone,
+      normalizedPhone: normalizePhoneForCountry(
+        input.phone,
+        input.phoneCountry,
+      ),
+      notes: input.notes,
+      classifications: input.classifications,
+    })
+  );
+}
+
+export async function readQuickPersonSaveCandidate(
+  storage: Storage,
+  id: string,
+  input: QuickPersonValues,
+): Promise<Person> {
+  return withActiveImport(storage, id, async () => {
+    const entry = (await createImportInbox(storage).read()).find(
+      (item) => item.id === id,
+    )!;
+    return quickPersonSaveCandidate(entry, input);
+  });
+}
+
 export async function completeQuickPerson(
   storage: Storage,
   id: string,
@@ -120,17 +155,7 @@ export async function completeQuickPerson(
       return result;
     }
     if (!entry.personSave) {
-      const candidate = createPerson({
-        id: entry.personDraft.id,
-        name: input.name,
-        displayPhone: input.phone,
-        normalizedPhone: normalizePhoneForCountry(
-          input.phone,
-          input.phoneCountry,
-        ),
-        notes: input.notes,
-        classifications: input.classifications,
-      });
+      const candidate = quickPersonSaveCandidate(entry, input);
       entry = { ...entry, personSave: candidate };
       await inbox.update(entry);
     }

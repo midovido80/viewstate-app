@@ -16,8 +16,394 @@ import ts from "typescript";
 import {
   capturePersonDraft,
   completeQuickPerson,
+  readQuickPersonSaveCandidate,
 } from "../services/quickCapture.ts";
 import { cancelImport } from "../services/importLifecycle.ts";
+import { createImportInbox } from "../services/importInbox.ts";
+import { IMPORT_INBOX_KEY } from "../services/importCancellationState.ts";
+
+async function personRetryFixture() {
+  const values = new Map<string, string>();
+  let failReceipt = false;
+  const storage = {
+    getItem: async (key: string) => values.get(key) ?? null,
+    setItem: async (key: string, value: string) => {
+      if (
+        failReceipt &&
+        key === IMPORT_INBOX_KEY &&
+        value.includes('"savedPersonId"')
+      ) {
+        failReceipt = false;
+        throw Error("RECEIPT_WRITE_FAILED");
+      }
+      values.set(key, value);
+    },
+    removeItem: async (key: string) => {
+      values.delete(key);
+    },
+  };
+  const store = new WebStore(storage, {
+    request: async <T>(
+      _name: string,
+      _options: unknown,
+      run: () => Promise<T>,
+    ) => run(),
+  });
+  await store.init();
+  const person = (id: string, phone: string) =>
+    createPerson({
+      id,
+      name: `Existing ${id}`,
+      displayPhone: phone,
+      normalizedPhone: `+965${phone}`,
+      classifications: ["owner"],
+      notes: "",
+    });
+  const a = person("A", "50000001");
+  const b = person("B", "50000002");
+  await store.savePerson(a);
+  await store.savePerson(b);
+  const input = {
+    name: "New name A",
+    phone: "50000001",
+    phoneCountry: "KW" as const,
+    classifications: ["seeker" as const],
+    notes: "Notes for A",
+  };
+  await capturePersonDraft(storage, "person-retry", input);
+  return {
+    storage,
+    store,
+    a,
+    b,
+    input,
+    failNextReceipt: () => {
+      failReceipt = true;
+    },
+  };
+}
+
+test("a pending quick-person save cannot apply its snapshot to a different phone", async () => {
+  const { storage, store, a, b, input } = await personRetryFixture();
+  await assert.rejects(
+    completeQuickPerson(storage, "person-retry", input, store, async () => {
+      throw Error("PERSON_WRITE_FAILED");
+    }),
+    /PERSON_WRITE_FAILED/,
+  );
+  const edited = { ...input, name: "New name B", phone: "50000002" };
+  await assert.rejects(
+    completeQuickPerson(storage, "person-retry", edited, store, (snapshot) =>
+      saveConfirmedPhoneIdentity(store, b, snapshot, true),
+    ),
+    /PERSON_CONFIRMATION_CHANGED/,
+  );
+  assert.deepEqual(await store.getPerson(b.id), b);
+  assert.deepEqual(await store.getPerson(a.id), a);
+  const entry = (await createImportInbox(storage).read())[0];
+  assert.equal(entry.savedPersonId, undefined);
+  assert.equal(entry.personSave?.normalizedPhone, a.normalizedPhone);
+});
+
+for (const change of ["phone", "name", "invalid edits"] as const) {
+  test(`quick-person retry confirms the original snapshot after ${change} change`, async () => {
+    const { storage, store, a, b, input } = await personRetryFixture();
+    const original = await readQuickPersonSaveCandidate(
+      storage,
+      "person-retry",
+      input,
+    );
+    assert.equal(
+      (await createImportInbox(storage).read())[0].personSave,
+      undefined,
+      "reviewing or cancelling a confirmation must not start a save",
+    );
+    await assert.rejects(
+      completeQuickPerson(storage, "person-retry", input, store, async () => {
+        throw Error("PERSON_WRITE_FAILED");
+      }),
+      /PERSON_WRITE_FAILED/,
+    );
+    const edited = {
+      ...input,
+      name: change === "invalid edits" ? "" : "Different name",
+      phone:
+        change === "phone"
+          ? "50000002"
+          : change === "invalid edits"
+            ? ""
+            : input.phone,
+    };
+    const candidate = await readQuickPersonSaveCandidate(
+      storage,
+      "person-retry",
+      edited,
+    );
+    assert.deepEqual(candidate, original);
+    const samePhone = personWithSamePhoneAndOtherName(
+      candidate,
+      await store.getPeople(),
+    );
+    assert.equal(samePhone?.id, a.id);
+    assert.equal(
+      candidate.name,
+      input.name,
+      "the confirmation must describe the frozen name",
+    );
+    const saved = await completeQuickPerson(
+      storage,
+      "person-retry",
+      edited,
+      store,
+      (snapshot) =>
+        saveConfirmedPhoneIdentity(
+          store,
+          samePhone!,
+          snapshot,
+          true,
+          candidate,
+        ),
+    );
+    assert.equal(saved.id, a.id);
+    assert.equal(saved.name, input.name);
+    assert.equal(saved.notes, input.notes);
+    assert.deepEqual(saved.classifications, ["owner", "seeker"]);
+    assert.deepEqual(await store.getPerson(b.id), b);
+    const entry = (await createImportInbox(storage).read())[0];
+    assert.equal(entry.savedPersonId, a.id);
+    assert.equal(entry.status, "transferred");
+    assert.equal((await store.getPeople()).length, 2);
+  });
+}
+
+test("a same-phone snapshot changed after confirmation cannot be written", async () => {
+  const { storage, store, a, input } = await personRetryFixture();
+  const confirmed = await readQuickPersonSaveCandidate(
+    storage,
+    "person-retry",
+    input,
+  );
+  const changed = {
+    ...confirmed,
+    name: "Unconfirmed name",
+    notes: "Unconfirmed notes",
+  };
+  await assert.rejects(
+    saveConfirmedPhoneIdentity(store, a, changed, true, confirmed),
+    /PERSON_CONFIRMATION_CHANGED/,
+  );
+  assert.deepEqual(await store.getPerson(a.id), a);
+});
+
+test("receipt-write recovery retains the original person after edited phone and name", async () => {
+  const { storage, store, a, b, input, failNextReceipt } =
+    await personRetryFixture();
+  const confirmed = await readQuickPersonSaveCandidate(
+    storage,
+    "person-retry",
+    input,
+  );
+  let writes = 0;
+  const update = store.updatePerson.bind(store);
+  store.updatePerson = async (expected, replacement) => {
+    writes++;
+    return update(expected, replacement);
+  };
+  failNextReceipt();
+  await assert.rejects(
+    completeQuickPerson(storage, "person-retry", input, store, (snapshot) =>
+      saveConfirmedPhoneIdentity(store, a, snapshot, true, confirmed),
+    ),
+    /RECEIPT_WRITE_FAILED/,
+  );
+  assert.equal((await store.getPerson(a.id))?.name, input.name);
+  const edited = { ...input, name: "New name B", phone: "50000002" };
+  const candidate = await readQuickPersonSaveCandidate(
+    storage,
+    "person-retry",
+    edited,
+  );
+  assert.deepEqual(candidate, confirmed);
+  assert.equal(
+    personWithSamePhoneAndOtherName(candidate, await store.getPeople()),
+    undefined,
+  );
+  const saved = await completeQuickPerson(
+    storage,
+    "person-retry",
+    edited,
+    store,
+  );
+  assert.equal(saved.id, a.id);
+  assert.deepEqual(await store.getPerson(b.id), b);
+  assert.equal(
+    (await createImportInbox(storage).read())[0].savedPersonId,
+    a.id,
+  );
+  assert.equal(
+    writes,
+    1,
+    "receipt recovery must not rename or merge another person",
+  );
+});
+
+test("cancelled quick-person drafts cannot prepare a save confirmation", async () => {
+  const { storage, store, input } = await personRetryFixture();
+  await cancelImport({ storage, store, importId: "person-retry" });
+  await assert.rejects(
+    readQuickPersonSaveCandidate(storage, "person-retry", input),
+    /IMPORT_CANCELLED/,
+  );
+});
+
+test("person form retry shows the frozen identity and returns to it after phone edits", async () => {
+  const { storage, store, a, b, input } = await personRetryFixture();
+  let fail = true;
+  const update = store.updatePerson.bind(store);
+  store.updatePerson = async (expected, replacement) => {
+    if (fail) {
+      fail = false;
+      throw Error("PERSON_WRITE_FAILED");
+    }
+    return update(expected, replacement);
+  };
+  const prompts: { message: string }[] = [];
+  const navigations: { pathname: string }[] = [];
+  let state: any[] = [];
+  let cursor = 0;
+  const element = (type: unknown, props: any) => ({ type, props });
+  const dependencies: Record<string, unknown> = {
+    react: {
+      useState: (initial: unknown) => {
+        const index = cursor++;
+        return [
+          state[index] ?? initial,
+          (value: unknown) => {
+            state[index] =
+              typeof value === "function" ? value(state[index]) : value;
+          },
+        ];
+      },
+      useRef: (current: unknown) => ({ current }),
+      useCallback: (fn: unknown) => fn,
+      useEffect: () => {},
+    },
+    "react/jsx-runtime": { jsx: element, jsxs: element, Fragment: "Fragment" },
+    "react-native": {
+      StyleSheet: { create: (value: unknown) => value, hairlineWidth: 1 },
+      View: "View",
+      Modal: "Modal",
+      TouchableOpacity: "TouchableOpacity",
+      Keyboard: { dismiss: () => {} },
+    },
+    "expo-router": {
+      useRouter: () => ({
+        replace: (route: { pathname: string }) => navigations.push(route),
+      }),
+      useLocalSearchParams: () => ({ quickImportId: "person-retry" }),
+      useFocusEffect: () => {},
+    },
+    "@/services/people": await import("../services/people.ts"),
+    "@/services/phoneEntry": await import("../services/phoneEntry.ts"),
+    "@/services/quickCapture": await import("../services/quickCapture.ts"),
+    "@/services/recordDuplicates":
+      await import("../services/recordDuplicates.ts"),
+    "@/hooks/useDraftBack": {
+      useLocalFormDraft: () => async () => true,
+      useDraftBack: () => ({ back: () => {}, exit: (fn: () => void) => fn() }),
+    },
+    "@/contexts/UserDataContext": { useUserData: () => ({ store, storage }) },
+    "@/contexts/I18nContext": {
+      useI18n: () => ({
+        language: "ar",
+        isRTL: true,
+        t: (key: string) => key,
+        fonts: {},
+      }),
+    },
+    "@/hooks/useScreenInsets": {
+      useScreenInsets: () => ({ top: 0, bottom: 0 }),
+    },
+    "@/hooks/useColors": { useColors: () => ({ primary: "#123" }) },
+    "@/hooks/useRecordChoice": {
+      useRecordChoice: () => ({
+        ask: async (prompt: { message: string }) => {
+          prompts.push(prompt);
+          return "rename";
+        },
+        dialog: null,
+      }),
+    },
+    "@/hooks/useImportAutosave": { useImportAutosave: () => {} },
+    "@/services/identity": { generateDomainId: () => "manual-id" },
+  };
+  const compiled = ts.transpileModule(
+    await readFile("app/person/new.tsx", "utf8"),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    },
+  ).outputText;
+  const module = { exports: {} as any };
+  new Function("require", "module", "exports", compiled)(
+    (id: string) =>
+      dependencies[id] ?? new Proxy({}, { get: (_target, key) => String(key) }),
+    module,
+    module.exports,
+  );
+  const findSave = (node: any): any => {
+    if (!node) return;
+    if (Array.isArray(node)) {
+      for (const child of node) {
+        const found = findSave(child);
+        if (found) return found;
+      }
+      return;
+    }
+    return node.props?.testID === "person-save"
+      ? node
+      : findSave(node.props?.children);
+  };
+  const render = (name: string, phone: string) => {
+    cursor = 0;
+    state = [
+      name,
+      phone,
+      "KW",
+      false,
+      input.notes,
+      ["seeker"],
+      "manual",
+      false,
+      "",
+      false,
+      true,
+      true,
+    ];
+    const button = findSave(module.exports.default());
+    assert.ok(button, "the person form exposes its save action");
+    return button;
+  };
+  await render(input.name, input.phone).props.onPress();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(navigations.length, 0);
+  assert.deepEqual(await store.getPerson(a.id), a);
+  await render("Edited name B", b.displayPhone).props.onPress();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(prompts.length, 2);
+  assert.ok(prompts[1].message.includes(a.name));
+  assert.ok(prompts[1].message.includes(input.name));
+  assert.ok(!prompts[1].message.includes("Edited name B"));
+  assert.ok(!prompts[1].message.includes(b.name));
+  assert.deepEqual(await store.getPerson(b.id), b);
+  assert.equal((await store.getPerson(a.id))?.name, input.name);
+  assert.deepEqual(
+    navigations.map((route) => route.pathname),
+    ["/person/A"],
+  );
+});
 
 test("manual duplicate dialog honors save, open, cancel and a distinct property", async () => {
   let choice: "open" | "save" | null = null;
@@ -168,6 +554,7 @@ test("quick person name confirmation stays inside cancellation and receipt recov
     id: "existing",
     name: "أم خالد",
     displayPhone: "66554433",
+    normalizedPhone: "+96566554433",
     classifications: ["owner"],
     notes: "",
   });

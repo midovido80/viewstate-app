@@ -46,6 +46,7 @@ import { generateDomainId } from "@/services/identity";
 import { linkRequirementToSeeker } from "@/services/requirementOwnership";
 import {
   completeQuickPerson,
+  readQuickPersonSaveCandidate,
   prepareQuickPersonSession,
   updateQuickPersonDraft,
 } from "@/services/quickCapture";
@@ -240,7 +241,14 @@ export default function NewPersonScreen() {
         notes,
         classifications,
       };
-      const candidate = createPerson(input);
+      const quickValues = { name, phone, phoneCountry, notes, classifications };
+      const candidate = params.quickImportId
+        ? await readQuickPersonSaveCandidate(
+            storage,
+            params.quickImportId,
+            quickValues,
+          )
+        : createPerson(input);
       let saveConfirmed;
       const samePhone = personWithSamePhoneAndOtherName(
         candidate,
@@ -282,13 +290,14 @@ export default function NewPersonScreen() {
             samePhone,
             person,
             choice === "rename",
+            candidate,
           );
       }
       const resolved = params.quickImportId
         ? await completeQuickPerson(
             storage,
             params.quickImportId,
-            { name, phone, phoneCountry, notes, classifications },
+            quickValues,
             store,
             saveConfirmed,
           )
@@ -342,13 +351,17 @@ export default function NewPersonScreen() {
     } catch (caught) {
       const code = caught instanceof Error ? caught.message : "";
       setError(
-        code.includes("NAME")
-          ? t("people.name_required")
-          : code.includes("PHONE")
-            ? t("people.phone_required")
-            : code.includes("CLASSIFICATION")
-              ? t("people.classification_required")
-              : t("people.save_failed"),
+        code === "PERSON_CONFIRMATION_CHANGED"
+          ? language === "ar"
+            ? "تغيّرت بيانات الحفظ أثناء المراجعة. أعد المحاولة لتأكيد النسخة الصحيحة."
+            : "The save data changed during review. Retry to confirm the current snapshot."
+          : code.includes("NAME")
+            ? t("people.name_required")
+            : code.includes("PHONE")
+              ? t("people.phone_required")
+              : code.includes("CLASSIFICATION")
+                ? t("people.classification_required")
+                : t("people.save_failed"),
       );
     } finally {
       saveFlight.current = false;
