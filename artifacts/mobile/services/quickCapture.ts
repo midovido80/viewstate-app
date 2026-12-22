@@ -6,7 +6,7 @@ import {
 import { assertImportNotCancelled } from "./importCancellationState";
 import { withActiveImport } from "./importLifecycle";
 import { createFormSession, type FormSessionStorage } from "./formSession";
-import { createPerson, type PersonStore } from "./people";
+import { createPerson, type Person, type PersonStore } from "./people";
 import { normalizePhoneForCountry } from "./phoneEntry";
 import {
   validQuickPerson,
@@ -103,11 +103,47 @@ export async function updateQuickPersonDraft(
     });
   });
 }
+
+function quickPersonSaveCandidate(
+  entry: ImportEntry,
+  input: QuickPersonValues,
+): Person {
+  if (!entry.personDraft) throw Error("QUICK_PERSON_DRAFT_UNAVAILABLE");
+  return (
+    entry.personSave ??
+    createPerson({
+      id: entry.personDraft.id,
+      name: input.name,
+      displayPhone: input.phone,
+      normalizedPhone: normalizePhoneForCountry(
+        input.phone,
+        input.phoneCountry,
+      ),
+      notes: input.notes,
+      classifications: input.classifications,
+    })
+  );
+}
+
+export async function readQuickPersonSaveCandidate(
+  storage: Storage,
+  id: string,
+  input: QuickPersonValues,
+): Promise<Person> {
+  return withActiveImport(storage, id, async () => {
+    const entry = (await createImportInbox(storage).read()).find(
+      (item) => item.id === id,
+    )!;
+    return quickPersonSaveCandidate(entry, input);
+  });
+}
+
 export async function completeQuickPerson(
   storage: Storage,
   id: string,
   input: QuickPersonValues,
   store: Pick<PersonStore, "savePerson" | "getPerson" | "getPeople">,
+  saveConfirmed?: (candidate: Person) => Promise<Person>,
 ) {
   return withActiveImport(storage, id, async () => {
     const inbox = createImportInbox(storage);
@@ -119,21 +155,12 @@ export async function completeQuickPerson(
       return result;
     }
     if (!entry.personSave) {
-      const candidate = createPerson({
-        id: entry.personDraft.id,
-        name: input.name,
-        displayPhone: input.phone,
-        normalizedPhone: normalizePhoneForCountry(
-          input.phone,
-          input.phoneCountry,
-        ),
-        notes: input.notes,
-        classifications: input.classifications,
-      });
+      const candidate = quickPersonSaveCandidate(entry, input);
       entry = { ...entry, personSave: candidate };
       await inbox.update(entry);
     }
-    if (!result) result = await store.savePerson(entry.personSave!);
+    if (saveConfirmed) result = await saveConfirmed(entry.personSave!);
+    else if (!result) result = await store.savePerson(entry.personSave!);
     if (!(await store.getPerson(result.id)))
       throw Error("QUICK_PERSON_SAVE_UNCONFIRMED");
     await inbox.update({

@@ -13,7 +13,8 @@ import { QuickMatchingResults } from '@/components/QuickMatchingResults';
 import { emptyQuickMatchingFilters, validQuickMatchingFilters, runQuickMatching, type QuickMatchingFilters, type QuickPropertyMatch } from '@/services/quickMatching';
 import { useUserData } from '@/contexts/UserDataContext';
 import { MatchingResultsGroups } from '@/components/MatchingResultsGroups';
-import { groupsWithMatchingProperties, type MatchingResultsLayout } from '@/services/matchingGroups';
+import { MatchingIncompleteResults } from '@/components/MatchingIncompleteResults';
+import { groupsWithMatchingProperties, incompleteMatches, type MatchingResultsLayout } from '@/services/matchingGroups';
 import { readMatchingReturn, rememberMatchingReturn } from '@/services/matchingReturnSession';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View, ScrollView } from 'react-native';
@@ -234,6 +235,11 @@ export default function MatchingScreen() {
     router.push({ pathname: '/requirement/view/[requirementId]', params: { requirementId, matchingReturn: token } } as never);
   };
 
+  const completeMatchedProperty = (propertyId: string) => {
+    const token = rememberResultLocation();
+    router.push({ pathname: '/property/[propertyCoreId]/edit', params: { propertyCoreId: propertyId, matchingReturn: token } } as never);
+  };
+
   const openMatchedProperty = async (propertyId: string) => {
     try {
       if (!await store.getProperty(propertyId)) {
@@ -250,12 +256,13 @@ export default function MatchingScreen() {
   };
 
   const resultGroups = resultScopeKey === scopeKey && matchAllGroups ? groupsWithMatchingProperties(matchAllGroups) : null;
+  const incompleteResults = resultGroups && matchAllGroups ? incompleteMatches(matchAllGroups) : [];
   const activeUnlinked = resultScopeKey === scopeKey ? unlinkedRun : [];
   const savedResults = resultGroups?.some(group =>
     group.requirementGroups.some(request => request.matches.length > 0 || request.needsConfirmation.length > 0));
   const unlinkedResults = activeUnlinked.flatMap(({ requirement, run }) => [...run.matches, ...run.needsConfirmation].map(result => ({ requirement, result })));
   const completedEmpty = !loading && !error && (
-    resultGroups !== null ? !savedResults && unlinkedResults.length === 0 : quickResults?.length === 0
+    resultGroups !== null ? !savedResults && unlinkedResults.length === 0 && incompleteResults.length === 0 : quickResults?.length === 0
   );
   const scopedRequest = requirements.find(item => item.id === requestedRequirementId);
   const scopedProperty = properties.find(item => item.core.id === requestedPropertyId);
@@ -438,6 +445,8 @@ export default function MatchingScreen() {
             onOpenRequest={openMatchedRequest} />
           <Text style={[styles.transientNote, { color: colors.mutedForeground, fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' }]}>{t('matching.results.transient')}</Text>
         </View>}
+        {!loading && <MatchingIncompleteResults items={incompleteResults} properties={properties} hasFullMatches={!!savedResults}
+          onOpenProperty={id => void openMatchedProperty(id)} onOpenRequest={openMatchedRequest} onCompleteProperty={completeMatchedProperty} />}
         {!loading && quickResults && quickResults.length > 0 && scope.kind === 'all' && <View style={styles.resultsSection}>
           <TouchableOpacity onPress={clearRun} accessibilityRole="button" testID="matching-clear-quick"><Text style={{color:'#245DF4',fontFamily:fonts.semiBold}}>{t('matching.clear')}</Text></TouchableOpacity>
           <QuickMatchingResults key={JSON.stringify(quickFilters)} results={quickResults} layout={resultsLayout} onLayoutChange={setResultsLayout} onOpenProperty={id=>void openMatchedProperty(id)} onOpenPerson={openMatchedPerson} onOpenRequest={openMatchedRequest} />

@@ -38,6 +38,27 @@ export function groupsWithMatchingProperties(
   });
 }
 
+export interface IncompleteMatch extends MatchingPair {
+  person: Person;
+}
+/**
+ * Requests with no full match whose close properties only lack a recorded
+ * detail. A property that already differs is not presented as nearly matching.
+ */
+export function incompleteMatches(
+  groups: readonly MatchAllPersonGroup[],
+): IncompleteMatch[] {
+  return groups.flatMap(({ person, requirementGroups }) =>
+    requirementGroups
+      .filter((request) => request.matches.length === 0)
+      .flatMap(({ requirement, needsConfirmation }) =>
+        needsConfirmation
+          .filter((result) => result.differenceCount === 0)
+          .map((result) => ({ person, requirement, result })),
+      ),
+  );
+}
+
 /** Presentation of the same bounded shortlists. No scoring, candidate search or writes. */
 export function groupMatchingByProperty(
   groups: readonly MatchAllPersonGroup[],

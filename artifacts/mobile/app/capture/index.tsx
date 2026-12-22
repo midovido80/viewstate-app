@@ -18,6 +18,7 @@ import {
   type PropertyPage,
 } from "@/components/PropertyWizard";
 import { useDraftBack } from "@/hooks/useDraftBack";
+import { useSimilarPropertyCheck } from "@/hooks/useSimilarPropertyCheck";
 import { NumericQuickPick } from "@/components/NumericQuickPick";
 import { TextInput } from "@/components/FormField";
 import { useUserData } from "@/contexts/UserDataContext";
@@ -344,6 +345,8 @@ export default function CaptureWorkflow() {
     }),
   );
   const [block, setBlock] = useState(draft.block ?? "");
+  const { confirmSave, dialog: similarPropertyDialog } =
+    useSimilarPropertyCheck();
   const [submitting, setSubmitting] = useState(false);
   const [formPage, setFormPage] = useState<PropertyPage>(0);
   const validateWizard = usePropertyWizardValidation(
@@ -1218,6 +1221,12 @@ export default function CaptureWorkflow() {
             captureDetails,
             true,
           );
+      // Import review already asks about similar records before this form.
+      if (
+        !firstCaptureParam(routeParams.importId) &&
+        !(await confirmSave(candidate ?? projection.property))
+      )
+        return;
       const evidence = candidate
         ? await prepareCapturedDetails(projection.property, candidate)
         : null;
@@ -2966,6 +2975,7 @@ export default function CaptureWorkflow() {
           )}
         </View>
       )}
+      {similarPropertyDialog}
     </KeyboardAvoidingView>
   );
 }

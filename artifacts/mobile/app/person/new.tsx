@@ -37,10 +37,16 @@ import {
   PHONE_COUNTRIES,
   PhoneCountryCode,
 } from "@/services/phoneEntry";
+import {
+  personWithSamePhoneAndOtherName,
+  saveConfirmedPhoneIdentity,
+} from "@/services/recordDuplicates";
+import { useRecordChoice } from "@/hooks/useRecordChoice";
 import { generateDomainId } from "@/services/identity";
 import { linkRequirementToSeeker } from "@/services/requirementOwnership";
 import {
   completeQuickPerson,
+  readQuickPersonSaveCandidate,
   prepareQuickPersonSession,
   updateQuickPersonDraft,
 } from "@/services/quickCapture";
@@ -88,6 +94,9 @@ export default function NewPersonScreen() {
       : "choose",
   );
   const [batchImportOpen, setBatchImportOpen] = useState(false);
+  const { ask, dialog: samePhoneDialog } = useRecordChoice<"keep" | "rename">(
+    "person-same-phone",
+  );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [quickReady, setQuickReady] = useState(!params.quickImportId);
@@ -232,14 +241,69 @@ export default function NewPersonScreen() {
         notes,
         classifications,
       };
+      const quickValues = { name, phone, phoneCountry, notes, classifications };
+      const candidate = params.quickImportId
+        ? await readQuickPersonSaveCandidate(
+            storage,
+            params.quickImportId,
+            quickValues,
+          )
+        : createPerson(input);
+      let saveConfirmed;
+      const samePhone = personWithSamePhoneAndOtherName(
+        candidate,
+        await store.getPeople(),
+      );
+      if (samePhone) {
+        const choice = await ask({
+          title:
+            language === "ar"
+              ? "هذا الرقم مسجل عندك"
+              : "This number is already saved",
+          message:
+            language === "ar"
+              ? `الرقم محفوظ باسم «${samePhone.name}»، وأنت كتبت «${candidate.name}». أي اسم نعتمد؟ الصفات المختارة تنضاف للسجل نفسه.`
+              : `The number belongs to “${samePhone.name}”, but you entered “${candidate.name}”. Which name should we keep? The selected roles are added to the same record.`,
+          cancelLabel:
+            language === "ar" ? "رجوع وتعديل الرقم" : "Go back and edit",
+          actions: [
+            {
+              key: "keep",
+              label:
+                language === "ar"
+                  ? `أبقِ «${samePhone.name}»`
+                  : `Keep “${samePhone.name}”`,
+            },
+            {
+              key: "rename",
+              label:
+                language === "ar"
+                  ? `غيّره إلى «${candidate.name}»`
+                  : `Change to “${candidate.name}”`,
+            },
+          ],
+        });
+        if (!choice || !activeRoute.current) return;
+        saveConfirmed = (person: typeof candidate) =>
+          saveConfirmedPhoneIdentity(
+            store,
+            samePhone,
+            person,
+            choice === "rename",
+            candidate,
+          );
+      }
       const resolved = params.quickImportId
         ? await completeQuickPerson(
             storage,
             params.quickImportId,
-            { name, phone, phoneCountry, notes, classifications },
+            quickValues,
             store,
+            saveConfirmed,
           )
-        : await store.savePerson(createPerson(input));
+        : await (saveConfirmed
+            ? saveConfirmed(candidate)
+            : store.savePerson(candidate));
       committed.current = true;
       await persistPerson();
       if (!activeRoute.current) return;
@@ -287,13 +351,17 @@ export default function NewPersonScreen() {
     } catch (caught) {
       const code = caught instanceof Error ? caught.message : "";
       setError(
-        code.includes("NAME")
-          ? t("people.name_required")
-          : code.includes("PHONE")
-            ? t("people.phone_required")
-            : code.includes("CLASSIFICATION")
-              ? t("people.classification_required")
-              : t("people.save_failed"),
+        code === "PERSON_CONFIRMATION_CHANGED"
+          ? language === "ar"
+            ? "تغيّرت بيانات الحفظ أثناء المراجعة. أعد المحاولة لتأكيد النسخة الصحيحة."
+            : "The save data changed during review. Retry to confirm the current snapshot."
+          : code.includes("NAME")
+            ? t("people.name_required")
+            : code.includes("PHONE")
+              ? t("people.phone_required")
+              : code.includes("CLASSIFICATION")
+                ? t("people.classification_required")
+                : t("people.save_failed"),
       );
     } finally {
       saveFlight.current = false;
@@ -823,6 +891,7 @@ export default function NewPersonScreen() {
           </View>
         </View>
       </Modal>
+      {samePhoneDialog}
     </View>
   );
 }

@@ -55,6 +55,7 @@ import {
 } from "@/services/propertyDetailPresentation";
 import { PROPERTY_FORM_CATALOG } from "@/services/propertyFormCatalog";
 import { projectRecordIntent } from "@/services/recordIntentPresentation";
+import { useSimilarPropertyCheck } from "@/hooks/useSimilarPropertyCheck";
 import { getPropertyCardSummary } from "@/services/cardSummaryPresentation";
 
 export default function SummaryScreen() {
@@ -91,6 +92,8 @@ export default function SummaryScreen() {
     clearCaptureDetails,
   } = useCapture();
   const { t, isRTL, language, fonts } = useI18n();
+  const { confirmSave, dialog: similarPropertyDialog } =
+    useSimilarPropertyCheck();
   const [submitting, setSubmitting] = useState(false);
   const [invalidQuickPickFields, setInvalidQuickPickFields] = useState<
     Set<PropertyDetailField>
@@ -309,6 +312,12 @@ export default function SummaryScreen() {
             return;
           }
         }
+
+        // Import review already asks about similar records before this form.
+        const reviewed = projection?.ok
+          ? (candidate ?? projection.property)
+          : undefined;
+        if (reviewed && !importId && !(await confirmSave(reviewed))) return;
 
         let preparedDetails = null;
         if (candidate && projection?.ok) {
@@ -627,6 +636,7 @@ export default function SummaryScreen() {
         loading={submitting}
         testID="btn-submit"
       />
+      {similarPropertyDialog}
     </View>
   );
 }
