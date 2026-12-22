@@ -24,6 +24,16 @@ import {
   selectNumericQuickPickState,
 } from "../services/numericQuickPick.ts";
 
+test('basement selection survives reopening without accepting negative counts', () => {
+  assert.equal(selectNumericQuickPick(-1, FLOOR_NUMBER_QUICK_PICK_VALUES), '-1');
+  assert.equal(shouldOpenExactEntry('-1', FLOOR_NUMBER_QUICK_PICK_VALUES), false);
+  assert.equal(resolveExactIntegerInput('-1', '', false, FLOOR_NUMBER_QUICK_PICK_VALUES).invalid, false);
+  assert.equal(resolveExactIntegerInput('-1', '', true, FLOOR_NUMBER_QUICK_PICK_VALUES).invalid, false);
+  assert.equal(parseExactIntegerInput('-1').kind, 'invalid');
+  assert.equal(parseExactIntegerInput('-2', -1).kind, 'invalid');
+  assert.equal(parseExactIntegerInput('-1.5', -1).kind, 'invalid');
+});
+
 test("BEHAVIOR: quick values set the intended exact numeric value", () => {
   for (const value of [1, 2, 3, 4, 5]) {
     assert.equal(selectNumericQuickPick(value), String(value));
@@ -180,7 +190,7 @@ test("BEHAVIOR: floor zero remains distinct from blank and does not change defau
       value: 0,
     },
   );
-  assert.deepEqual(FLOOR_NUMBER_QUICK_PICK_VALUES, [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(FLOOR_NUMBER_QUICK_PICK_VALUES, [-1, 0, 1, 2, 3, 4, 5]);
   assert.deepEqual(DEMO_NUMERIC_QUICK_PICK_VALUES, [0, 1, 2, 3, 4, 5]);
   assert.deepEqual(NUMERIC_QUICK_PICK_VALUES, [1, 2, 3, 4, 5]);
   assert.equal(resolveExactIntegerInput("0", "6", true).invalid, true);

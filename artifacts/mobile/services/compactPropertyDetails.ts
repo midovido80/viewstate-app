@@ -49,7 +49,7 @@ export function compactPropertySpecs(facts: readonly PropertyDisplayFact[], lang
     if (propertyType === 'floor' && fact.fieldId === 'floorUse' || propertyType === 'apartment' && fact.fieldId === 'apartmentSubtype') return [];
     if (seen.has(fact.fieldId)) return [];
     seen.add(fact.fieldId);
-    const value = typeof fact.value === 'boolean' ? (language === 'ar' ? fact.value ? 'نعم' : 'لا' : fact.value ? 'Yes' : 'No') : String(fact.value);
+    const value = fact.fieldId === 'floorNumber' && Number(fact.value) === -1 ? (language === 'ar' ? 'سرداب (-1)' : 'Basement (-1)') : typeof fact.value === 'boolean' ? (language === 'ar' ? fact.value ? 'نعم' : 'لا' : fact.value ? 'Yes' : 'No') : String(fact.value);
     const label = (propertyType === 'whole_building' ? buildingLabels[fact.fieldId] : undefined)?.[language === 'ar' ? 1 : 0] ?? labels[fact.fieldId]?.[language === 'ar' ? 1 : 0] ?? fact.label;
     return [{ fieldId: fact.fieldId, label, value: propertyType === 'whole_building' && fact.fieldId === 'housingTypes' ? (language === 'ar' ? `عمارة ${value}` : `${value} building`) : value, icon: iconFor(fact.fieldId) }];
   }).sort((a, b) => {

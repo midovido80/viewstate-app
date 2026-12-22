@@ -138,7 +138,7 @@ function parseNumericInput(value: string): number | null {
     .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
     .replace(/[٫,]/g, '.')
     .trim();
-  if (!normalized || !/^(?:\d+\.?\d*|\.\d+)$/.test(normalized)) return null;
+  if (!normalized || (!/^(?:\d+\.?\d*|\.\d+)$/.test(normalized) && normalized !== '-1')) return null;
   const number = Number(normalized);
   return Number.isFinite(number) ? number : null;
 }
@@ -157,7 +157,7 @@ function addOptionalNumberError(
 ): void {
   if (value === '') return;
   const number = integer ? parseIntegerInput(value) : parseNumericInput(value);
-  if (number === null || (positive ? number <= 0 : number < 0)) {
+  if (number === null || (positive ? number <= 0 : number < (field === 'floorNumber' ? -1 : 0))) {
     errors.push(formError(field, 'invalid_number', `${field} must be a valid ${positive ? 'positive' : 'non-negative'} ${integer ? 'whole number' : 'number'}.`));
   }
 }
@@ -575,7 +575,7 @@ export function isStudioRequirement(requirement: SeekerRequirement): boolean {
     }
     if (preference.field === 'floorNumber') {
       return preference.kind === 'number' && preference.comparison === 'exact'
-        && Number.isSafeInteger(preference.value) && preference.value >= 0;
+        && Number.isSafeInteger(preference.value) && preference.value >= -1;
     }
     return preference.kind === 'feature' && typeof preference.value === 'boolean';
   });

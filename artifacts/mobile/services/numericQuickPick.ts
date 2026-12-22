@@ -2,7 +2,7 @@ import type { PropertyType } from '@workspace/property-domain';
 import { toEnglishDigits } from '@/constants/market';
 
 export const NUMERIC_QUICK_PICK_VALUES = [1, 2, 3, 4, 5] as const;
-export const FLOOR_NUMBER_QUICK_PICK_VALUES = [0, ...NUMERIC_QUICK_PICK_VALUES] as const;
+export const FLOOR_NUMBER_QUICK_PICK_VALUES = [-1, 0, ...NUMERIC_QUICK_PICK_VALUES] as const;
 export const DEMO_NUMERIC_QUICK_PICK_VALUES = [0, ...NUMERIC_QUICK_PICK_VALUES] as const;
 
 const UNAMBIGUOUS_RESIDENTIAL_TYPES = new Set<PropertyType>([
@@ -35,12 +35,12 @@ export interface QuickPickValidationScope<T> {
   readonly invalidFields: ReadonlySet<T>;
 }
 
-export function parseExactIntegerInput(input: string): ExactIntegerInput {
+export function parseExactIntegerInput(input: string, minimum = 0): ExactIntegerInput {
   const normalized = toEnglishDigits(input);
   if (normalized.trim() === '') return { kind: 'blank', normalized: '' };
-  if (!/^\d+$/.test(normalized)) return { kind: 'invalid', normalized };
+  if (!/^\d+$/.test(normalized) && !(minimum === -1 && normalized === '-1')) return { kind: 'invalid', normalized };
   const value = Number(normalized);
-  if (!Number.isSafeInteger(value)) return { kind: 'invalid', normalized };
+  if (!Number.isSafeInteger(value) || value < minimum) return { kind: 'invalid', normalized };
   return { kind: 'valid', normalized, value };
 }
 
@@ -48,7 +48,7 @@ export function shouldOpenExactEntry(
   value: string,
   quickPickValues: readonly number[] = NUMERIC_QUICK_PICK_VALUES,
 ): boolean {
-  const parsed = parseExactIntegerInput(value);
+  const parsed = parseExactIntegerInput(value, quickPickValues.includes(-1) ? -1 : 0);
   return parsed.kind === 'invalid'
     || parsed.kind === 'valid'
       && !quickPickValues.includes(parsed.value);
@@ -121,12 +121,12 @@ export function resolveExactIntegerInput(
   required = false,
   quickPickValues: readonly number[] = NUMERIC_QUICK_PICK_VALUES,
 ): ExactIntegerTransition {
-  const parsed = parseExactIntegerInput(input);
+  const parsed = parseExactIntegerInput(input, quickPickValues.includes(-1) ? -1 : 0);
   if (
     parsed.kind === 'invalid'
     || required && (
       parsed.kind === 'blank'
-      || parsed.value < 6 && !(parsed.kind === 'valid' && parsed.value === 0 && quickPickValues.includes(0))
+      || parsed.value < 6 && !(parsed.kind === 'valid' && (parsed.value === 0 && quickPickValues.includes(0) || parsed.value === -1 && quickPickValues.includes(-1)))
     )
   ) {
     return {

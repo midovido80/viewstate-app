@@ -264,6 +264,12 @@ test("Other Built Property clarification uses normal privacy classification", ()
   assertEqual(result.ok, false, "Clarification must use normal privacy classification");
 });
 
+test("basement is a floor value, not a negative room count", () => {
+  assert(validateTypeDetails({ propertyType: 'apartment', floorNumber: -1 }, core('apartment')).ok, 'Basement must be accepted');
+  assert(!validateTypeDetails({ propertyType: 'apartment', floorNumber: -2 }, core('apartment')).ok, 'Lower basement levels are outside this scope');
+  assert(!validateTypeDetails({ propertyType: 'apartment', bedroomCount: -1 }, core('apartment')).ok, 'Negative room counts remain invalid');
+});
+
 test("supports discriminated enrichment details for all eleven Property Types", () => {
   const details: readonly TypeDetails[] = [
     { propertyType: "whole_building", builtUpAreaSquareMeters: 900, floorCount: 4, unitCount: 12 },
