@@ -51,10 +51,27 @@ export function createWorkspaceAccountRequest(
     assert,
   );
 }
-export function createWorkspaceSyncDevice(resources: UserResources, device: Device) {
+export function createWorkspaceSyncDevice(
+  resources: UserResources,
+  device: Device,
+) {
+  let stage = "state_read";
   const access = resources.syncAccess;
   const assert = resources.scope.assertActive;
-  const request = createWorkspaceAccountRequest(resources, device);
+  const accountRequest = createWorkspaceAccountRequest(resources, device);
+  const request: ReturnType<typeof createWorkspaceAccountRequest> = (
+    path,
+    options,
+  ) => {
+    stage = path.startsWith("/storage/")
+      ? options?.method === "POST"
+        ? "media_upload"
+        : "media_download"
+      : options?.method === "POST"
+        ? "cloud_write"
+        : "cloud_read";
+    return accountRequest(path, options);
+  };
   const blobs =
     Platform.OS === "web"
       ? createIndexedDbWebAttachmentBlobStore(resources.mediaDatabaseName)
@@ -70,6 +87,7 @@ export function createWorkspaceSyncDevice(resources: UserResources, device: Devi
   const media = createWorkspaceMedia(
     {
       async read(uri) {
+        stage = "attachment_read";
         if (blobs) {
           const blob = await blobs.get(uri);
           if (!blob) throw new Error("SYNC_MEDIA_MISSING");
@@ -87,6 +105,7 @@ export function createWorkspaceSyncDevice(resources: UserResources, device: Devi
         return (await file.bytes()).buffer;
       },
       async hash(bytes) {
+        stage = "attachment_hash";
         const digest = await Crypto.digest(
           Crypto.CryptoDigestAlgorithm.SHA256,
           bytes,
@@ -113,9 +132,7 @@ export function createWorkspaceSyncDevice(resources: UserResources, device: Devi
           const expected = new Uint8Array(bytes);
           if (
             body.byteLength !== bytes.byteLength ||
-            !new Uint8Array(body).every(
-              (x, i) => x === expected[i],
-            )
+            !new Uint8Array(body).every((x, i) => x === expected[i])
           )
             throw new Error("SYNC_MEDIA_HASH_MISMATCH");
         }
@@ -127,6 +144,7 @@ export function createWorkspaceSyncDevice(resources: UserResources, device: Devi
         return response.arrayBuffer();
       },
       async write(hash, bytes, mime) {
+        stage = "attachment_write";
         if (blobs) {
           const uri = `viewstate-web-attachment:sync-${hash}`;
           await blobs.put(uri, new Blob([bytes], { type: mime }));
@@ -141,6 +159,7 @@ export function createWorkspaceSyncDevice(resources: UserResources, device: Devi
     assert,
   );
   const recover = async () => {
+    stage = "journal_read";
     const raw = await access.storage.getItem(
       "@viewstate_sync_apply_recovery_v1",
     );
@@ -167,22 +186,35 @@ export function createWorkspaceSyncDevice(resources: UserResources, device: Devi
   };
   const read = () =>
     access.exclusive(async () => {
+      stage = "database_read";
       await access.store.init();
       await recover();
-      const data = await readBusiness(access.store),
-        assistant = decodeAssistant(
-          await access.storage.getItem(ASSISTANT_STORAGE_KEY),
-        );
+      stage = "database_read";
+      const data = await readBusiness(access.store);
+      stage = "assistant_read";
+      const assistant = decodeAssistant(
+        await access.storage.getItem(ASSISTANT_STORAGE_KEY),
+      );
       return businessRecords(data, assistant);
     });
   let hydrated: { canonical: string; records: SyncRecords } | undefined;
   const engine = createWorkspaceSync(
-    access.storage,
+    {
+      getItem: (key) => {
+        stage = "state_read";
+        return access.storage.getItem(key);
+      },
+      setItem: (key, value) => {
+        stage = "state_write";
+        return access.storage.setItem(key, value);
+      },
+    },
     {
       async read() {
         return media.encode(await read());
       },
       async validate(records) {
+        stage = "validation";
         const native = await media.decode(records);
         const assistant = decodeAssistant(
           await access.storage.getItem(ASSISTANT_STORAGE_KEY),
@@ -191,6 +223,7 @@ export function createWorkspaceSyncDevice(resources: UserResources, device: Devi
         hydrated = { canonical: stableSync(records), records: native };
       },
       async apply(expected, next) {
+        stage = "local_apply";
         const decoded =
           hydrated?.canonical === stableSync(next)
             ? hydrated.records
@@ -211,7 +244,9 @@ export function createWorkspaceSyncDevice(resources: UserResources, device: Devi
           if (stableSync(expected) === stableSync(next)) return;
           const changed = fromBusinessRecords(decoded, beforeAssistant);
           const removed = new Set(changed.data.deletedPropertyIds ?? []);
-          for (const property of current.properties) if (removed.has(property.core.id)) await queuePropertyDeletionCleanup(property, access.storage);
+          for (const property of current.properties)
+            if (removed.has(property.core.id))
+              await queuePropertyDeletionCleanup(property, access.storage);
           const journal = JSON.stringify({
             version: 1,
             before: current,
@@ -250,5 +285,5 @@ export function createWorkspaceSyncDevice(resources: UserResources, device: Devi
     createWorkspaceCloud(request, resources.scope.userId),
     assert,
   );
-  return engine;
+  return { ...engine, getStage: () => stage };
 }

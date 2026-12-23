@@ -117,6 +117,23 @@ const nativeMutations = new SerialTaskQueue();
 export class SQLiteStore
   implements PropertyStore, PersonStore, RequirementStore
 {
+  async exportBackupSnapshot() {
+    if (!this.db) throw new Error("DB not initialized");
+    const db = this.db;
+    let snapshot!: { tables: Record<string, unknown[]>; database: Uint8Array };
+    await nativeMutations.enqueue(async () => {
+      const names = await db.getAllAsync<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+      );
+      const tables: Record<string, unknown[]> = {};
+      for (const { name } of names)
+        tables[name] = await db.getAllAsync(
+          `SELECT * FROM "${name.replace(/"/g, '""')}" ORDER BY rowid`,
+        );
+      snapshot = { tables, database: await db.serializeAsync() };
+    });
+    return snapshot;
+  }
   async getRecordCreationDates() {
     if (!this.db) throw new Error("DB not initialized");
     const [properties, requirements] = await Promise.all([
@@ -1113,6 +1130,9 @@ export class SQLiteStore
 }
 
 export class WebStore implements PropertyStore, PersonStore, RequirementStore {
+  async exportBackupSnapshot() {
+    return { tables: {} as Record<string, unknown[]> };
+  }
   async getRecordCreationDates() {
     const [properties, requirements] = await Promise.all([
       getWebChronology(this.storage, "property"),

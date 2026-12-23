@@ -596,6 +596,53 @@ test("SQLite snapshot replacement is an actual transaction and rolls back all ta
   assert.equal((await store.getPeople()).length, 1);
   db.close();
 });
+
+test("native backup exports raw invalid rows without running repair, replacing rows or writing to the database", async () => {
+  const db = new DatabaseSync(":memory:");
+  const adapter = {
+    execAsync: async (sql: string) => {
+      db.exec(sql);
+    },
+    runAsync: async (sql: string, args: unknown[] = []) =>
+      db.prepare(sql).run(...(args as any[])),
+    getAllAsync: async (sql: string, args: unknown[] = []) =>
+      db.prepare(sql).all(...(args as any[])),
+    getFirstAsync: async (sql: string, args: unknown[] = []) =>
+      db.prepare(sql).get(...(args as any[])) ?? null,
+    withTransactionAsync: async (work: () => Promise<void>) => {
+      db.exec("BEGIN");
+      try {
+        await work();
+        db.exec("COMMIT");
+      } catch (e) {
+        db.exec("ROLLBACK");
+        throw e;
+      }
+    },
+    serializeAsync: async () => new Uint8Array([83, 81, 76]),
+  } as unknown as SQLiteDatabase;
+  const store = new SQLiteStore(async () => adapter);
+  await store.init();
+  db.prepare("INSERT INTO people(id,data,search_text) VALUES(?,?,'')").run(
+    "raw",
+    "{unreadable but retained",
+  );
+  const changes = db.prepare("SELECT total_changes() AS count").get();
+  const snapshot = await store.exportBackupSnapshot();
+  assert.deepEqual(JSON.parse(JSON.stringify(snapshot.tables.people)), [
+    { id: "raw", data: "{unreadable but retained", search_text: "" },
+  ]);
+  assert.deepEqual(snapshot.database, new Uint8Array([83, 81, 76]));
+  assert.deepEqual(
+    db.prepare("SELECT total_changes() AS count").get(),
+    changes,
+  );
+  assert.equal(
+    db.prepare("SELECT data FROM people WHERE id='raw'").get()?.data,
+    "{unreadable but retained",
+  );
+  db.close();
+});
 test("workspace validation rejects foreign references and never silently merges contacts with the same phone", () => {
   assert.throws(
     () =>

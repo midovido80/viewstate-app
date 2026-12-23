@@ -34,10 +34,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { WorkspaceBannerContext } from "@/contexts/WorkspaceBannerContext";
+import { WorkspaceSyncContext } from "@/contexts/WorkspaceSyncContext";
 import {
   workspaceSyncProblem,
-  workspaceSyncProblemMessage,
-  workspaceSyncSupportCode,
+  workspaceSyncFailureMessage,
+  workspaceSyncDiagnosticCode,
+  workspaceSyncPhaseLabel,
   type SyncProblem,
 } from "@/services/workspaceSyncStatus";
 type Device = Awaited<ReturnType<typeof createGoogleAccountDevice>>;
@@ -63,6 +65,9 @@ export function WorkspaceConnection({
   const [problem, setProblem] = useState<SyncProblem>("unknown");
   const [supportCode, setSupportCode] = useState<string | null>(null);
   const [statusDetails, setStatusDetails] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [lastSuccess, setLastSuccess] = useState<string | null>(null);
+  const [failurePhase, setFailurePhase] = useState<string | null>(null);
   const [status, setStatus] = useState<
       "local" | "synced" | "offline" | "error" | "conflict"
     >("local"),
@@ -81,6 +86,12 @@ export function WorkspaceConnection({
       again = false;
     const sync = createWorkspaceSyncDevice(resources, device);
     engine.current = sync;
+    void sync
+      .readState()
+      .then((state) => {
+        if (alive) setLastSuccess(state.lastSuccess ?? null);
+      })
+      .catch(() => undefined);
     const run = async () => {
       if (
         !alive ||
@@ -92,6 +103,8 @@ export function WorkspaceConnection({
         return;
       }
       flight = true;
+      setSyncBusy(true);
+      let phase = "session";
       // Keep the last visible state during background checks to avoid moving the screen.
       try {
         if (!(await revalidate())) {
@@ -102,12 +115,14 @@ export function WorkspaceConnection({
           return;
         }
         resources.scope.assertActive();
+        phase = "profile_read";
         const pending = await device.offline.read();
         resources.scope.assertActive();
         if (
           pending?.pendingProfile &&
           pending.account.userId === resources.scope.userId
         ) {
+          phase = "profile_save";
           const stored = await device.account.saveProfile(pending.profile);
           resources.scope.assertActive();
           await device.offline.acknowledgeProfile(
@@ -116,17 +131,22 @@ export function WorkspaceConnection({
             stored,
           );
         }
+        phase = "engine";
         const state = await sync.sync();
         if (!alive) return;
         setConflicts(state.conflicts);
         setSupportCode(null);
+        setFailurePhase(null);
+        setLastSuccess(state.lastSuccess ?? null);
         setDamagedState(false);
         setStatus(state.conflicts.length ? "conflict" : "synced");
         ready.current = true;
       } catch (error) {
         if (!alive) return;
-        const code = workspaceSyncSupportCode(error);
-        const reason = workspaceSyncProblem(error);
+        const failedAt = phase === "engine" ? sync.getStage() : phase;
+        const code = workspaceSyncDiagnosticCode(error, failedAt);
+        const reason = workspaceSyncProblem(new Error(code));
+        setFailurePhase(failedAt);
         setSupportCode(code);
         setProblem(reason);
         setDamagedState(code === "SYNC_STATE_DAMAGED");
@@ -140,6 +160,7 @@ export function WorkspaceConnection({
         if (reason === "pending") again = true;
       } finally {
         flight = false;
+        if (alive) setSyncBusy(false);
         if (again && alive) {
           again = false;
           timer = setTimeout(() => void run(), 1000);
@@ -268,6 +289,9 @@ export function WorkspaceConnection({
       else await sync.resolve(conflict.key, choice);
       const next = await sync.sync();
       setConflicts(next.conflicts);
+      setLastSuccess(next.lastSuccess ?? null);
+      setFailurePhase(null);
+      setSupportCode(null);
       setStatus(next.conflicts.length ? "conflict" : "synced");
       if (!next.conflicts.length) {
         setOpen(false);
@@ -390,7 +414,8 @@ export function WorkspaceConnection({
                   : "Your private account copy is now up to date."
                 : status === "local"
                   ? copy
-                  : workspaceSyncProblemMessage(
+                  : workspaceSyncFailureMessage(
+                      supportCode,
                       status === "offline" ? "offline" : problem,
                       ar,
                     )}
@@ -403,6 +428,12 @@ export function WorkspaceConnection({
               >
                 {ar ? "رمز المشكلة للدعم: " : "Support problem code: "}
                 {supportCode}
+              </Text>
+            )}
+            {failurePhase && status !== "synced" && (
+              <Text style={text}>
+                {ar ? "توقفت عند: " : "Stopped at: "}
+                {workspaceSyncPhaseLabel(failurePhase, ar)}
               </Text>
             )}
             <Button
@@ -541,7 +572,9 @@ export function WorkspaceConnection({
                   {ar ? "الحقول المختلفة:" : "Different fields:"}{" "}
                   {(conflict.validationIssues?.length
                     ? conflict.validationIssues.flatMap((issue) =>
-                        issue.paths.map((path) => ({ path: path.split(".") })),
+                        issue.paths.map((path) => ({
+                          path: path.split("."),
+                        })),
                       )
                     : syncConflictDifferences(conflict.local, conflict.remote)
                   )
@@ -663,7 +696,21 @@ export function WorkspaceConnection({
           />
         </View>
       </Modal>
-      {children}
+      <WorkspaceSyncContext.Provider
+        value={{
+          status,
+          busy: syncBusy,
+          lastSuccess,
+          problem,
+          supportCode,
+          phase: failurePhase,
+          retry: () => retry.current(),
+          review: () =>
+            status === "conflict" ? setOpen(true) : setStatusDetails(true),
+        }}
+      >
+        {children}
+      </WorkspaceSyncContext.Provider>
     </WorkspaceBannerContext.Provider>
   );
 }

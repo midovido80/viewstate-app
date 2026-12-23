@@ -1,4 +1,5 @@
 import { Text } from "@/components/AppText";
+import { DataActions } from "./DataActions";
 import { useRealAccount } from "@/contexts/RealAccountContext";
 import React, { useState } from "react";
 import { Platform, View } from "react-native";
@@ -76,12 +77,7 @@ export function DataSection() {
               "Guest data stays on this device. Clearing the app or its data may lose it.",
             )}
       </Note>
-      <Note>
-        {L(
-          "تصدير البيانات وملف النسخة الاحتياطية اليدوي والاستعادة اليدوية غير متاحة حاليًا.",
-          "Data export, manual backup files and manual restore are not available yet.",
-        )}
-      </Note>
+      <DataActions />
     </AccountScreen>
   );
 }

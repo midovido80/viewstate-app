@@ -1,4 +1,5 @@
 import { incomingImportNative } from "@/services/incomingImportNative";
+import { exportManualBackup } from "@/services/manualBackupDevice";
 import React, { createContext, useContext, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { store } from "@/services/persistence";
@@ -23,6 +24,12 @@ import { Platform } from "react-native";
 export type UserResources = ReturnType<typeof createAccountRepositoriesDevice>;
 const Context = createContext<ReturnType<typeof buildUserData> | null>(null);
 const legacy = {
+  exportBackup: undefined as
+    | undefined
+    | ((
+        profile: unknown,
+        progress?: (files: number) => void,
+      ) => ReturnType<typeof exportManualBackup>),
   subscribeSync: (_listener: () => void) => () => {},
   store,
   storage: AsyncStorage,
@@ -219,6 +226,8 @@ export function buildUserData(resources: UserResources) {
   };
   return {
     maintainDeletions,
+    exportBackup: (profile: unknown, progress?: (files: number) => void) =>
+      exportManualBackup(resources, profile, progress),
     subscribeSync: resources.subscribeSync,
     store: resources.store,
     storage,

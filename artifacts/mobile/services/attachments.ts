@@ -115,6 +115,7 @@ function assertNative(platform: string = Platform.OS) {
 export const WEB_ATTACHMENT_MAX_BYTES = 15 * 1024 * 1024;
 
 export interface WebAttachmentBlobStore {
+  list?(): Promise<string[]>;
   put(reference: string, blob: Blob): Promise<void>;
   get(reference: string): Promise<Blob | null>;
   delete(reference: string): Promise<void>;
@@ -159,6 +160,7 @@ export function createIndexedDbWebAttachmentBlobStore(
         }),
     );
   return {
+    list: () => transaction("readonly", (store) => store.getAllKeys()),
     put: (reference, blob) =>
       transaction("readwrite", (store) => store.put(blob, reference)).then(
         () => undefined,
