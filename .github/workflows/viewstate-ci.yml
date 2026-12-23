@@ -61,6 +61,11 @@ jobs:
       - name: Mobile tests
         run: pnpm --filter @workspace/mobile test
 
+      - name: Demand tests
+        run: |
+          pnpm --filter @workspace/demand test
+          pnpm --filter @workspace/demand-app test
+
       - name: Mobile typecheck
         run: pnpm --filter @workspace/mobile typecheck
 

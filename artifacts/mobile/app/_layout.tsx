@@ -137,6 +137,7 @@ function RootLayoutNav({
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
         <Stack.Screen name="notification-match" options={{ headerShown: false }} />
         <Stack.Screen name="account" options={{ headerShown: false }} />
+        <Stack.Screen name="demand" options={{ headerShown: false }} />
         <Stack.Screen name="capture" options={{ headerShown: false, presentation: 'card' }} />
         <Stack.Screen name="person/new" options={{ headerShown: false }} />
         <Stack.Screen name="person/[personId]" options={{ headerShown: false }} />

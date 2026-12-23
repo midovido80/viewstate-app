@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "ViewState Demand",
+    "slug": "viewstate-demand",
+    "owner": "midovido80",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "viewstate-demand",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.midovido80.viewstatedemand",
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "com.midovido80.viewstatedemand",
+      "versionCode": 1,
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "web": { "favicon": "./assets/icon.png", "bundler": "metro" },
+    "plugins": ["expo-font", "expo-secure-store"]
+  }
+}

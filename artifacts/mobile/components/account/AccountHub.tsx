@@ -7,6 +7,7 @@ import { useAccountFoundation } from "@/contexts/AccountFoundationContext";
 import { useAppUpdate } from "@/contexts/AppUpdateContext";
 import { AccountHeader, Avatar, Card, ReadyBanner, Row, useL } from "./ui";
 import { appVersion } from "./InfoSections";
+import { DemandEntry } from "@/components/demand/DemandEntry";
 import { SettingsNavigation } from "./SettingsNavigation";
 import { pilot2Theme as theme } from "@/constants/pilot2Theme";
 
@@ -83,6 +84,7 @@ export default function AccountHub() {
             </View>
           </Pressable>
         </Card>
+        <DemandEntry />
         <Card>
           <Row
             first
