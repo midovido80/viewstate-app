@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
+import { createHash } from "node:crypto";
 import {
   BACKUP_MAX_BYTES,
   buildManualBackup,
@@ -83,6 +84,24 @@ test("unavailable local, web and cloud-only files are listed and never reported 
   assert.equal(result.manifest.complete, false);
   assert.equal(result.manifest.missing.length, 3);
   assert.equal(result.manifest.media.length, 2);
+});
+
+test("canonical cloud references in sync history resolve to the identical local attachment bytes", async () => {
+  const { snapshot, media, port } = fixture();
+  port.hash = async (bytes) => createHash("sha256").update(bytes).digest("hex");
+  const hash = await port.hash(media.get("file:///owner/video.mp4")!);
+  snapshot.storage.syncHistory = JSON.stringify({
+    base: { managedUri: "viewstate-cloud-media:" + hash },
+  });
+  const result = await buildManualBackup(port, null);
+  assert.equal(result.manifest.complete, true);
+  assert.ok(
+    result.manifest.media.some(
+      (file) =>
+        file.uri === "file:///owner/video.mp4" &&
+        file.cloudUri === "viewstate-cloud-media:" + hash,
+    ),
+  );
 });
 
 test("backup refuses changed data, attachment versions and closed owners", async () => {

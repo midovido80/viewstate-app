@@ -83,7 +83,21 @@ export async function exportManualBackup(
       return result;
     };
     return buildManualBackup(
-      { assertActive: assert, snapshot, files },
+      {
+        assertActive: assert,
+        snapshot,
+        files,
+        hash: async (bytes) =>
+          Array.from(
+            new Uint8Array(
+              await Crypto.digest(
+                Crypto.CryptoDigestAlgorithm.SHA256,
+                new Uint8Array(bytes),
+              ),
+            ),
+            (x) => x.toString(16).padStart(2, "0"),
+          ).join(""),
+      },
       profile,
       progress,
     );

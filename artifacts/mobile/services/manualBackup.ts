@@ -15,12 +15,17 @@ export interface BackupPort {
   assertActive(): void;
   snapshot(): Promise<BackupSnapshot>;
   files(): Promise<BackupFile[]>;
+  hash?(bytes: Uint8Array): Promise<string>;
 }
 export const BACKUP_MAX_BYTES = 128 * 1024 * 1024;
 
 function references(value: unknown, found = new Set<string>()): Set<string> {
   if (typeof value === "string") {
-    if (/^(file:|viewstate-web-attachment:|viewstate-cloud-media:)/.test(value))
+    if (
+      /^(file:|content:|ph:|viewstate-web-attachment:|viewstate-cloud-media:)/.test(
+        value,
+      )
+    )
       found.add(value);
     else if (/^\s*[\[{]/.test(value)) {
       try {
@@ -57,7 +62,12 @@ export async function buildManualBackup(
   checkSize();
   zip.file("data.json", raw);
   if (before.database) zip.file("database.sqlite", before.database);
-  const media: { uri: string; entry: string; bytes: number }[] = [];
+  const media: {
+    uri: string;
+    entry: string;
+    bytes: number;
+    cloudUri?: string;
+  }[] = [];
   for (const file of files) {
     port.assertActive();
     if (!Number.isSafeInteger(file.size) || file.size < 0)
@@ -69,10 +79,20 @@ export async function buildManualBackup(
     checkSize();
     const entry = `media/${String(media.length + 1).padStart(6, "0")}.bin`;
     zip.file(entry, bytes);
-    media.push({ uri: file.uri, entry, bytes: bytes.byteLength });
+    const hash = await port.hash?.(bytes);
+    if (hash !== undefined && !/^[0-9a-f]{64}$/.test(hash))
+      throw Error("BACKUP_VERIFY_FAILED");
+    media.push({
+      uri: file.uri,
+      entry,
+      bytes: bytes.byteLength,
+      ...(hash ? { cloudUri: "viewstate-cloud-media:" + hash } : {}),
+    });
     progress?.(media.length);
   }
-  const available = new Set(media.map((f) => f.uri));
+  const available = new Set(
+    media.flatMap((f) => (f.cloudUri ? [f.uri, f.cloudUri] : [f.uri])),
+  );
   const missing = [...references([before.storage, before.tables])].filter(
     (uri) => !available.has(uri),
   );
