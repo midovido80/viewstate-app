@@ -216,9 +216,11 @@ export function createWorkspaceSyncDevice(
       async validate(records) {
         stage = "validation";
         const native = await media.decode(records);
+        stage = "assistant_read";
         const assistant = decodeAssistant(
           await access.storage.getItem(ASSISTANT_STORAGE_KEY),
         );
+        stage = "validation";
         fromBusinessRecords(native, assistant);
         hydrated = { canonical: stableSync(records), records: native };
       },
@@ -231,6 +233,7 @@ export function createWorkspaceSyncDevice(
 
         let applied = false;
         await access.exclusive(async () => {
+          stage = "local_apply";
           assert();
           const current = await readBusiness(access.store),
             beforeAssistant = decodeAssistant(
