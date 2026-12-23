@@ -1,7 +1,6 @@
 import Animated from "react-native-reanimated";
 import { useMatchPulse } from "../DiscoveryMotion";
 import { Text } from "@/components/AppText";
-import { AppUpdateAction } from "@/components/AppUpdateAction";
 import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -130,7 +129,6 @@ export function NextHomeCanvas({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={s.content}
       >
-        <AppUpdateAction mode="banner" />
         <View style={s.intro}>
           <Text accessibilityRole="header" style={[type.title, text]}>
             {page === "today"
