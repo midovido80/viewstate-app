@@ -53,8 +53,70 @@ export function workspaceSyncSupportCode(error: unknown): string {
     : "SYNC_UNKNOWN_ERROR";
 }
 
+const syncPhases: Record<string, readonly [string, string]> = {
+  session: ["التحقق من اتصال الحساب", "Account connection"],
+  profile_read: [
+    "قراءة بيانات الحساب على الجهاز",
+    "Reading device account details",
+  ],
+  profile_save: ["حفظ بيانات الحساب", "Saving account details"],
+  database_read: ["قراءة سجلات الجهاز", "Reading device records"],
+  assistant_read: ["قراءة المتابعات", "Reading follow-ups"],
+  journal_read: [
+    "قراءة سجل استكمال المزامنة",
+    "Reading synchronization recovery journal",
+  ],
+  state_read: ["قراءة حالة المزامنة السابقة", "Reading previous sync state"],
+  state_write: ["حفظ حالة المزامنة", "Saving sync state"],
+  attachment_read: ["قراءة مرفقات الجهاز", "Reading device attachments"],
+  attachment_hash: ["التحقق من المرفقات", "Verifying attachments"],
+  attachment_write: [
+    "حفظ مرفقات الحساب على الجهاز",
+    "Saving account attachments on device",
+  ],
+  media_upload: ["رفع المرفقات", "Uploading attachments"],
+  media_download: ["تنزيل المرفقات", "Downloading attachments"],
+  cloud_read: ["قراءة نسخة الحساب", "Reading account copy"],
+  cloud_write: ["حفظ نسخة الحساب", "Saving account copy"],
+  validation: ["التحقق من السجلات والارتباطات", "Validating records and links"],
+  local_apply: [
+    "تطبيق المزامنة على الجهاز",
+    "Applying synchronization on device",
+  ],
+};
+export function workspaceSyncPhaseLabel(phase: string | null, ar: boolean) {
+  return (
+    syncPhases[phase ?? ""]?.[ar ? 0 : 1] ??
+    (ar ? "مرحلة غير محددة" : "Unspecified stage")
+  );
+}
+export function workspaceSyncDiagnosticCode(error: unknown, phase: string) {
+  const known = workspaceSyncSupportCode(error);
+  if (known !== "SYNC_UNKNOWN_ERROR") return known;
+  if (error instanceof Error) {
+    if (
+      /^(UNREADABLE_(PERSON|PROPERTY|REQUIREMENT|PERSON_PROPERTY_LINK|PROPERTY_SOURCE)_STORAGE|UNREADABLE_PROPERTY_SOURCE)$/.test(
+        error.message,
+      )
+    )
+      return "SYNC_UNREADABLE_LOCAL_DATA";
+    if (phase === "assistant_read" && error.message === "damaged")
+      return "SYNC_ASSISTANT_DAMAGED";
+    if (/SQLITE_BUSY|database is locked/i.test(error.message))
+      return "SYNC_DATABASE_BUSY";
+    if (/SQLITE_FULL|ENOSPC|disk.*full|no space left/i.test(error.message))
+      return "SYNC_DEVICE_STORAGE_FULL";
+  }
+  return Object.hasOwn(syncPhases, phase)
+    ? `SYNC_STAGE_${phase.toUpperCase()}`
+    : "SYNC_UNKNOWN_ERROR";
+}
+
 export function workspaceSyncProblem(error: unknown): SyncProblem {
   const code = error instanceof Error ? error.message : "";
+  if (code === "SYNC_ASSISTANT_DAMAGED") return "invalid_data";
+  if (["SYNC_DATABASE_BUSY", "SYNC_DEVICE_STORAGE_FULL"].includes(code))
+    return "storage";
   if (/CONNECTION|FETCH|NETWORK|REAUTHENTICATE|HTTP_40[13]/i.test(code))
     return "offline";
   if (["SYNC_LOCAL_CHANGED", "SYNC_RETRY_AFTER_CONCURRENT_EDIT"].includes(code))
@@ -134,4 +196,24 @@ export function workspaceSyncProblemMessage(
     ],
   };
   return messages[problem][ar ? 0 : 1];
+}
+
+export function workspaceSyncFailureMessage(
+  code: string | null,
+  problem: SyncProblem,
+  ar: boolean,
+) {
+  if (code === "SYNC_DATABASE_BUSY")
+    return ar
+      ? "قاعدة بيانات الجهاز مشغولة بعملية أخرى. انتظر انتهاء الحفظ ثم أعد المحاولة."
+      : "The device database is busy. Wait for the current save, then retry.";
+  if (code === "SYNC_DEVICE_STORAGE_FULL")
+    return ar
+      ? "مساحة تخزين الجهاز غير كافية لإكمال العملية. وفّر مساحة خارج بيانات التطبيق ثم أعد المحاولة."
+      : "Device storage is full. Free space outside this app's data, then retry.";
+  if (code === "SYNC_ASSISTANT_DAMAGED")
+    return ar
+      ? "تعذّرت قراءة بيانات المتابعات على الجهاز. احتفظ بنسخة يدوية وأرسل رمز المشكلة؛ لم نستبدل السجلات."
+      : "Device follow-up data could not be read. Keep a manual archive and report the code; records were not replaced.";
+  return workspaceSyncProblemMessage(problem, ar);
 }
