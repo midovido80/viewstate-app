@@ -630,6 +630,26 @@ test('STRUCTURAL: Studio projections exclude building aggregates and reject unsu
   );
 });
 
+test('Studio sale/rent offered/wanted values survive save, reopen and editing', () => {
+ for (const mode of ['offered', 'wanted'] as const) for (const transaction of ['rent', 'sale'] as const) {
+  const values = { ...createStudioFormValues(mode, transaction), locationAreaId: mode === 'offered' ? 'salmiya' : '', price: mode === 'offered' ? '450' : '', preferredAreaMode: mode === 'wanted' ? 'all_kuwait' as const : 'specific_areas' as const, budgetMaximum: mode === 'wanted' ? '500' : '', floorNumber: '-1' };
+  if (mode === 'offered') {
+   const first = buildStudioProperty(values, '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222');
+   const reopened = readStudioProperty(JSON.parse(JSON.stringify(first)));
+   assert.equal(reopened.floorNumber, '-1'); assert.equal(reopened.transaction, transaction); assert.equal(reopened.price, '450');
+   const edited = buildStudioProperty({ ...reopened, price: '475' }, first.core.id, first.activeOffer.id);
+   const again = readStudioProperty(edited);
+   assert.equal(again.price, '475'); assert.equal(again.floorNumber, '-1'); assert.equal(edited.core.id, first.core.id);
+  } else {
+   const first = buildStudioRequirement(values, '11111111-1111-4111-8111-111111111111', 'seeker-1');
+   const reopened = readStudioRequirement(JSON.parse(JSON.stringify(first)));
+   assert.equal(reopened.floorNumber, '-1'); assert.equal(reopened.transaction, transaction); assert.equal(reopened.budgetMaximum, '500');
+   const edited = buildStudioRequirement({ ...reopened, budgetMaximum: '525' }, first.id, first.seekerId!);
+   assert.equal(readStudioRequirement(edited).budgetMaximum, '525'); assert.equal(readStudioRequirement(edited).floorNumber, '-1'); assert.equal(edited.seekerId, 'seeker-1');
+  }
+ }
+});
+
 test('Studio kitchens and wanted housing retain exact independent values through save and reopen',()=>{
  const kitchens=[{layout:'american' as const,equipment:'equipped' as const},{layout:'regular' as const,equipment:'unequipped' as const}];
  const offered={...createStudioFormValues('offered','rent'),locationAreaId:'salmiya',price:'400',kitchens};

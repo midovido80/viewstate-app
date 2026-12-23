@@ -246,6 +246,30 @@ test('production residential Studio choice opens its dedicated form directly', a
   }
 });
 
+test('all eight direct choices preserve draft data and restore the chosen type on return', async () => {
+  const route = await import('../app/capture/property-type.tsx');
+  for (const mode of ['offered', 'wanted'] as const) for (const transaction of ['rent', 'sale'] as const) for (const choice of ['apartment', 'studio'] as const) {
+    const context = { ...flowContext, mode, transaction };
+    const harness = routeHarness(context);
+    harness.capture.draft = { propertyCoreId: 'retained-property', offerId: 'retained-offer', locationAreaId: 'salmiya', block: '10', rentalPrice: { amount: 450, currencyCode: 'KWD' }, salePrice: { amount: 450000, currencyCode: 'KWD' } };
+    harness.captureDetails = { bedroomCount: '2', bathroomCount: '2', floorNumber: '-1', mapsLink: 'https://maps.example.test/retained', privateNotes: 'retained note' };
+    const originalDraft = structuredClone(harness.capture.draft);
+    const originalDetails = structuredClone(harness.captureDetails);
+    (findByTestId(renderRoute(route, harness), `${mode === 'wanted' ? 'request' : 'capture'}-sector-residential`).props.onPress as () => void)();
+    (findByTestId(renderRoute(route, harness), `select-type-${choice}`).props.onSelect as () => void)();
+    (findByTestId(renderRoute(route, harness), 'btn-next').props.onPress as () => void)();
+    assert.equal(harness.pushes[0].pathname, choice === 'studio' ? '/capture/studio' : mode === 'offered' ? '/capture/price' : '/requirement/new');
+    assert.equal(harness.pushes[0].params?.apartmentSubtype, choice === 'studio' ? 'studio' : 'standard');
+    assert.deepEqual(harness.capture.draft, originalDraft);
+    for (const key of Object.keys(originalDetails)) assert.deepEqual(harness.captureDetails[key], originalDetails[key]);
+    const returned = routeHarness(harness.params);
+    returned.capture.draft = originalDraft;
+    returned.captureDetails = structuredClone(harness.captureDetails);
+    assert.equal(findByTestId(renderRoute(route, returned), `select-type-${choice}`).props.selected, true);
+    assert.deepEqual(returned.captureDetails, harness.captureDetails);
+  }
+});
+
 test('production Wanted chooser requires an explicit Rent or Buy choice and keeps the exact seeker', async () => {
   const transactionRoute = await import('../app/capture/transaction.tsx');
   const propertyTypeRoute = await import('../app/capture/property-type.tsx');
