@@ -46,6 +46,7 @@ export function propertyMessageDetailValue(field: PropertyDetailField, value: st
   if (field === 'frontageWidthMeters' || field === 'ceilingHeightMeters') {
     return `${value} ${language === 'ar' ? 'متر' : 'm'}`;
   }
+  if (field === 'floorNumber' && value === '-1') return language === 'ar' ? 'سرداب (-1)' : 'Basement (-1)';
   if (field === 'floorNumber' && value === '0') return language === 'ar' ? 'أرضي' : 'Ground floor';
   if (field === 'hasMaidRoom' && value === (language === 'ar' ? 'نعم' : 'Yes')) {
     return language === 'ar' ? 'متوفرة' : 'Available';

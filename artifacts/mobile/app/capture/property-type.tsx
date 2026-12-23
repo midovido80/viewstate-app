@@ -31,6 +31,7 @@ import {
   getPropertyTypeChoices,
   getBuiltPropertySector,
   canonicalPropertyTypeChoice,
+  propertyTypeChoiceSubtype,
   restorePropertyTypeChoice,
   getPropertyTypeChoiceLabel,
   parseFloorUse,
@@ -169,7 +170,7 @@ export default function PropertyTypeScreen() {
     router.setParams({
       ...canonical,
       floorUse: canonical.floorUse,
-      apartmentSubtype: nextType === "duplex" ? "duplex" : undefined,
+      apartmentSubtype: propertyTypeChoiceSubtype(nextType),
     });
   };
 
@@ -186,7 +187,7 @@ export default function PropertyTypeScreen() {
       return;
     const canonical = canonicalPropertyTypeChoice(propertyType);
     const selectedSubtype =
-      propertyType === "duplex" ? "duplex" : apartmentSubtype;
+      propertyTypeChoiceSubtype(propertyType) ?? apartmentSubtype;
     const target = getPropertyFormRoute({
       mode,
       ...(transaction ? { transaction } : {}),
@@ -264,8 +265,8 @@ export default function PropertyTypeScreen() {
     )
       return;
     if (
-      propertyType === "duplex" &&
-      !updateCaptureDetails({ apartmentSubtype: "duplex" })
+      canonical.propertyType === 'apartment' && selectedSubtype &&
+      !updateCaptureDetails({ apartmentSubtype: selectedSubtype === 'standard' ? 'standard_apartment' : selectedSubtype })
     )
       return;
     if (

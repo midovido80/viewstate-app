@@ -22,6 +22,7 @@ import {
 import { matchingTarget } from "@/services/matchingScope";
 import type { HomeQuickAction } from "@/services/assistantHome";
 import { WorkspaceHeader } from "./WorkspaceHeader";
+import { PropertyDraftCard } from "./PropertyDraftCard";
 
 type Props = {
   ready: boolean;
@@ -213,10 +214,11 @@ export function NextHomeCanvas({
             {!properties.length && (
               <Text style={text}>
                 {ar
-                  ? "ابدأ بعقار واحد. يُحفظ في حسابك ولا يُنشر للزملاء إلا باختيارك. على آيفون يمكنك لصق الإعلان وإضافة الصور يدويًا."
-                  : "Start with one property. It stays in your account until you choose to publish. On iPhone, paste the listing and choose photos manually."}
+                  ? "عندك عقار؟ أضف بياناته. عندك عميل يبحث؟ أضف طلبه. وصلك إعلان؟ استورد الرسالة وراجع بياناتها. يُحفظ العقار عندك ولا يُنشر للزملاء إلا باختيارك. على آيفون يمكنك لصق الإعلان وإضافة الصور يدويًا."
+                  : "Have a property? Add its details. Have a client looking? Add a request. Received a listing? Import the message and review its details. Properties stay private until you choose to publish. On iPhone, paste the listing and choose photos manually."}
               </Text>
             )}
+            <PropertyDraftCard />
             <View style={[s.stats, { flexDirection: row }]}>
               <Pressable
                 accessibilityRole="button"

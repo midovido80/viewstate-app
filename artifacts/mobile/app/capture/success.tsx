@@ -114,6 +114,11 @@ export default function SuccessScreen() {
           ? "اتحفظ عندك فقط — لم يُنشر في دائرة الثقة. الحساب المسجل يزامن البيانات والمرفقات إلى مساحة سحابية خاصة؛ الضيف يحفظها على الجهاز. تقدر تشاركه الآن أو تدعو زميلًا لاحقًا بدون إعادة إدخاله."
           : "Saved to your account only — not published to Trust Circles. Signed-in accounts sync data and attachments to private cloud storage; guests save on this device. Share now or invite a colleague later without entering it again."}
       </Text>
+      {propertyCoreId && !showCaptureFollowUp && <Button
+        title={language === 'ar' ? 'استكمل البيانات والصور' : 'Complete details and photos'}
+        onPress={() => navigateOnce(`/property/${encodeURIComponent(propertyCoreId)}/enrich`)}
+        size="large" testID="saved-complete-details"
+      />}
       {savedProperty && (
         <Button
           title={
@@ -161,7 +166,7 @@ export default function SuccessScreen() {
             testID="btn-add-property-details"
           />
           <Button
-            title={t("summary.later")}
+          title={t("summary.later")}
             onPress={() => navigateOnce(destinations.home, true)}
             variant="outline"
             size="large"

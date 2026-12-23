@@ -29,7 +29,7 @@ import { persistAttachmentsThenDeleteRemoved, persistNewAttachmentsOrDeleteOnFai
 import { readFile } from 'node:fs/promises';
 import { transitionCaptureAreaValidation } from '@/services/captureAreaValidation';
 import { getCaptureMapsLinkValidationError } from '@/services/captureMapsLinkValidation';
-import { getPropertySuccessRoutes } from '@/services/propertyDetailPresentation';
+import { getPropertySuccessRoutes, formatPropertyDetailValue } from '@/services/propertyDetailPresentation';
 import { hasPopulatedCategoryCapture } from '@/services/propertyDemoCatalog';
 import { getPropertyFormRoute } from '@/services/propertyFormRoutes';
 import {
@@ -39,6 +39,18 @@ import {
 } from '@/services/propertyFormRoutes';
 import { APARTMENT_SUBTYPES, PROPERTY_TYPES } from '@workspace/property-domain';
 import { createEditDraft } from '@/services/propertyUpdateRecovery';
+import { propertyCompletionSections } from '@/services/propertyCompletionSections';
+
+test('basement apartment details survive capture and JSON persistence with a readable label', () => {
+  const projected = projectDraftToProperty({ propertyCoreId: 'basement-test', offerId: 'basement-offer', propertyType: 'apartment', transaction: 'rent', locationAreaId: 'salmiya', rentalPrice: { amount: 450, currencyCode: 'KWD' }, rentalPeriodId: 'monthly' });
+  assert.equal(projected.ok, true);
+  if (!projected.ok) return;
+  const saved = buildPropertyWithCaptureDetails(projected.value, { apartmentSubtype: 'standard_apartment', bedroomCount: '2', bathroomCount: '2', floorNumber: '-1' }, true);
+  const reopened = JSON.parse(JSON.stringify(saved)) as Property;
+  assert.equal((reopened.typeDetails as { floorNumber?: number }).floorNumber, -1);
+  assert.equal(formatPropertyDetailValue('floorNumber', -1, 'ar'), 'سرداب (-1)');
+  assert.deepEqual(propertyCompletionSections(reopened, false, 'ar'), ['الصور', 'الموقع الدقيق', 'مصدر العرض']);
+});
 
 class MemoryStorage {
   private values = new Map<string, string>();

@@ -198,6 +198,7 @@ export function formatPropertyDetailValue(
     };
     return labels[value as keyof typeof labels][language === "ar" ? 1 : 0];
   }
+  if (field === "floorNumber" && Number(value) === -1) return language === "ar" ? "سرداب (-1)" : "Basement (-1)";
   return toEnglishDigits(String(value));
 }
 

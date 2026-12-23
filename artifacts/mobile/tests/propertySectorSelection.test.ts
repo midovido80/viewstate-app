@@ -7,6 +7,7 @@ import { buildPropertyWithCaptureDetails } from '../services/propertyCaptureDeta
 import { validateProperty } from '@workspace/property-domain';
 import type { Property, PropertyType, SeekerRequirement } from '@workspace/property-domain';
 import { getPropertyFormRoute } from '../services/propertyFormRoutes.ts';
+import { propertyTypeChoiceSubtype } from '../services/propertySectorSelection.ts';
 
 test('All is the default and selected sector toggles back to All', () => {
   assert.equal(parsePropertySector(undefined), 'all');
@@ -20,10 +21,28 @@ test('All is the default and selected sector toggles back to All', () => {
 
 test('sector lists expose named Floor choices and keep Duplex residential', () => {
   assert.deepEqual(getPropertyTypeChoices('commercial'), ['commercial_complex', 'commercial_floor', 'office', 'shop', 'warehouse', 'other_built_property']);
-  assert.deepEqual(getPropertyTypeChoices('residential'), ['whole_building', 'apartment', 'duplex', 'residential_floor', 'house', 'villa', 'chalet', 'other_built_property']);
+  assert.deepEqual(getPropertyTypeChoices('residential'), ['whole_building', 'apartment', 'studio', 'duplex', 'residential_floor', 'house', 'villa', 'chalet', 'other_built_property']);
   const all = getPropertyTypeChoices('all');
   assert.equal(new Set(all).size, all.length);
-  assert.equal(all.length, 13);
+  assert.equal(all.length, 14);
+});
+
+test('Studio and Apartment open their own existing forms directly with person context intact', () => {
+  for (const mode of ['offered', 'wanted'] as const) for (const transaction of ['sale', 'rent'] as const) {
+    for (const choice of ['apartment', 'studio'] as const) {
+      const canonical = canonicalPropertyTypeChoice(choice);
+      const route = getPropertyFormRoute({ mode, transaction, ...canonical, apartmentSubtype: propertyTypeChoiceSubtype(choice), seekerId: 'client', linkPersonId: 'owner', sourceRole: 'owner' });
+      assert.equal(canonical.propertyType, 'apartment');
+      assert.equal(route.kind, choice === 'studio' ? 'studio' : mode === 'offered' ? 'offered' : 'wanted');
+      assert.equal(route.params.apartmentSubtype, choice === 'studio' ? 'studio' : 'standard');
+      assert.equal(route.params.seekerId, 'client');
+      assert.equal(route.params.linkPersonId, 'owner');
+      assert.equal(route.params.sourceRole, 'owner');
+      assert.equal(restorePropertyTypeChoice(canonical.propertyType, canonical.apartmentSubtype), choice);
+    }
+  }
+  assert.equal(getPropertyTypeChoices('commercial').includes('studio'), false);
+  assert.equal(getPropertyTypeChoiceLabel('studio', 'ar', 'شقة'), 'استوديو');
 });
 
 test('direct Duplex retains the existing canonical apartment subtype', () => {

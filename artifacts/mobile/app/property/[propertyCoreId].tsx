@@ -4,6 +4,7 @@ import { discardPropertyDraftForAction, propertyActionBlocker } from '@/services
 import { PropertyActionRecoveryDialog } from '@/components/PropertyActionRecoveryDialog';
 import { pilot2Theme as theme } from '@/constants/pilot2Theme';
 import { Text } from "@/components/AppText";
+import { propertyCompletionSections } from '@/services/propertyCompletionSections';
 import { changeListingStatus, listingStatus, type ListingStatus } from '@/services/propertyLifecycle';
 import { PropertyCircleShare } from '@/components/PropertyCircleShare';
 import { usePropertyWizardValidation } from '@/hooks/usePropertyWizardValidation';
@@ -1599,6 +1600,11 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
                 />
               </View>
             ) : null}
+              <View testID="property-completion-card" style={{ gap: 8, padding: 16, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.card }}>
+                <Button title={language === 'ar' ? 'استكمل البيانات والصور' : 'Complete details and photos'} onPress={handleEdit} testID="property-complete-details" />
+                <Text style={{ color: colors.mutedForeground, fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'راجع المواصفات والخدمات والصور والموقع ومصدر العرض. الحقول الاختيارية تظل اختيارية، ويمكنك استكمالها لاحقًا.' : 'Review specifications, services, photos, location and the listing source. Optional fields stay optional and can be completed later.'}</Text>
+                {propertyCompletionSections(property, !!source, language).length > 0 && <Text testID="property-unentered-sections" style={{ color: colors.mutedForeground, fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' }}>{(language === 'ar' ? 'أقسام لم تُضف لها بيانات: ' : 'Sections without entries: ') + propertyCompletionSections(property, !!source, language).join(language === 'ar' ? '، ' : ', ')}</Text>}
+              </View>
               <View testID="property-identity-card" style={{gap:8,paddingVertical:8}}>
                 <PropertyStatus property={property}/>
                 <Text style={{fontFamily:fonts.bold,color:colors.foreground,fontSize:23,lineHeight:30,textAlign:isRTL?'right':'left'}}>{property.listingTitle?.trim() || savedTypeLabel}</Text>

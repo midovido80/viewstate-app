@@ -75,10 +75,13 @@ export function NumericQuickPick({
   );
   const { expanded, pending, invalid } = visibleState;
 
-  const parsedValue = parseExactIntegerInput(value);
+  const minimum = quickPickValues.includes(-1) ? -1 : 0;
+  const parsedValue = parseExactIntegerInput(value, minimum);
   const exactInputLabel =
     language === "ar" ? `${label}: قيمة دقيقة` : `${label}: exact value`;
-  const invalidLabel = requireExactValue
+  const invalidLabel = minimum === -1
+    ? language === 'ar' ? 'اختر سرداب (-1) أو أدخل رقم دور صحيحًا من 0 فأعلى' : 'Choose Basement (-1) or enter a whole floor number of 0 or higher'
+    : requireExactValue
     ? quickPickValues.includes(0)
       ? language === "ar"
         ? "أدخل عددًا صحيحًا غير سالب"
@@ -101,7 +104,7 @@ export function NumericQuickPick({
 
   if (inline) {
     const choose = (next: string) => {
-      const parsed = parseExactIntegerInput(next);
+      const parsed = parseExactIntegerInput(next, minimum);
       setValidity(next.trim() !== "" && parsed.kind !== "valid");
       onChangeText(next);
     };
@@ -160,7 +163,7 @@ export function NumericQuickPick({
             accessibilityLabel={
               (language === "ar" ? "تقليل " : "Decrease ") + label
             }
-            disabled={broken || count === 0}
+            disabled={broken || count <= minimum}
             onPress={() => choose(String(count - 1))}
             style={{
               minWidth: 48,
@@ -234,7 +237,9 @@ export function NumericQuickPick({
               ...quickPickValues.map((option) => ({
                 value: String(option),
                 label:
-                  option === 0
+                  option === -1
+                    ? language === "ar" ? "سرداب (-1)" : "Basement (-1)"
+                    : option === 0
                     ? language === "ar"
                       ? "لا يوجد (0)"
                       : "None (0)"

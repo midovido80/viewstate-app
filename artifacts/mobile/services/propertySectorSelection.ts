@@ -6,11 +6,12 @@ import {
 
 export type PropertySectorFilter = "all" | FloorUse;
 export type PropertyTypeChoice =
-  PropertyType | "duplex" | "residential_floor" | "commercial_floor";
+  PropertyType | "studio" | "duplex" | "residential_floor" | "commercial_floor";
 
 const RESIDENTIAL: readonly PropertyTypeChoice[] = [
   "whole_building",
   "apartment",
+  "studio",
   "duplex",
   "residential_floor",
   "house",
@@ -48,7 +49,7 @@ export function getPropertyTypeChoices(
 ): readonly PropertyTypeChoice[] {
   const choices = PROPERTY_TYPES.flatMap<PropertyTypeChoice>((type) =>
     type === "apartment"
-      ? [type, "duplex" as const]
+      ? [type, "studio" as const, "duplex" as const]
       : type === "floor"
         ? ["residential_floor" as const, "commercial_floor" as const]
         : [type],
@@ -77,19 +78,25 @@ export function getRequirementPropertyTypes(
 
 export function canonicalPropertyTypeChoice(choice: PropertyTypeChoice): {
   propertyType: PropertyType;
-  apartmentSubtype?: "duplex";
+  apartmentSubtype?: "studio" | "duplex";
   floorUse?: FloorUse;
 } {
   if (choice === "residential_floor")
     return { propertyType: "floor", floorUse: "residential" };
   if (choice === "commercial_floor")
     return { propertyType: "floor", floorUse: "commercial" };
+  if (choice === "studio")
+    return { propertyType: "apartment", apartmentSubtype: "studio" };
   return choice === "duplex"
     ? {
         propertyType: "apartment" as const,
         apartmentSubtype: "duplex" as const,
       }
     : { propertyType: choice };
+}
+
+export function propertyTypeChoiceSubtype(choice: PropertyTypeChoice) {
+  return choice === 'apartment' ? 'standard_apartment' as const : canonicalPropertyTypeChoice(choice).apartmentSubtype;
 }
 
 /** Shared types need an explicit stored use; never infer it from labels or notes. */
@@ -119,6 +126,7 @@ export function restorePropertyTypeChoice(
         ? "commercial_floor"
         : undefined;
   if (propertyType === "apartment" && subtype === "duplex") return "duplex";
+  if (propertyType === "apartment" && subtype === "studio") return "studio";
   return propertyType;
 }
 
@@ -144,6 +152,7 @@ export function getPropertyTypeChoiceLabel(
   fallback: string,
 ): string {
   if (choice === "duplex") return language === "ar" ? "دوبلكس" : "Duplex";
+  if (choice === "studio") return language === "ar" ? "استوديو" : "Studio";
   const canonical = canonicalPropertyTypeChoice(choice);
   return canonical.propertyType === "floor"
     ? getFloorTypeLabel(canonical.floorUse, language, fallback)

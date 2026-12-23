@@ -858,7 +858,7 @@ export function validateSeekerRequirement(
             !CATALOG_NUMBER_FIELDS.has(field) ||
             typeof preference.value !== "number" ||
             !Number.isFinite(preference.value) ||
-            preference.value < 0 ||
+            preference.value < (field === "floorNumber" ? -1 : 0) ||
             preference.value > Number.MAX_SAFE_INTEGER ||
             (CATALOG_COUNT_FIELDS.has(field) &&
               !Number.isSafeInteger(preference.value)) ||

@@ -486,8 +486,8 @@ test("Synthetic enrichment route preserves the bounded post-save entry points an
   );
   sourceMatch(translations, /'summary\.done': 'Done'/);
   sourceMatch(translations, /'summary\.done': 'تم'/);
-  sourceMatch(translations, /'summary\.add_details': 'Add details now'/);
-  sourceMatch(translations, /'summary\.add_details': 'إضافة التفاصيل الآن'/);
+  sourceMatch(translations, /'summary\.add_details': 'Complete details and photos'/);
+  sourceMatch(translations, /'summary\.add_details': 'استكمل البيانات والصور'/);
   sourceMatch(translations, /'detail\.continue_details': 'Continue details'/);
   sourceMatch(translations, /'detail\.continue_details': 'متابعة التفاصيل'/);
   sourceMatch(enrichmentSource, /router\.replace/);
