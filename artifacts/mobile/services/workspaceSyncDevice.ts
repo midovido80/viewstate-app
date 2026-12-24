@@ -102,13 +102,13 @@ export function createWorkspaceSyncDevice(
         );
         const file = new FileSystem.File(uri);
         if (!file.exists) throw new Error("SYNC_MEDIA_MISSING");
-        return (await file.bytes()).buffer;
+        return new Uint8Array(await file.bytes()).buffer;
       },
       async hash(bytes) {
         stage = "attachment_hash";
         const digest = await Crypto.digest(
           Crypto.CryptoDigestAlgorithm.SHA256,
-          bytes,
+          new Uint8Array(bytes),
         );
         return Array.from(new Uint8Array(digest), (x) =>
           x.toString(16).padStart(2, "0"),
