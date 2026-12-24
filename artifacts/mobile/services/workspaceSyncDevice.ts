@@ -86,6 +86,33 @@ export function createWorkspaceSyncDevice(
         );
   const media = createWorkspaceMedia(
     {
+      yieldToUI: () => new Promise((resolve) => setTimeout(resolve, 0)),
+      ...(Platform.OS !== "web"
+        ? {
+            async revision(uri: string) {
+              stage = "attachment_read";
+              assertOwnedMediaUri(
+                uri,
+                new FileSystem.Directory(
+                  FileSystem.Paths.document,
+                  resources.mediaDirectory,
+                ).uri,
+              );
+              const file = new FileSystem.File(uri);
+              if (!file.exists) throw new Error("SYNC_MEDIA_MISSING");
+              const info = file.info();
+              return Number.isFinite(info.size) &&
+                Number.isFinite(info.modificationTime) &&
+                info.modificationTime! > 0
+                ? JSON.stringify([
+                    info.size,
+                    info.modificationTime,
+                    info.creationTime ?? null,
+                  ])
+                : null;
+            },
+          }
+        : {}),
       async read(uri) {
         stage = "attachment_read";
         if (blobs) {
@@ -102,7 +129,11 @@ export function createWorkspaceSyncDevice(
         );
         const file = new FileSystem.File(uri);
         if (!file.exists) throw new Error("SYNC_MEDIA_MISSING");
-        return new Uint8Array(await file.bytes()).buffer;
+        const bytes = await file.bytes();
+        return bytes.byteOffset === 0 &&
+          bytes.byteLength === bytes.buffer.byteLength
+          ? bytes.buffer
+          : bytes.slice().buffer;
       },
       async hash(bytes) {
         stage = "attachment_hash";

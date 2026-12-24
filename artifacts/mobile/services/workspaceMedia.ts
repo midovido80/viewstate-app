@@ -1,6 +1,8 @@
 import type { SyncRecords } from "./workspaceSync";
 import type { Property } from "@workspace/property-domain";
 export interface SyncMediaPort {
+  revision?(uri: string): Promise<string | null>;
+  yieldToUI?(): Promise<void>;
   read(uri: string): Promise<ArrayBuffer>;
   hash(bytes: ArrayBuffer): Promise<string>;
   upload(hash: string, bytes: ArrayBuffer, mime: string): Promise<void>;
@@ -15,6 +17,7 @@ export function createWorkspaceMedia(
   const uploaded = new Set<string>(),
     local = new Map<string, string>(),
     hashByUri = new Map<string, string>();
+  const verified = new Map<string, { revision: string; hash: string }>();
   async function rewrite(records: SyncRecords, toCloud: boolean) {
     const result: SyncRecords = { ...records };
     for (const [key, value] of Object.entries(records)) {
@@ -24,22 +27,47 @@ export function createWorkspaceMedia(
       const attachments = [];
       for (const item of p.attachments) {
         assertActive();
+        await port.yieldToUI?.();
+        assertActive();
         let uri = item.managedUri;
         if (toCloud) {
           if (uri.startsWith(prefix)) {
             if (!/^[0-9a-f]{64}$/.test(uri.slice(prefix.length)))
               throw new Error("SYNC_MEDIA_REFERENCE");
           } else {
+            const revision = (await port.revision?.(uri)) ?? null;
+            assertActive();
+            const cached = verified.get(uri);
+            if (
+              revision !== null &&
+              cached?.revision === revision &&
+              uploaded.has(cached.hash)
+            ) {
+              attachments.push({ ...item, managedUri: prefix + cached.hash });
+              continue;
+            }
+            verified.delete(uri);
+            const previous = hashByUri.get(uri);
+            if (previous && local.get(previous) === uri) local.delete(previous);
+            hashByUri.delete(uri);
             const bytes = await port.read(uri);
             assertActive();
             const hash = await port.hash(bytes);
+            assertActive();
             if (!/^[0-9a-f]{64}$/.test(hash))
               throw new Error("SYNC_MEDIA_HASH");
+            if (port.revision && revision !== (await port.revision(uri)))
+              throw new Error("SYNC_LOCAL_CHANGED");
+            assertActive();
             if (!uploaded.has(hash)) {
               await port.upload(hash, bytes, item.mimeType);
               assertActive();
               uploaded.add(hash);
             }
+            if (port.revision && revision !== (await port.revision(uri)))
+              throw new Error("SYNC_LOCAL_CHANGED");
+            assertActive();
+            if (revision !== null) verified.set(uri, { revision, hash });
             local.set(hash, uri);
             hashByUri.set(uri, hash);
             uri = prefix + hash;
@@ -57,7 +85,9 @@ export function createWorkspaceMedia(
           } else {
             const bytes = await port.download(hash);
             assertActive();
-            if ((await port.hash(bytes)) !== hash)
+            const downloadedHash = await port.hash(bytes);
+            assertActive();
+            if (downloadedHash !== hash)
               throw new Error("SYNC_MEDIA_HASH_MISMATCH");
             uri = await port.write(hash, bytes, item.mimeType);
             assertActive();
