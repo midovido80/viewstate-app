@@ -51,6 +51,8 @@ function loadExpo(relative: string): any {
 const expo = loadExpo("Crypto.ts");
 const fixture: any = {
   expo,
+  exists: true,
+  modified: 123,
   bytes: new Uint8Array([99, 0, 128, 255, 42, 88]).subarray(1, 5),
   port: null,
 };
@@ -63,7 +65,7 @@ const stubs = new Map([
   ],
   [
     "expo-file-system",
-    "export const Paths={document:'file:///app/documents/'};export class Directory{uri='file:///app/documents/owner/';create(){}}export class File{exists=true;constructor(uri){this.uri=uri}async bytes(){return globalThis.__nativeSyncMedia.bytes}}",
+    "export const Paths={document:'file:///app/documents/'};export class Directory{uri='file:///app/documents/owner/';create(){}}export class File{get exists(){return globalThis.__nativeSyncMedia.exists}constructor(uri){this.uri=uri}info(){const f=globalThis.__nativeSyncMedia;return{size:f.bytes.byteLength,modificationTime:f.modified,creationTime:10}}async bytes(){return globalThis.__nativeSyncMedia.bytes}}",
   ],
   [
     "./attachments",
@@ -107,7 +109,51 @@ registerHooks({
   },
 });
 
+test("native revision checks ownership and existence, falls back when timestamps are unavailable, and avoids copying full-buffer file reads", async () => {
+  const { createWorkspaceSyncDevice } =
+    await import("../services/workspaceSyncDevice");
+  fixture.bytes = new Uint8Array([1, 2, 3]);
+  fixture.exists = true;
+  fixture.modified = 123;
+  createWorkspaceSyncDevice(
+    {
+      scope: { kind: "google", userId: "owner", assertActive() {} },
+      syncAccess: { storage: { getItem() {}, setItem() {} } },
+      mediaDirectory: "owner",
+    } as any,
+    {
+      configuration: {
+        url: "https://synthetic.invalid",
+        publishableKey: "public",
+      },
+    } as any,
+  );
+  const port = fixture.port;
+  const uri = "file:///app/documents/owner/picture.jpg";
+  assert.equal(await port.revision(uri), JSON.stringify([3, 123, 10]));
+  assert.equal(await port.read(uri), fixture.bytes.buffer);
+  await assert.rejects(
+    port.revision("file:///app/documents/other/picture.jpg"),
+    /MEDIA_OWNER_MISMATCH/,
+  );
+  fixture.modified = null;
+  assert.equal(await port.revision(uri), null);
+  fixture.exists = false;
+  await assert.rejects(port.revision(uri), /SYNC_MEDIA_MISSING/);
+  let yielded = false;
+  const pending = port.yieldToUI().then(() => {
+    yielded = true;
+  });
+  assert.equal(yielded, false);
+  await pending;
+  assert.equal(yielded, true);
+  fixture.exists = true;
+});
+
 test("installed Expo digest reproduces Android's ArrayBuffer rejection and the production sync port supplies TypedArray bytes without modifying files", async () => {
+  fixture.bytes = new Uint8Array([99, 0, 128, 255, 42, 88]).subarray(1, 5);
+  fixture.exists = true;
+  nativeCalls = 0;
   const { createWorkspaceSyncDevice } =
     await import("../services/workspaceSyncDevice");
   await assert.rejects(
