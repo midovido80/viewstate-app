@@ -37,7 +37,7 @@ const fixture = {
 const stubs = new Map([
   [
     "react",
-    "export function useState(v){const f=globalThis.__backupUI,i=f.cursor++;if(!(i in f.values))f.values[i]=v;return[f.values[i],v=>f.values[i]=v]} export function useRef(v){const f=globalThis.__backupUI,i=f.cursor++;return f.values[i]??=( {current:v})}",
+    "export function useState(v){const f=globalThis.__backupUI,i=f.cursor++;if(!(i in f.values))f.values[i]=v;return[f.values[i],v=>f.values[i]=v]} export const useSyncExternalStore=(_subscribe,get)=>get();export function useRef(v){const f=globalThis.__backupUI,i=f.cursor++;return f.values[i]??=( {current:v})}",
   ],
   [
     "react/jsx-runtime",
@@ -58,7 +58,7 @@ const stubs = new Map([
   ],
   [
     "@/services/manualBackupDevice",
-    "export const backupErrorMessage=()=> 'لم يكتمل التصدير';",
+    "export const backupErrorMessage=()=> 'لم يكتمل التصدير';export const manualBackupLimitLabel='2 GB';",
   ],
   [
     "./ui",
@@ -119,8 +119,8 @@ test("My data confirms private backup, prevents duplicate exports, retains last 
   assert.equal(confirm.props.visible, true);
   confirm.props.onConfirm();
   confirm.props.onConfirm();
-  assert.equal(fixture.exports, 1);
   await new Promise((r) => setImmediate(r));
+  assert.equal(fixture.exports, 1);
   nodes = render();
   assert.ok(
     nodes.some(
@@ -147,6 +147,6 @@ test("My data confirms private backup, prevents duplicate exports, retains last 
   assert.equal(
     nodes.find((n) => n.props?.testID === "manual-backup-export").props
       .disabled,
-    true,
+    false,
   );
 });

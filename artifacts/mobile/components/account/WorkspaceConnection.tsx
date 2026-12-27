@@ -102,6 +102,8 @@ export function WorkspaceConnection({
         again = true;
         return;
       }
+      const finishSync = resources.syncAccess?.beginSync?.();
+      if (finishSync === null) return;
       flight = true;
       setSyncBusy(true);
       let phase = "session";
@@ -159,6 +161,7 @@ export function WorkspaceConnection({
         );
         if (reason === "pending") again = true;
       } finally {
+        finishSync?.();
         flight = false;
         if (alive) setSyncBusy(false);
         if (again && alive) {

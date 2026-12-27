@@ -1,9 +1,13 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { useUserData } from "@/contexts/UserDataContext";
 import { useRealAccount } from "@/contexts/RealAccountContext";
 import { useGuestAccount } from "@/contexts/GuestAccountContext";
 import { useWorkspaceSync } from "@/contexts/WorkspaceSyncContext";
-import { backupErrorMessage } from "@/services/manualBackupDevice";
+import {
+  backupErrorMessage,
+  manualBackupLimitLabel,
+} from "@/services/manualBackupDevice";
+import { createManualBackupJob } from "@/services/manualBackupJob";
 import {
   workspaceSyncPhaseLabel,
   workspaceSyncFailureMessage,
@@ -27,41 +31,39 @@ export function DataActions() {
   const { L, language } = useL();
   const ar = language === "ar";
   const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const running = useRef(false);
-  const exportBackup = async () => {
-    if (!data.exportBackup || running.current) return;
-    running.current = true;
+  const fallback = useRef(
+    createManualBackupJob(async (profile, progress) => {
+      if (!data.exportBackup) throw Error("BACKUP_STORAGE_UNAVAILABLE");
+      return data.exportBackup(profile, progress);
+    }),
+  );
+  const job = data.backupJob ?? fallback.current;
+  const {
+    busy,
+    files: progress,
+    result,
+    error: failure,
+    stage,
+  } = useSyncExternalStore(job.subscribe, job.getSnapshot, job.getSnapshot);
+  const message = !result
+    ? ""
+    : result.complete
+      ? L(
+          "تم تجهيز وفحص النسخة الكاملة وفتح خيارات الحفظ. اختَر مكانًا لحفظ ملف ZIP؛ فتح الخيارات وحده لا يؤكد حفظه خارج التطبيق.",
+          "Complete archive prepared and verified. Choose where to save the ZIP; opening the chooser alone does not confirm an external copy was saved.",
+        )
+      : L(
+          "النسخة غير مكتملة: " +
+            result.missing.length +
+            " ملف مسجّل غير متاح على الجهاز. البيانات المتاحة محفوظة في الملف، وقائمة النواقص في manifest.json. لا تعتمد عليها كنسخة كاملة.",
+          "Incomplete archive: " +
+            result.missing.length +
+            " referenced files are unavailable on this device. Available data and a missing-file list are included. Do not rely on it as a complete backup.",
+        );
+  const error = failure ? backupErrorMessage(failure, ar) : "";
+  const exportBackup = () => {
     setConfirm(false);
-    setBusy(true);
-    setError("");
-    setMessage("");
-    setProgress(0);
-    try {
-      const result = await data.exportBackup(
-        account?.profile ?? guest?.identity ?? null,
-        setProgress,
-      );
-      setMessage(
-        result.complete
-          ? L(
-              "تم تجهيز وفحص النسخة الكاملة وفتح خيارات الحفظ. اختَر مكانًا لحفظ ملف ZIP؛ فتح الخيارات وحده لا يؤكد حفظه خارج التطبيق.",
-              "Complete archive prepared and verified. Choose where to save the ZIP; opening the chooser alone does not confirm an external copy was saved.",
-            )
-          : L(
-              `النسخة غير مكتملة: ${result.missing.length} ملف مسجّل غير متاح على الجهاز. البيانات المتاحة محفوظة في الملف، وقائمة النواقص في manifest.json. لا تعتمد عليها كنسخة كاملة.`,
-              `Incomplete archive: ${result.missing.length} referenced files are unavailable on this device. Available data and a missing-file list are included. Do not rely on it as a complete backup.`,
-            ),
-      );
-    } catch (e) {
-      setError(backupErrorMessage(e, ar));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
+    void job.start(account?.profile ?? guest?.identity ?? null);
   };
   return (
     <>
@@ -76,22 +78,33 @@ export function DataActions() {
         <Btn
           testID="manual-backup-export"
           label={
-            busy
+            busy && stage === "waiting"
               ? L(
-                  `جاري تجهيز النسخة… ${progress} ملف`,
-                  `Preparing backup… ${progress} files`,
+                  "بانتظار انتهاء المزامنة الحالية…",
+                  "Waiting for current sync…",
                 )
-              : L("حفظ نسخة احتياطية كاملة", "Export full backup")
+              : busy && stage === "verifying"
+                ? L("جاري فحص ملف النسخة…", "Verifying archive…")
+                : busy
+                  ? L(
+                      `جاري تجهيز النسخة… ${progress} ملف`,
+                      `Preparing backup… ${progress} files`,
+                    )
+                  : L("حفظ نسخة احتياطية كاملة", "Export full backup")
           }
-          disabled={busy || Boolean(sync?.busy) || !data.exportBackup}
+          disabled={busy || !(data.backupJob || data.exportBackup)}
           onPress={() => setConfirm(true)}
         />
         {!!message && <Note>{message}</Note>}
         {!!error && <ErrorText>{error}</ErrorText>}
         <Note>
           {L(
-            "حد التصدير الحالي 128 ميجابايت؛ إذا تجاوزته البيانات تتوقف العملية دون استبعاد ملفات. الاستعادة من ملف النسخة ليست متاحة من الواجهة حاليًا. احتفظ بالملف في مكان خاص وآمن.",
-            "The current export limit is 128 MB; larger exports stop without omitting files. Restoring an archive is not available in the app yet. Keep it in a private, safe location.",
+            "حد التصدير الحالي " +
+              manualBackupLimitLabel +
+              "؛ إذا تجاوزته البيانات تتوقف العملية دون استبعاد ملفات. الاستعادة من ملف النسخة ليست متاحة من الواجهة حاليًا. احتفظ بالملف في مكان خاص وآمن.",
+            "The current export limit is " +
+              manualBackupLimitLabel +
+              "; larger exports stop without omitting files. Restoring an archive is not available in the app yet. Keep it in a private, safe location.",
           )}
         </Note>
       </Card>

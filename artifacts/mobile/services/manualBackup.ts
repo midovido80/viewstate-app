@@ -10,6 +10,7 @@ export interface BackupFile {
   version: string;
   size: number;
   read(): Promise<Uint8Array>;
+  chunks?(): AsyncIterable<Uint8Array>;
 }
 export interface BackupPort {
   assertActive(): void;
@@ -19,7 +20,10 @@ export interface BackupPort {
 }
 export const BACKUP_MAX_BYTES = 128 * 1024 * 1024;
 
-function references(value: unknown, found = new Set<string>()): Set<string> {
+export function backupReferences(
+  value: unknown,
+  found = new Set<string>(),
+): Set<string> {
   if (typeof value === "string") {
     if (
       /^(file:|content:|ph:|viewstate-web-attachment:|viewstate-cloud-media:)/.test(
@@ -29,11 +33,11 @@ function references(value: unknown, found = new Set<string>()): Set<string> {
       found.add(value);
     else if (/^\s*[\[{]/.test(value)) {
       try {
-        references(JSON.parse(value), found);
+        backupReferences(JSON.parse(value), found);
       } catch {}
     }
   } else if (value && typeof value === "object") {
-    for (const item of Object.values(value)) references(item, found);
+    for (const item of Object.values(value)) backupReferences(item, found);
   }
   return found;
 }
@@ -93,7 +97,7 @@ export async function buildManualBackup(
   const available = new Set(
     media.flatMap((f) => (f.cloudUri ? [f.uri, f.cloudUri] : [f.uri])),
   );
-  const missing = [...references([before.storage, before.tables])].filter(
+  const missing = [...backupReferences([before.storage, before.tables])].filter(
     (uri) => !available.has(uri),
   );
   const manifest = {

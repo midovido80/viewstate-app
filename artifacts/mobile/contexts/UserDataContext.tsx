@@ -1,5 +1,6 @@
 import { incomingImportNative } from "@/services/incomingImportNative";
 import { exportManualBackup } from "@/services/manualBackupDevice";
+import { createManualBackupJob } from "@/services/manualBackupJob";
 import React, { createContext, useContext, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { store } from "@/services/persistence";
@@ -22,8 +23,13 @@ import { assertOwnedMediaUri } from "@/services/accountMedia";
 import { Platform } from "react-native";
 
 export type UserResources = ReturnType<typeof createAccountRepositoriesDevice>;
+const backupJobFor = (resources: UserResources) =>
+  createManualBackupJob((profile, progress) =>
+    exportManualBackup(resources, profile, progress),
+  );
 const Context = createContext<ReturnType<typeof buildUserData> | null>(null);
 const legacy = {
+  backupJob: undefined as ReturnType<typeof backupJobFor> | undefined,
   exportBackup: undefined as
     | undefined
     | ((
@@ -226,6 +232,7 @@ export function buildUserData(resources: UserResources) {
   };
   return {
     maintainDeletions,
+    backupJob: backupJobFor(resources),
     exportBackup: (profile: unknown, progress?: (files: number) => void) =>
       exportManualBackup(resources, profile, progress),
     subscribeSync: resources.subscribeSync,

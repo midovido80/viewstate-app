@@ -5,6 +5,8 @@ import * as FileSystem from "expo-file-system";
 import { createIndexedDbWebAttachmentBlobStore } from "./attachments";
 import { assertOwnedMediaUri } from "./accountMedia";
 import { createWorkspaceMedia } from "./workspaceMedia";
+import { createNativeWorkspaceTransfer } from "./nativeWorkspaceTransfer";
+import { yieldToUI } from "./chunkedFiles";
 import {
   createWorkspaceSync,
   stableSync,
@@ -25,6 +27,19 @@ import {
 import type { UserResources } from "@/contexts/UserDataContext";
 import type { createGoogleAccountDevice } from "./googleAccountDevice";
 type Device = Awaited<ReturnType<typeof createGoogleAccountDevice>>;
+async function workspaceToken(resources: UserResources, device: Device) {
+  const { data, error } = await device.client.auth.getSession();
+  resources.scope.assertActive();
+  if (
+    error ||
+    !data.session ||
+    data.session.user.id.toLowerCase() !== resources.scope.userId ||
+    !data.session.expires_at ||
+    data.session.expires_at * 1000 <= Date.now()
+  )
+    throw Error("SYNC_REAUTHENTICATE");
+  return data.session.access_token;
+}
 export function createWorkspaceAccountRequest(
   resources: UserResources,
   device: Device,
@@ -35,19 +50,7 @@ export function createWorkspaceAccountRequest(
     throw new Error("SYNC_GOOGLE_ACCOUNT_REQUIRED");
   return createAccountCloudRequest(
     device.configuration,
-    async () => {
-      const { data, error } = await device.client.auth.getSession();
-      assert();
-      if (
-        error ||
-        !data.session ||
-        data.session.user.id.toLowerCase() !== resources.scope.userId ||
-        !data.session.expires_at ||
-        data.session.expires_at * 1000 <= Date.now()
-      )
-        throw new Error("SYNC_REAUTHENTICATE");
-      return data.session.access_token;
-    },
+    () => workspaceToken(resources, device),
     assert,
   );
 }
@@ -86,7 +89,17 @@ export function createWorkspaceSyncDevice(
         );
   const media = createWorkspaceMedia(
     {
-      yieldToUI: () => new Promise((resolve) => setTimeout(resolve, 0)),
+      ...(Platform.OS !== "web"
+        ? createNativeWorkspaceTransfer(
+            resources,
+            device.configuration,
+            () => workspaceToken(resources, device),
+            (value) => {
+              stage = value;
+            },
+          )
+        : {}),
+      yieldToUI,
       ...(Platform.OS !== "web"
         ? {
             async revision(uri: string) {
