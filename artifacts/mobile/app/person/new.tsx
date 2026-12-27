@@ -11,7 +11,9 @@ import { useRef, useState } from "react";
 import {
   Keyboard,
   Modal,
+  Platform,
   StyleSheet,
+  Switch,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -52,6 +54,7 @@ import {
 } from "@/services/quickCapture";
 import { useImportAutosave } from "@/hooks/useImportAutosave";
 import { ImportCancelActions } from "@/components/ImportCancelActions";
+import { savePersonPhoneContact } from "@/services/personPhoneContact";
 
 export default function NewPersonScreen() {
   const { store, storage } = useUserData();
@@ -79,6 +82,11 @@ export default function NewPersonScreen() {
   const [phoneCountry, setPhoneCountry] = useState<PhoneCountryCode>("KW");
   const [countryOpen, setCountryOpen] = useState(false);
   const [notes, setNotes] = useState("");
+  const [addToPhone, setAddToPhone] = useState(false);
+  const phoneContactAttempted = useRef(false);
+  const { ask: askPhoneContact, dialog: phoneContactDialog } = useRecordChoice<
+    "keep" | "update" | "continue"
+  >("person-phone-contact");
   const [classifications, setClassifications] = useState<
     PersonClassification[]
   >(
@@ -307,6 +315,62 @@ export default function NewPersonScreen() {
       committed.current = true;
       await persistPerson();
       if (!activeRoute.current) return;
+      if (addToPhone && !phoneContactAttempted.current) {
+        phoneContactAttempted.current = true;
+        const result = await savePersonPhoneContact({
+          enabled: addToPhone,
+          platform: Platform.OS,
+          person: resolved,
+          country: phoneCountry,
+          assertActive: () => {
+            if (!activeRoute.current)
+              throw new Error("PHONE_CONTACT_SCREEN_CLOSED");
+          },
+          confirm: async (existing) =>
+            (await askPhoneContact({
+              title:
+                language === "ar"
+                  ? "الرقم موجود في سجل الهاتف"
+                  : "Number found in phone contacts",
+              message:
+                language === "ar"
+                  ? `محفوظ باسم «${existing.name}». هل تريد تحديثه باسم «${resolved.name}» ورقمه ${resolved.normalizedPhone}${Platform.OS === "android" && resolved.notes ? " وإضافة ملاحظات الشخص" : ""}؟ تبقى بياناته الأخرى محفوظة.`
+                  : `Saved as “${existing.name}”. Update to “${resolved.name}” and ${resolved.normalizedPhone}${Platform.OS === "android" && resolved.notes ? ", adding the person's notes" : ""}? Other contact details are preserved.`,
+              cancelLabel:
+                language === "ar" ? "تركه كما هو" : "Leave unchanged",
+              actions: [
+                {
+                  key: "update",
+                  label:
+                    language === "ar" ? "تحديث جهة الاتصال" : "Update contact",
+                },
+              ],
+            })) === "update",
+        });
+        if (["denied", "limited", "unavailable", "error"].includes(result)) {
+          await askPhoneContact({
+            title:
+              language === "ar"
+                ? "تم حفظ الشخص في التطبيق"
+                : "Person saved in the app",
+            message:
+              language === "ar"
+                ? result === "limited"
+                  ? "الوصول المحدود لا يسمح بفحص كل الأرقام. لم نضف جهة اتصال جديدة لتجنب التكرار. يمكنك السماح بالوصول الكامل من إعدادات الهاتف."
+                  : result === "denied"
+                    ? "لم تسمح بالوصول لجهات الاتصال، لذلك لم نضف الشخص إلى سجل الهاتف. يمكنك مراجعة الإذن من إعدادات الهاتف."
+                    : "تعذر تأكيد الحفظ في سجل الهاتف. راجع جهات الاتصال قبل إعادة المحاولة. بيانات الشخص محفوظة في التطبيق."
+                : result === "limited"
+                  ? "Limited access prevents checking all numbers. No new contact was added. You can allow full access in phone settings."
+                  : result === "denied"
+                    ? "Contacts permission was denied, so the person was not added to your phone. You can review the permission in phone settings."
+                    : "Could not confirm the phone contact save. Check your contacts before retrying. The person is saved in the app.",
+            cancelLabel: language === "ar" ? "متابعة" : "Continue",
+            actions: [],
+          });
+        }
+        if (!activeRoute.current) return;
+      }
       if (params.returnImportId) {
         router.dismissTo({
           pathname: "/intake-review/[importId]",
@@ -760,6 +824,52 @@ export default function NewPersonScreen() {
                 testID="person-discard-draft"
               />
             )}
+            {Platform.OS !== "web" ? (
+              <View style={{ gap: 8 }}>
+                <View
+                  style={{
+                    flexDirection: isRTL ? "row-reverse" : "row",
+                    alignItems: "center",
+                    gap: 12,
+                  }}
+                >
+                  <Text
+                    style={{
+                      flex: 1,
+                      color: colors.foreground,
+                      fontFamily: fonts.medium,
+                      textAlign,
+                    }}
+                  >
+                    {language === "ar"
+                      ? "إضافة إلى جهات اتصال الهاتف"
+                      : "Add to phone contacts"}
+                  </Text>
+                  <Switch
+                    value={addToPhone}
+                    onValueChange={setAddToPhone}
+                    disabled={saving}
+                    accessibilityLabel={
+                      language === "ar"
+                        ? "إضافة إلى جهات اتصال الهاتف"
+                        : "Add to phone contacts"
+                    }
+                    testID="person-add-to-phone"
+                  />
+                </View>
+                <Text
+                  style={{
+                    color: colors.mutedForeground,
+                    fontFamily: fonts.regular,
+                    textAlign,
+                  }}
+                >
+                  {language === "ar"
+                    ? `اختياري. نطلب إذنك أولًا، ونسألك قبل تحديث أي رقم موجود.${Platform.OS === "ios" ? " يُحفظ الاسم والرقم فقط في الهاتف؛ الملاحظات تبقى في التطبيق." : " يُحفظ الاسم والرقم والملاحظات في الهاتف."}`
+                    : `Optional. We request permission and ask before updating an existing number.${Platform.OS === "ios" ? " Only the name and number are saved to your phone; notes stay in the app." : " The name, number and notes are saved to your phone."}`}
+                </Text>
+              </View>
+            ) : null}
             <Button
               title={t("people.save")}
               onPress={() => void save()}
@@ -892,6 +1002,7 @@ export default function NewPersonScreen() {
         </View>
       </Modal>
       {samePhoneDialog}
+      {phoneContactDialog}
     </View>
   );
 }
