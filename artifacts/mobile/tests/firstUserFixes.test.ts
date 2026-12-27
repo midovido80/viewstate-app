@@ -376,7 +376,6 @@ test("person form retry shows the frozen identity and returns to it after phone 
       "KW",
       false,
       input.notes,
-      false,
       ["seeker"],
       "manual",
       false,

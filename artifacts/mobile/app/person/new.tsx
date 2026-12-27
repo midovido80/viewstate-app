@@ -13,7 +13,6 @@ import {
   Modal,
   Platform,
   StyleSheet,
-  Switch,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -82,8 +81,9 @@ export default function NewPersonScreen() {
   const [phoneCountry, setPhoneCountry] = useState<PhoneCountryCode>("KW");
   const [countryOpen, setCountryOpen] = useState(false);
   const [notes, setNotes] = useState("");
-  const [addToPhone, setAddToPhone] = useState(false);
   const phoneContactAttempted = useRef(false);
+  const { ask: askSaveDestination, dialog: saveDestinationDialog } =
+    useRecordChoice<"phone" | "app">("person-save-destination");
   const { ask: askPhoneContact, dialog: phoneContactDialog } = useRecordChoice<
     "keep" | "update" | "continue"
   >("person-phone-contact");
@@ -315,38 +315,58 @@ export default function NewPersonScreen() {
       committed.current = true;
       await persistPerson();
       if (!activeRoute.current) return;
-      if (addToPhone && !phoneContactAttempted.current) {
+      if (Platform.OS !== "web" && !phoneContactAttempted.current) {
         phoneContactAttempted.current = true;
-        const result = await savePersonPhoneContact({
-          enabled: addToPhone,
-          platform: Platform.OS,
-          person: resolved,
-          country: phoneCountry,
-          assertActive: () => {
-            if (!activeRoute.current)
-              throw new Error("PHONE_CONTACT_SCREEN_CLOSED");
-          },
-          confirm: async (existing) =>
-            (await askPhoneContact({
-              title:
-                language === "ar"
-                  ? "الرقم موجود في سجل الهاتف"
-                  : "Number found in phone contacts",
-              message:
-                language === "ar"
-                  ? `محفوظ باسم «${existing.name}». هل تريد تحديثه باسم «${resolved.name}» ورقمه ${resolved.normalizedPhone}${Platform.OS === "android" && resolved.notes ? " وإضافة ملاحظات الشخص" : ""}؟ تبقى بياناته الأخرى محفوظة.`
-                  : `Saved as “${existing.name}”. Update to “${resolved.name}” and ${resolved.normalizedPhone}${Platform.OS === "android" && resolved.notes ? ", adding the person's notes" : ""}? Other contact details are preserved.`,
-              cancelLabel:
-                language === "ar" ? "تركه كما هو" : "Leave unchanged",
-              actions: [
-                {
-                  key: "update",
-                  label:
-                    language === "ar" ? "تحديث جهة الاتصال" : "Update contact",
-                },
-              ],
-            })) === "update",
+        const destination = await askSaveDestination({
+          title: language === "ar" ? "الحفظ وين؟" : "Save where?",
+          message:
+            language === "ar"
+              ? `تم الحفظ في التطبيق. تضيفه للهاتف؟${Platform.OS === "ios" ? " الاسم والرقم فقط." : ""}`
+              : `Saved in the app. Add to phone too?${Platform.OS === "ios" ? " Name and number only." : ""}`,
+          cancelLabel: language === "ar" ? "التطبيق فقط" : "App only",
+          actions: [
+            {
+              key: "phone",
+              label: language === "ar" ? "التطبيق والهاتف" : "App and phone",
+            },
+          ],
         });
+        if (!activeRoute.current) return;
+        const result =
+          destination === "phone"
+            ? await savePersonPhoneContact({
+                enabled: destination === "phone",
+                platform: Platform.OS,
+                person: resolved,
+                country: phoneCountry,
+                assertActive: () => {
+                  if (!activeRoute.current)
+                    throw new Error("PHONE_CONTACT_SCREEN_CLOSED");
+                },
+                confirm: async (existing) =>
+                  (await askPhoneContact({
+                    title:
+                      language === "ar"
+                        ? "الرقم موجود في سجل الهاتف"
+                        : "Number found in phone contacts",
+                    message:
+                      language === "ar"
+                        ? `محفوظ باسم «${existing.name}». هل تريد تحديثه باسم «${resolved.name}» ورقمه ${resolved.normalizedPhone}${Platform.OS === "android" && resolved.notes ? " وإضافة ملاحظات الشخص" : ""}؟ تبقى بياناته الأخرى محفوظة.`
+                        : `Saved as “${existing.name}”. Update to “${resolved.name}” and ${resolved.normalizedPhone}${Platform.OS === "android" && resolved.notes ? ", adding the person's notes" : ""}? Other contact details are preserved.`,
+                    cancelLabel:
+                      language === "ar" ? "تركه كما هو" : "Leave unchanged",
+                    actions: [
+                      {
+                        key: "update",
+                        label:
+                          language === "ar"
+                            ? "تحديث جهة الاتصال"
+                            : "Update contact",
+                      },
+                    ],
+                  })) === "update",
+              })
+            : "skipped";
         if (["denied", "limited", "unavailable", "error"].includes(result)) {
           await askPhoneContact({
             title:
@@ -824,52 +844,6 @@ export default function NewPersonScreen() {
                 testID="person-discard-draft"
               />
             )}
-            {Platform.OS !== "web" ? (
-              <View style={{ gap: 8 }}>
-                <View
-                  style={{
-                    flexDirection: isRTL ? "row-reverse" : "row",
-                    alignItems: "center",
-                    gap: 12,
-                  }}
-                >
-                  <Text
-                    style={{
-                      flex: 1,
-                      color: colors.foreground,
-                      fontFamily: fonts.medium,
-                      textAlign,
-                    }}
-                  >
-                    {language === "ar"
-                      ? "إضافة إلى جهات اتصال الهاتف"
-                      : "Add to phone contacts"}
-                  </Text>
-                  <Switch
-                    value={addToPhone}
-                    onValueChange={setAddToPhone}
-                    disabled={saving}
-                    accessibilityLabel={
-                      language === "ar"
-                        ? "إضافة إلى جهات اتصال الهاتف"
-                        : "Add to phone contacts"
-                    }
-                    testID="person-add-to-phone"
-                  />
-                </View>
-                <Text
-                  style={{
-                    color: colors.mutedForeground,
-                    fontFamily: fonts.regular,
-                    textAlign,
-                  }}
-                >
-                  {language === "ar"
-                    ? `اختياري. نطلب إذنك أولًا، ونسألك قبل تحديث أي رقم موجود.${Platform.OS === "ios" ? " يُحفظ الاسم والرقم فقط في الهاتف؛ الملاحظات تبقى في التطبيق." : " يُحفظ الاسم والرقم والملاحظات في الهاتف."}`
-                    : `Optional. We request permission and ask before updating an existing number.${Platform.OS === "ios" ? " Only the name and number are saved to your phone; notes stay in the app." : " The name, number and notes are saved to your phone."}`}
-                </Text>
-              </View>
-            ) : null}
             <Button
               title={t("people.save")}
               onPress={() => void save()}
@@ -1003,6 +977,7 @@ export default function NewPersonScreen() {
       </Modal>
       {samePhoneDialog}
       {phoneContactDialog}
+      {saveDestinationDialog}
     </View>
   );
 }

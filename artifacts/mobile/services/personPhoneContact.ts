@@ -8,9 +8,7 @@ export interface PersonContactsAccess {
     status: string;
     accessPrivileges?: string;
   }>;
-  readPage(
-    offset: number,
-  ): Promise<{ data: ExistingContact[]; hasNextPage: boolean }>;
+  readAll(): Promise<{ data: ExistingContact[]; hasNextPage: boolean }>;
   read(id: string): Promise<ExistingContact | undefined>;
   add(contact: Contact): Promise<string>;
   update(contact: ExistingContact): Promise<string>;
@@ -45,11 +43,12 @@ export async function savePersonPhoneContact(
       assertActive();
       access = {
         requestPermissionsAsync: contacts.requestPermissionsAsync,
-        readPage: (offset) =>
+        readAll: () =>
           contacts.getContactsAsync({
             fields: [contacts.Fields.PhoneNumbers],
-            pageOffset: offset,
-            pageSize: 250,
+            // Expo Android reports hasNextPage=true for pageSize: 0 even after returning all rows.
+            // The largest native Int requests one complete read with accurate completion metadata.
+            pageSize: 2147483647,
           }),
         read: contacts.getContactByIdAsync,
         add: contacts.addContactAsync,
@@ -69,16 +68,18 @@ export async function savePersonPhoneContact(
           normalizePhoneForCountry(phone.number, country) === number,
       );
     const ids = new Set<string>();
-    let offset = 0;
-    for (;;) {
-      const page = await access.readPage(offset);
-      assertActive();
-      for (const contact of page.data) {
-        if (matches(contact)) ids.add(contact.id);
+    // Android materializes the entire address book before applying pagination.
+    // A single complete read avoids repeating that native scan for every page.
+    const page = await access.readAll();
+    assertActive();
+    if (page.hasNextPage) return "error";
+    for (let index = 0; index < page.data.length; index++) {
+      if (index > 0 && index % 250 === 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
       }
-      if (!page.hasNextPage) break;
-      if (!page.data.length) return "error";
-      offset += page.data.length;
+      assertActive();
+      const contact = page.data[index];
+      if (matches(contact)) ids.add(contact.id);
     }
     const nameFields = {
       name: person.name,
