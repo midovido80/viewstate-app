@@ -1,6 +1,12 @@
 import type { SyncRecords } from "./workspaceSync";
 import type { Property } from "@workspace/property-domain";
 export interface SyncMediaPort {
+  hashFile?(uri: string): Promise<string>;
+  uploadFile?(hash: string, uri: string, mime: string): Promise<void>;
+  releaseFile?(uri: string): Promise<void>;
+  downloadFile?(hash: string, mime: string): Promise<string>;
+  finishDownload?(uri: string, hash: string): Promise<string>;
+  discardDownload?(uri: string): Promise<void>;
   revision?(uri: string): Promise<string | null>;
   yieldToUI?(): Promise<void>;
   read(uri: string): Promise<ArrayBuffer>;
@@ -50,27 +56,35 @@ export function createWorkspaceMedia(
             const previous = hashByUri.get(uri);
             if (previous && local.get(previous) === uri) local.delete(previous);
             hashByUri.delete(uri);
-            const bytes = await port.read(uri);
-            assertActive();
-            const hash = await port.hash(bytes);
-            assertActive();
-            if (!/^[0-9a-f]{64}$/.test(hash))
-              throw new Error("SYNC_MEDIA_HASH");
-            if (port.revision && revision !== (await port.revision(uri)))
-              throw new Error("SYNC_LOCAL_CHANGED");
-            assertActive();
-            if (!uploaded.has(hash)) {
-              await port.upload(hash, bytes, item.mimeType);
+            try {
+              const streamed = Boolean(port.hashFile && port.uploadFile);
+              const bytes = streamed ? undefined : await port.read(uri);
               assertActive();
-              uploaded.add(hash);
+              const hash = streamed
+                ? await port.hashFile!(uri)
+                : await port.hash(bytes!);
+              assertActive();
+              if (!/^[0-9a-f]{64}$/.test(hash))
+                throw new Error("SYNC_MEDIA_HASH");
+              if (port.revision && revision !== (await port.revision(uri)))
+                throw new Error("SYNC_LOCAL_CHANGED");
+              assertActive();
+              if (!uploaded.has(hash)) {
+                if (streamed) await port.uploadFile!(hash, uri, item.mimeType);
+                else await port.upload(hash, bytes!, item.mimeType);
+                assertActive();
+                uploaded.add(hash);
+              }
+              if (port.revision && revision !== (await port.revision(uri)))
+                throw new Error("SYNC_LOCAL_CHANGED");
+              assertActive();
+              if (revision !== null) verified.set(uri, { revision, hash });
+              local.set(hash, uri);
+              hashByUri.set(uri, hash);
+              uri = prefix + hash;
+            } finally {
+              await port.releaseFile?.(item.managedUri);
             }
-            if (port.revision && revision !== (await port.revision(uri)))
-              throw new Error("SYNC_LOCAL_CHANGED");
-            assertActive();
-            if (revision !== null) verified.set(uri, { revision, hash });
-            local.set(hash, uri);
-            hashByUri.set(uri, hash);
-            uri = prefix + hash;
           }
         } else {
           if (
@@ -82,6 +96,23 @@ export function createWorkspaceMedia(
           const existing = local.get(hash);
           if (existing) {
             uri = existing;
+          } else if (port.downloadFile && port.hashFile) {
+            const downloaded = await port.downloadFile(hash, item.mimeType);
+            try {
+              assertActive();
+              if ((await port.hashFile(downloaded)) !== hash)
+                throw Error("SYNC_MEDIA_HASH_MISMATCH");
+              assertActive();
+              uri =
+                (await port.finishDownload?.(downloaded, hash)) ?? downloaded;
+              assertActive();
+              local.set(hash, uri);
+              hashByUri.set(uri, hash);
+              uploaded.add(hash);
+            } catch (error) {
+              await port.discardDownload?.(downloaded);
+              throw error;
+            }
           } else {
             const bytes = await port.download(hash);
             assertActive();

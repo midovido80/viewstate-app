@@ -58,6 +58,10 @@ const fixture: any = {
 };
 (globalThis as any).__nativeSyncMedia = fixture;
 const stubs = new Map([
+  [
+    "./nativeWorkspaceTransfer",
+    "export const createNativeWorkspaceTransfer=()=>({});",
+  ],
   ["react-native", "export const Platform={OS:'android'};"],
   [
     "expo-crypto",

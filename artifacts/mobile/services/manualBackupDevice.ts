@@ -2,60 +2,86 @@ import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import * as Crypto from "expo-crypto";
+import { BACKUP_MAX_BYTES, type BackupFile } from "./manualBackup";
 import {
-  BACKUP_MAX_BYTES,
-  buildManualBackup,
-  type BackupFile,
-} from "./manualBackup";
+  buildStreamingBackup,
+  NATIVE_BACKUP_MAX_BYTES,
+  type BackupSink,
+} from "./streamingBackup";
+import {
+  FILE_CHUNK_BYTES,
+  hashChunks,
+  readHandleChunks,
+  yieldToUI,
+} from "./chunkedFiles";
 import { createIndexedDbWebAttachmentBlobStore } from "./attachments";
 import { assertOwnedMediaUri } from "./accountMedia";
 import type { UserResources } from "@/contexts/UserDataContext";
 
+export const manualBackupLimitLabel = Platform.OS === "web" ? "128 MB" : "2 GB";
+async function* blobChunks(blob: Blob) {
+  for (let i = 0; i < blob.size; i += FILE_CHUNK_BYTES) {
+    await yieldToUI();
+    yield new Uint8Array(
+      await blob.slice(i, i + FILE_CHUNK_BYTES).arrayBuffer(),
+    );
+  }
+}
 export async function exportManualBackup(
   resources: UserResources,
   profile: unknown,
-  progress?: (files: number) => void,
+  progress?: (files: number, stage?: string) => void,
 ) {
-  const assert = resources.scope.assertActive;
-  const access = resources.syncAccess;
-  const result = await access.exclusive(async () => {
-    const snapshot = async () => {
-      assert();
-      if (!access.storage.getAllKeys) throw Error("BACKUP_STORAGE_UNAVAILABLE");
-      const keys = [...(await access.storage.getAllKeys())].sort();
-      const storage: Record<string, string> = {};
-      for (const key of keys) {
-        const value = await access.storage.getItem(key);
-        if (value !== null) storage[key] = value;
-      }
-      const database = await access.store.exportBackupSnapshot();
-      assert();
-      return { storage, ...database };
-    };
+  const assert = resources.scope.assertActive,
+    access = resources.syncAccess;
+  progress?.(0, "waiting");
+  const resume = await access.pauseSynchronization?.();
+  let output: FileSystem.File | undefined,
+    handle: FileSystem.FileHandle | undefined,
+    verified = false;
+  try {
+    assert();
+    progress?.(0, "preparing");
+    const snapshot = () =>
+      access.exclusive(async () => {
+        assert();
+        if (!access.storage.getAllKeys)
+          throw Error("BACKUP_STORAGE_UNAVAILABLE");
+        const keys = [...(await access.storage.getAllKeys())].sort(),
+          storage: Record<string, string> = {};
+        for (const key of keys) {
+          const value = await access.storage.getItem(key);
+          if (value !== null) storage[key] = value;
+        }
+        const database = await access.store.exportBackupSnapshot();
+        assert();
+        return { storage, ...database };
+      });
     const files = async (): Promise<BackupFile[]> => {
       assert();
+      const result: BackupFile[] = [];
       if (Platform.OS === "web") {
         const store = createIndexedDbWebAttachmentBlobStore(
           resources.mediaDatabaseName,
         );
         if (!store.list) throw Error("BACKUP_STORAGE_UNAVAILABLE");
-        const result: BackupFile[] = [];
         let total = 0;
         for (const uri of await store.list()) {
           const blob = await store.get(uri);
+          assert();
           if (!blob) throw Error("BACKUP_DATA_CHANGED");
           total += blob.size;
           if (total > BACKUP_MAX_BYTES) throw Error("BACKUP_TOO_LARGE");
-          const bytes = new Uint8Array(await blob.arrayBuffer());
-          const hash = await Crypto.digest(
-            Crypto.CryptoDigestAlgorithm.SHA256,
-            bytes,
-          );
+          const chunks = () => blobChunks(blob);
+          const version = await hashChunks(chunks, assert);
           result.push({
             uri,
             size: blob.size,
-            version: Array.from(new Uint8Array(hash)).join(","),
-            read: async () => bytes,
+            version,
+            chunks,
+            read: async () => {
+              throw Error("BACKUP_WHOLE_FILE_READ_DISABLED");
+            },
           });
         }
         return result;
@@ -64,92 +90,124 @@ export async function exportManualBackup(
         FileSystem.Paths.document,
         resources.mediaDirectory,
       );
-      const result: BackupFile[] = [];
-      function visit(folder: FileSystem.Directory) {
+      async function visit(folder: FileSystem.Directory): Promise<void> {
         if (!folder.exists) return;
         for (const child of folder.list()) {
+          await yieldToUI();
+          assert();
           assertOwnedMediaUri(child.uri, root.uri);
-          if (child instanceof FileSystem.Directory) visit(child);
-          else
+          if (child instanceof FileSystem.Directory) await visit(child);
+          else {
+            const info = child.info();
+            if (!info.exists || !Number.isSafeInteger(info.size))
+              throw Error("BACKUP_DATA_CHANGED");
             result.push({
               uri: child.uri,
-              size: child.size,
-              version: `${child.size}:${child.modificationTime}`,
-              read: () => child.bytes(),
+              size: info.size!,
+              version: JSON.stringify([
+                info.size,
+                info.modificationTime,
+                info.creationTime,
+              ]),
+              chunks: () => readHandleChunks(() => child.open(), assert),
+              read: async () => {
+                throw Error("BACKUP_WHOLE_FILE_READ_DISABLED");
+              },
             });
+          }
         }
       }
-      visit(root);
+      await visit(root);
       return result;
     };
-    return buildManualBackup(
-      {
-        assertActive: assert,
-        snapshot,
-        files,
-        hash: async (bytes) =>
-          Array.from(
-            new Uint8Array(
-              await Crypto.digest(
-                Crypto.CryptoDigestAlgorithm.SHA256,
-                new Uint8Array(bytes),
-              ),
-            ),
-            (x) => x.toString(16).padStart(2, "0"),
-          ).join(""),
-      },
+    const name =
+      "viewstate-backup-" + Date.now() + "-" + Crypto.randomUUID() + ".zip";
+    let sink: BackupSink;
+    const parts: Uint8Array[] = [];
+    if (Platform.OS === "web") {
+      sink = {
+        write: (bytes) => parts.push(bytes.slice()),
+        finish() {},
+        read: async function* () {
+          for (const bytes of parts) yield bytes;
+        },
+      };
+    } else {
+      const folder = new FileSystem.Directory(
+        FileSystem.Paths.cache,
+        resources.mediaDirectory,
+        "manual-backups",
+      );
+      folder.create({ intermediates: true, idempotent: true });
+      output = new FileSystem.File(folder, name);
+      output.create();
+      handle = output.open();
+      let written = 0;
+      sink = {
+        write(bytes) {
+          assert();
+          handle!.writeBytes(bytes);
+          written += bytes.byteLength;
+        },
+        finish() {
+          handle!.close();
+          handle = undefined;
+          if (output!.size !== written) throw Error("BACKUP_VERIFY_FAILED");
+        },
+        read: () => readHandleChunks(() => output!.open(), assert),
+      };
+    }
+    const manifest = await buildStreamingBackup(
+      { assertActive: assert, snapshot, files },
+      sink,
       profile,
       progress,
+      Platform.OS === "web" ? BACKUP_MAX_BYTES : NATIVE_BACKUP_MAX_BYTES,
     );
-  });
-  assert();
-  const name = `viewstate-backup-${Date.now()}-${Crypto.randomUUID()}.zip`;
-  if (Platform.OS === "web") {
-    const blob = new Blob([new Uint8Array(result.bytes)], {
-      type: "application/zip",
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = name;
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  } else {
-    if (!(await Sharing.isAvailableAsync()))
-      throw Error("BACKUP_SHARE_UNAVAILABLE");
+    verified = true;
     assert();
-    const folder = new FileSystem.Directory(
-      FileSystem.Paths.cache,
-      resources.mediaDirectory,
-      "manual-backups",
-    );
-    folder.create({ intermediates: true, idempotent: true });
-    const file = new FileSystem.File(folder, name);
-    file.create();
-    file.write(result.bytes);
-    const saved = await file.bytes();
-    if (
-      saved.length !== result.bytes.length ||
-      saved.some((value, i) => value !== result.bytes[i])
-    )
-      throw Error("BACKUP_VERIFY_FAILED");
+    resume?.();
+    if (Platform.OS === "web") {
+      const url = URL.createObjectURL(
+        new Blob(parts as BlobPart[], { type: "application/zip" }),
+      );
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = name;
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } else {
+      if (!(await Sharing.isAvailableAsync()))
+        throw Error("BACKUP_SHARE_UNAVAILABLE");
+      assert();
+      await Sharing.shareAsync(output!.uri, {
+        mimeType: "application/zip",
+        UTI: "public.zip-archive",
+        dialogTitle: "ViewState backup",
+      });
+    }
     assert();
-    await Sharing.shareAsync(file.uri, {
-      mimeType: "application/zip",
-      UTI: "public.zip-archive",
-      dialogTitle: "ViewState backup",
-    });
+    return manifest;
+  } finally {
+    handle?.close();
+    if (output && !verified) {
+      try {
+        if (output.exists) output.delete();
+      } catch {}
+    }
+    resume?.();
   }
-  assert();
-  return result.manifest;
 }
-
 export function backupErrorMessage(error: unknown, ar: boolean) {
   const code = error instanceof Error ? error.message : "";
   if (code === "BACKUP_TOO_LARGE")
     return ar
-      ? "حجم النسخة يتجاوز حد التصدير الحالي (128 ميجابايت). لم يُحذف أو يُستبعد أي ملف؛ لم يكتمل التصدير."
-      : "The archive exceeds the current 128 MB export limit. No files were removed or omitted; export did not complete.";
+      ? "حجم النسخة يتجاوز حد التصدير الحالي (" +
+          manualBackupLimitLabel +
+          "). لم يُستبعد أي ملف؛ لم يكتمل التصدير."
+      : "The archive exceeds the current " +
+          manualBackupLimitLabel +
+          " limit. No files were omitted; export did not complete.";
   if (code === "BACKUP_DATA_CHANGED")
     return ar
       ? "تغيّرت البيانات أثناء تجهيز النسخة. أوقف التعديل مؤقتًا وأعد التصدير."

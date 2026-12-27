@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createManualBackupJob } from "../services/manualBackupJob";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
@@ -114,6 +115,7 @@ test("the account-bound editor discards only its reviewed draft without replacin
   ).outputText;
   const module = { exports: {} as any };
   const require = (id: string): any => {
+    if (id === "@/services/manualBackupJob") return { createManualBackupJob };
     if (id === "react") return { createContext: () => null };
     if (id === "react-native") return { Platform: { OS: "web" } };
     if (id === "@/services/propertyUpdateRecovery") return editRecovery;
