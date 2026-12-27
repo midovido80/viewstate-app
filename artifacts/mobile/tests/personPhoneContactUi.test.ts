@@ -10,6 +10,7 @@ type ExportOptions = Parameters<typeof savePersonPhoneContact>[0];
 async function screenFixture(
   result = "saved",
   phoneChoice: string | null = "update",
+  destination: string | null = "phone",
 ) {
   const state: unknown[] = [],
     refs: { current: unknown }[] = [];
@@ -110,10 +111,14 @@ async function screenFixture(
     },
     "@/hooks/useColors": { useColors: () => ({}) },
     "@/hooks/useRecordChoice": {
-      useRecordChoice: () => ({
+      useRecordChoice: (id: string) => ({
         dialog: null,
         ask: async (prompt: { title: string; message: string }) => {
           prompts.push(prompt);
+          if (id === "person-save-destination") {
+            calls.push("destination");
+            return destination;
+          }
           return phoneChoice;
         },
       }),
@@ -181,23 +186,24 @@ async function screenFixture(
   };
 }
 
-test("native person form defaults to app-only and exposes an accessible opt-in", async () => {
-  const f = await screenFixture();
-  assert.equal(f.get("person-add-to-phone").value, false);
-  assert.equal(
-    f.get("person-add-to-phone").accessibilityLabel,
-    "إضافة إلى جهات اتصال الهاتف",
-  );
+test("app-only choice never invokes the phone service", async () => {
+  const f = await screenFixture("saved", "update", null);
+  assert.equal(f.prompts.length, 0, "no destination prompt before save");
   await f.save();
-  assert.deepEqual(f.calls, ["app", "draft", "navigate"]);
+  assert.deepEqual(f.calls, ["app", "draft", "destination", "navigate"]);
+  assert.equal(f.prompts[0].title, "الحفظ وين؟");
 });
 
 test("opt-in exports the resolved person only after application save", async () => {
   const f = await screenFixture();
-  f.get("person-add-to-phone").onValueChange(true);
-  f.render();
   await f.save();
-  assert.deepEqual(f.calls, ["app", "draft", "phone", "navigate"]);
+  assert.deepEqual(f.calls, [
+    "app",
+    "draft",
+    "destination",
+    "phone",
+    "navigate",
+  ]);
   assert.equal(f.exported()?.person.name, "أحمد");
   assert.equal(f.exported()?.person.normalizedPhone, "+96550001234");
 });
@@ -205,11 +211,9 @@ test("opt-in exports the resolved person only after application save", async () 
 for (const choice of ["update", null]) {
   test(`phone conflict choice ${choice ?? "leave unchanged"} completes the original person save`, async () => {
     const f = await screenFixture("conflict", choice);
-    f.get("person-add-to-phone").onValueChange(true);
-    f.render();
     await f.save();
-    assert.ok(f.prompts[0].message.includes("الاسم القديم"));
-    assert.ok(f.prompts[0].message.includes("أحمد"));
+    assert.ok(f.prompts[1].message.includes("الاسم القديم"));
+    assert.ok(f.prompts[1].message.includes("أحمد"));
     assert.ok(f.calls.includes(choice === "update" ? "update" : "keep"));
     assert.equal(f.calls.at(-1), "navigate");
   });
@@ -218,19 +222,16 @@ for (const choice of ["update", null]) {
 test("permission refusal and device failure explain the phone outcome after saving the person", async () => {
   for (const result of ["denied", "limited", "error"]) {
     const f = await screenFixture(result);
-    f.get("person-add-to-phone").onValueChange(true);
-    f.render();
     await f.save();
-    assert.equal(f.prompts[0].title, "تم حفظ الشخص في التطبيق");
+    assert.equal(f.prompts[1].title, "تم حفظ الشخص في التطبيق");
     assert.equal(f.calls.at(-1), "navigate");
   }
 });
 
 test("failed application save never writes to phone contacts", async () => {
   const f = await screenFixture();
-  f.get("person-add-to-phone").onValueChange(true);
-  f.render();
   f.failSave();
   await f.save();
   assert.deepEqual(f.calls, ["app"]);
+  assert.equal(f.prompts.length, 0);
 });

@@ -1,10 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import ts from "typescript";
 import type { Contact, ExistingContact } from "expo-contacts";
 import {
   savePersonPhoneContact,
   type PersonContactsAccess,
 } from "../services/personPhoneContact";
+import * as phoneEntry from "../services/phoneEntry";
 
 const person = {
   id: "person-1",
@@ -44,9 +47,9 @@ function fixture(contacts: ExistingContact[] = []) {
       requests++;
       return { status: "granted" };
     },
-    readPage: async (offset) => ({
-      data: contacts.slice(offset, offset + 1),
-      hasNextPage: offset + 1 < contacts.length,
+    readAll: async () => ({
+      data: contacts,
+      hasNextPage: false,
     }),
     read: async (id) =>
       structuredClone(contacts.find((contact) => contact.id === id)),
@@ -136,7 +139,7 @@ test("leave unchanged writes nothing and does not create a duplicate", async () 
   assert.deepEqual(f.updated, []);
 });
 
-test("matching checks all numbers and pages using local and international formats", async () => {
+test("matching checks all numbers using local and international formats", async () => {
   const other = {
     ...existing,
     id: "unrelated",
@@ -189,7 +192,7 @@ for (const [permission, expected] of [
   test(`${expected} access never reads or writes an incomplete address book`, async () => {
     const f = fixture();
     f.access.requestPermissionsAsync = async () => permission;
-    f.access.readPage = async () => {
+    f.access.readAll = async () => {
       throw Error("must not read");
     };
     assert.equal(await savePersonPhoneContact(f.options, f.access), expected);
@@ -200,7 +203,7 @@ for (const [permission, expected] of [
 test("permission and address book failures return a separate phone error", async () => {
   for (const boundary of [
     "requestPermissionsAsync",
-    "readPage",
+    "readAll",
     "add",
   ] as const) {
     const f = fixture();
@@ -262,7 +265,86 @@ test("repeated notes are not appended twice", async () => {
 
 test("an incomplete pagination result cannot cause a duplicate addition", async () => {
   const f = fixture();
-  f.access.readPage = async () => ({ data: [], hasNextPage: true });
+  f.access.readAll = async () => ({ data: [], hasNextPage: true });
   assert.equal(await savePersonPhoneContact(f.options, f.access), "error");
   assert.equal(f.added.length, 0);
+});
+
+test("10,000 contacts require one native scan and retain matches at both ends", async () => {
+  const contacts: ExistingContact[] = Array.from(
+    { length: 10000 },
+    (_, index) => ({
+      ...existing,
+      id: `large-${index}`,
+      name: `Contact ${index}`,
+      phoneNumbers: [
+        { label: "mobile", number: `+1202${String(index).padStart(7, "0")}` },
+      ],
+    }),
+  );
+  contacts[0] = { ...existing, id: "first", name: "First" };
+  contacts[9999] = { ...existing, id: "last", name: "Last" };
+  const f = fixture(contacts);
+  let scans = 0,
+    yielded = false;
+  f.access.readAll = async () => {
+    scans++;
+    return { data: contacts, hasNextPage: false };
+  };
+  setTimeout(() => {
+    yielded = true;
+  }, 0);
+  assert.equal(await savePersonPhoneContact(f.options, f.access), "saved");
+  assert.equal(scans, 1);
+  assert.deepEqual(f.prompts, ["First", "Last"]);
+  assert.equal(f.added.length, 0);
+  assert.equal(
+    yielded,
+    true,
+    "large comparisons allow the UI to process pending work",
+  );
+});
+
+test("the production adapter requests one complete native page without Android's zero-size metadata bug", async () => {
+  const queries: { pageSize: number; fields: string[] }[] = [];
+  const compiled = ts.transpileModule(
+    await readFile("services/personPhoneContact.ts", "utf8"),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    },
+  ).outputText;
+  const native = {
+    Fields: { PhoneNumbers: "phoneNumbers" },
+    requestPermissionsAsync: async () => ({ status: "granted" }),
+    getContactsAsync: async (query: { pageSize: number; fields: string[] }) => {
+      queries.push(query);
+      return { data: [existing], hasNextPage: query.pageSize === 0 };
+    },
+    getContactByIdAsync: async () => existing,
+    addContactAsync: async () => {
+      throw Error("must not add a duplicate");
+    },
+    updateContactAsync: async () => existing.id,
+  };
+  const module = {
+    exports: {} as { savePersonPhoneContact: typeof savePersonPhoneContact },
+  };
+  new Function("require", "module", "exports", compiled)(
+    (id: string) => {
+      if (id === "expo-contacts") return native;
+      if (id === "./phoneEntry") return phoneEntry;
+      throw Error(`Unexpected import ${id}`);
+    },
+    module,
+    module.exports,
+  );
+  const f = fixture();
+  assert.equal(await module.exports.savePersonPhoneContact(f.options), "saved");
+  assert.deepEqual(queries, [
+    { fields: ["phoneNumbers"], pageSize: 2147483647 },
+  ]);
+  assert.deepEqual(f.prompts, [existing.name]);
 });
