@@ -118,7 +118,10 @@ export async function prepareCirclePhotos(
           if (bytes) {
             const hash = Array.from(
               new Uint8Array(
-                await crypto.digest(crypto.CryptoDigestAlgorithm.SHA256, bytes),
+                await crypto.digest(
+                  crypto.CryptoDigestAlgorithm.SHA256,
+                  new Uint8Array(bytes),
+                ),
               ),
               (b) => b.toString(16).padStart(2, "0"),
             ).join("");
