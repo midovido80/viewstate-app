@@ -25,7 +25,7 @@ const sources = new Map([
   ],
   [
     "expo-crypto",
-    `export const CryptoDigestAlgorithm={SHA256:'SHA-256'};export const digest=(algorithm,bytes)=>crypto.subtle.digest(algorithm,bytes);`,
+    `export const CryptoDigestAlgorithm={SHA256:'SHA-256'};export const digest=(algorithm,bytes)=>{if(!(bytes instanceof Uint8Array))throw Error('NATIVE_TYPED_ARRAY_REQUIRED');return crypto.subtle.digest(algorithm,bytes)};`,
   ],
 ]);
 registerHooks({
