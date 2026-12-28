@@ -25,6 +25,7 @@ export function CircleCoverImage({
     count: number;
   }>();
   const [failed, setFailed] = useState(false);
+  const [empty, setEmpty] = useState(false);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
   const key = `${account?.profile.user_id}:${circleId}:${propertyId}`;
@@ -34,12 +35,14 @@ export function CircleCoverImage({
     setImage(undefined);
     setFailed(false);
     setBusy(false);
+    setEmpty(false);
     const listener = AppState.addEventListener("change", (state) => {
       if (state !== "active") {
         generation.current++;
         clearCirclePhotoCaches();
         setImage(undefined);
         setBusy(false);
+        setEmpty(false);
       }
     });
     return () => {
@@ -51,6 +54,7 @@ export function CircleCoverImage({
     if (!account || busy) return;
     const run = ++generation.current;
     setBusy(true);
+    setEmpty(false);
     setFailed(false);
     try {
       const result = await readCirclePhoto(
@@ -63,10 +67,13 @@ export function CircleCoverImage({
       account.assertActive();
       if (run === generation.current)
         setImage({ key, uri: result.uri, count: result.count });
-    } catch {
+    } catch (failure) {
       if (run === generation.current) {
         setImage(undefined);
-        setFailed(true);
+        const noPhotos =
+          failure instanceof Error && failure.message === "CIRCLE_PHOTO_EMPTY";
+        setEmpty(noPhotos);
+        setFailed(!noPhotos);
       }
     } finally {
       if (run === generation.current) setBusy(false);
@@ -102,11 +109,18 @@ export function CircleCoverImage({
           </Text>
         </Pressable>
       )}
-      {failed && (
-        <Text>
+      {empty && (
+        <Text testID="circle-photos-empty">
           {ar
-            ? "لا توجد صورة متاحة، أو تعذّر تحميلها."
-            : "No photo available, or photo could not be loaded."}
+            ? "لا توجد صور مشاركة لهذا العقار."
+            : "No photos have been shared for this property."}
+        </Text>
+      )}
+      {failed && (
+        <Text accessibilityRole="alert">
+          {ar
+            ? "تعذّر تحميل صورة الغلاف. أعد المحاولة."
+            : "Could not load the cover photo. Please retry."}
         </Text>
       )}
     </View>

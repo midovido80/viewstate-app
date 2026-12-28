@@ -218,9 +218,11 @@ export async function readCirclePhoto(
     !Array.isArray(paths) ||
     paths.length > 5 ||
     !Number.isInteger(index) ||
-    !paths[index]
+    index < 0
   )
     throw Error("CIRCLE_PHOTO_UNAVAILABLE");
+  if (paths.length === 0) throw Error("CIRCLE_PHOTO_EMPTY");
+  if (!paths[index]) throw Error("CIRCLE_PHOTO_UNAVAILABLE");
   const path = paths[index][variant];
   if (!new RegExp(`^${circle}/[0-9a-f-]{36}/[0-9a-f]{64}\\.jpg$`).test(path))
     throw Error("CIRCLE_PHOTO_INVALID");

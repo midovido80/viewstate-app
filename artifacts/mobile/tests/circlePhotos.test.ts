@@ -222,3 +222,44 @@ test("cached reads recheck membership, isolate accounts and invalidate on backgr
   await readCirclePhoto(request, circle, "publication", 0, "thumbnail");
   assert.equal(bodies, 3);
 });
+
+test("an empty authorized photo manifest is distinct from a failed request and never downloads storage", async () => {
+  const calls: string[] = [];
+  await assert.rejects(
+    readCirclePhoto(
+      async (path) => {
+        calls.push(path);
+        return Response.json([]);
+      },
+      circle,
+      "publication",
+      0,
+      "thumbnail",
+    ),
+    /CIRCLE_PHOTO_EMPTY/,
+  );
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].includes("/rpc/"));
+  await assert.rejects(
+    readCirclePhoto(
+      async () => {
+        throw Error("NETWORK_FAILURE");
+      },
+      circle,
+      "publication",
+      0,
+      "thumbnail",
+    ),
+    /NETWORK_FAILURE/,
+  );
+  await assert.rejects(
+    readCirclePhoto(
+      async () => Response.json({ invalid: true }),
+      circle,
+      "publication",
+      0,
+      "thumbnail",
+    ),
+    /CIRCLE_PHOTO_UNAVAILABLE/,
+  );
+});
