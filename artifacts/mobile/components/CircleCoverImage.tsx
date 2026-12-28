@@ -1,8 +1,14 @@
-import { useEffect, useState } from "react";
-import { AppState, Image, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { AppState, Image, Pressable, View } from "react-native";
 import { Text } from "./AppText";
 import { useRealAccount } from "@/contexts/RealAccountContext";
-import { readCircleCover } from "@/services/circleCover";
+import { useI18n } from "@/contexts/I18nContext";
+import {
+  readCirclePhoto,
+  clearCirclePhotoCaches,
+} from "@/services/circlePhotos";
+
+/** list cards fetch a single thumbnail only when requested, never a full album. */
 export function CircleCoverImage({
   circleId,
   propertyId,
@@ -10,52 +16,99 @@ export function CircleCoverImage({
   circleId: string;
   propertyId: string;
 }) {
-  const account = useRealAccount(),
-    [image, setImage] = useState<{ key: string; uri: string }>(),
-    [failed, setFailed] = useState(false);
+  const account = useRealAccount();
+  const { language } = useI18n();
+  const ar = language === "ar";
+  const [image, setImage] = useState<{
+    key: string;
+    uri: string;
+    count: number;
+  }>();
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const generation = useRef(0);
   const key = `${account?.profile.user_id}:${circleId}:${propertyId}`;
-  const uri = image?.key === key ? image.uri : undefined;
   useEffect(() => {
-    let live = true;
+    clearCirclePhotoCaches();
+    generation.current++;
     setImage(undefined);
     setFailed(false);
-    if (!account) return;
-    const load = () => {
-      setImage(undefined);
-      void readCircleCover(account.request, circleId, propertyId)
-        .then((v) => {
-          account.assertActive();
-          if (live) {
-            setImage(v ? { key, uri: v } : undefined);
-            setFailed(false);
-          }
-        })
-        .catch(() => {
-          if (live) {
-            setImage(undefined);
-            setFailed(true);
-          }
-        });
-    };
-    load();
+    setBusy(false);
     const listener = AppState.addEventListener("change", (state) => {
-      if (state === "active") load();
-      else setImage(undefined);
+      if (state !== "active") {
+        generation.current++;
+        clearCirclePhotoCaches();
+        setImage(undefined);
+        setBusy(false);
+      }
     });
     return () => {
-      live = false;
+      generation.current++;
       listener.remove();
     };
-  }, [account?.profile.user_id, circleId, propertyId]);
-  if (failed) return <Text>تعذّر تحميل صورة الغلاف · Cover unavailable</Text>;
-  return uri ? (
+  }, [key]);
+  async function load() {
+    if (!account || busy) return;
+    const run = ++generation.current;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const result = await readCirclePhoto(
+        account.request,
+        circleId,
+        propertyId,
+        0,
+        "thumbnail",
+      );
+      account.assertActive();
+      if (run === generation.current)
+        setImage({ key, uri: result.uri, count: result.count });
+    } catch {
+      if (run === generation.current) {
+        setImage(undefined);
+        setFailed(true);
+      }
+    } finally {
+      if (run === generation.current) setBusy(false);
+    }
+  }
+  return (
     <View>
-      <Image
-        source={{ uri }}
-        style={{ height: 200, borderRadius: 14 }}
-        resizeMode="cover"
-        accessibilityLabel="صورة غلاف العقار · Property cover"
-      />
+      {image?.key === key ? (
+        <View>
+          <Image
+            source={{ uri: image.uri }}
+            style={{ height: 160, borderRadius: 14 }}
+            resizeMode="cover"
+            accessibilityLabel={ar ? "صورة غلاف العقار" : "Property cover"}
+          />
+          <Text>{ar ? `${image.count} صور` : `${image.count} photos`}</Text>
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={() => void load()}
+          style={{ minHeight: 44, justifyContent: "center" }}
+        >
+          <Text>
+            {busy
+              ? ar
+                ? "تحميل الصورة…"
+                : "Loading photo…"
+              : ar
+                ? "عرض صورة الغلاف"
+                : "View cover photo"}
+          </Text>
+        </Pressable>
+      )}
+      {failed && (
+        <Text>
+          {ar
+            ? "لا توجد صورة متاحة، أو تعذّر تحميلها."
+            : "No photo available, or photo could not be loaded."}
+        </Text>
+      )}
     </View>
-  ) : null;
+  );
 }

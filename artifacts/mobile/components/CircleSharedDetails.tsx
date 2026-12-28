@@ -1,4 +1,4 @@
-import { CircleCoverImage } from "./CircleCoverImage";
+import { CirclePhotoGallery } from "./CirclePhotoGallery";
 import { CircleMemberAttribution } from "./CircleMemberAttribution";
 import type { CircleMemberContact } from "@/services/circleMemberAttribution";
 import { Text } from "@/components/AppText";
@@ -140,10 +140,13 @@ export function CircleSharedDetails({
         >
           {title}
         </Text>
-        {circleId && publicationId && (
-          <CircleCoverImage circleId={circleId} propertyId={publicationId} />
-        )}
         <ScrollView contentContainerStyle={{ paddingBottom: 12 }}>
+          {circleId && publicationId && (
+            <CirclePhotoGallery
+              circleId={circleId}
+              propertyId={publicationId}
+            />
+          )}
           {member && <CircleMemberAttribution member={member} />}
           <View
             style={{
