@@ -22,6 +22,7 @@ export function CirclePhotoGallery({
   const [thumbnails, setThumbnails] = useState<string[]>([]);
   const [image, setImage] = useState<string>();
   const [opened, setOpened] = useState(false);
+  const [empty, setEmpty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const generation = useRef(0);
@@ -36,6 +37,7 @@ export function CirclePhotoGallery({
       setThumbnails([]);
       setOpened(false);
       setBusy(false);
+      setEmpty(false);
       setError(false);
     };
     reset();
@@ -53,6 +55,7 @@ export function CirclePhotoGallery({
     if (!account || AppState.currentState === "background") return;
     const run = ++generation.current;
     setBusy(true);
+    setEmpty(false);
     setError(false);
     setImage(undefined);
     try {
@@ -92,13 +95,16 @@ export function CirclePhotoGallery({
         account.assertActive();
         if (generation.current === run) setImage(photo.uri);
       }
-    } catch {
+    } catch (failure) {
       if (generation.current === run) {
         clearCirclePhotoCaches();
         setImage(undefined);
         setThumbnails([]);
         setOpened(false);
-        setError(true);
+        const noPhotos =
+          failure instanceof Error && failure.message === "CIRCLE_PHOTO_EMPTY";
+        setEmpty(noPhotos);
+        setError(!noPhotos);
       }
     } finally {
       if (generation.current === run) setBusy(false);
@@ -128,11 +134,18 @@ export function CirclePhotoGallery({
                 : "View property photos"}
         </Text>
       </Pressable>
+      {empty && (
+        <Text testID="circle-photos-empty">
+          {ar
+            ? "لا توجد صور مشاركة لهذا العقار."
+            : "No photos have been shared for this property."}
+        </Text>
+      )}
       {error && (
         <Text accessibilityRole="alert">
           {ar
-            ? "لا توجد صور متاحة، أو تعذّر تحميلها. يمكنك إعادة المحاولة."
-            : "No photos available, or photos could not be loaded. You can retry."}
+            ? "تعذّر تحميل الصور. أعد المحاولة."
+            : "Could not load photos. Please retry."}
         </Text>
       )}
       <View
