@@ -1,10 +1,10 @@
 import { StarMotion } from "./DiscoveryMotion";
 import { CircleCoverImage } from "./CircleCoverImage";
-import { CircleCoverPicker } from "./CircleCoverPicker";
+import { CirclePhotoPicker } from "./CirclePhotoPicker";
 import {
-  publishReviewedCircleProperty,
-  type PreparedCircleCover,
-} from "@/services/circleCover";
+  publishCirclePhotos,
+  type PreparedCirclePhoto,
+} from "@/services/circlePhotos";
 import type {
   CircleDirectory,
   CircleDirectoryMember,
@@ -238,7 +238,8 @@ export function CircleMatchingPanel({
                 "تعذّر تنفيذ الإجراء. حاول مرة أخرى.",
                 "Could not complete this action. Try again.",
               );
-  const [publishCover, setPublishCover] = useState<PreparedCircleCover>();
+  const [publishPhotos, setPublishPhotos] = useState<PreparedCirclePhoto[]>([]);
+  const [preparingPhotos, setPreparingPhotos] = useState(false);
   const [name, setName] = useState("");
   const router = useRouter();
   const [tools, setTools] = useState<CircleTool | null>(null);
@@ -658,19 +659,19 @@ export function CircleMatchingPanel({
   });
 
   function publish(property: Property) {
-    if (!selected) return;
+    if (!selected || preparingPhotos) return;
     void perform(
       async () => {
         const fresh = await store.getProperty(property.core.id);
         const facts = fresh && circlePropertyFacts(fresh);
         if (!facts) throw new Error("CIRCLE_LISTING_CHANGED");
-        await publishReviewedCircleProperty(
+        await publishCirclePhotos(
           api.current,
           owner,
           selected.id,
           fresh!,
           Crypto.randomUUID(),
-          publishCover,
+          publishPhotos,
         );
         setSelectedPropertyId(null);
         setTools(null);
@@ -1841,16 +1842,20 @@ export function CircleMatchingPanel({
                         selected: property.core.id === selectedPropertyId,
                         testID: `circle-select-property-${property.core.id}`,
                         onPress: () => {
-                          if (!busy) setSelectedPropertyId(property.core.id);
+                          if (!busy && !preparingPhotos) {
+                            setPublishPhotos([]);
+                            setSelectedPropertyId(property.core.id);
+                          }
                         },
                       }))}
                   />
                   {selectedProperty && (
                     <>
-                      <CircleCoverPicker
+                      <CirclePhotoPicker
                         key={selectedProperty.core.id}
                         property={selectedProperty}
-                        onChange={setPublishCover}
+                        onChange={setPublishPhotos}
+                        onBusy={setPreparingPhotos}
                         disabled={busy}
                       />
                       <AssistantText>
@@ -1874,7 +1879,7 @@ export function CircleMatchingPanel({
                           "Publish listing facts to circle",
                         )}
                         testID="circle-publish"
-                        disabled={busy}
+                        disabled={busy || preparingPhotos}
                         onPress={() => publish(selectedProperty)}
                       />
                     </>

@@ -1,8 +1,8 @@
-import { CircleCoverPicker } from "./CircleCoverPicker";
+import { CirclePhotoPicker } from "./CirclePhotoPicker";
 import {
-  publishReviewedCircleProperty,
-  type PreparedCircleCover,
-} from "@/services/circleCover";
+  publishCirclePhotos,
+  type PreparedCirclePhoto,
+} from "@/services/circlePhotos";
 import { Feather } from "@expo/vector-icons";
 import type { Property } from "@workspace/property-domain";
 import * as Crypto from "expo-crypto";
@@ -24,7 +24,6 @@ import { useColors } from "@/hooks/useColors";
 import {
   circlePropertyFacts,
   listTrustCircles,
-  publishCircleProperty,
   type TrustCircle,
 } from "@/services/circleMatchingApi";
 import { getSavedPropertyTypeLabel } from "@/services/savedPropertyClassification";
@@ -53,7 +52,8 @@ export function PropertyCircleShare({
   const [results, setResults] = useState<Record<string, Result>>({});
   const [propertyError, setPropertyError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [cover, setCover] = useState<PreparedCircleCover>();
+  const [photos, setPhotos] = useState<PreparedCirclePhoto[]>([]);
+  const [preparingPhotos, setPreparingPhotos] = useState(false);
   const flight = useRef(false);
   const operations = useRef(new Map<string, { payload: string; id: string }>());
   const latestAccount = useRef(account);
@@ -80,7 +80,11 @@ export function PropertyCircleShare({
   const attempted = Object.keys(results).length > 0;
   const shared = selected.filter((id) => results[id] === "shared").length;
   const ready = Boolean(
-    circles && selected.length && !busy && shared < selected.length,
+    circles &&
+    selected.length &&
+    !busy &&
+    !preparingPhotos &&
+    shared < selected.length,
   );
   const submit = async () => {
     if (!account || !ready || flight.current) return;
@@ -95,32 +99,38 @@ export function PropertyCircleShare({
         setPropertyError(true);
         return;
       }
-      const payload = JSON.stringify({ facts, cover: cover?.hash });
+      const payload = JSON.stringify({
+        facts,
+        photos: photos.map((p) => [p.image.hash, p.thumbnail.hash]),
+      });
       const remaining = selected.filter((id) => results[id] !== "shared");
-      const outcomes = await Promise.all(
-        remaining.map(async (id) => {
-          const previous = operations.current.get(id);
-          const operation =
-            previous?.payload === payload
-              ? previous
-              : { payload, id: Crypto.randomUUID() };
-          operations.current.set(id, operation);
-          try {
-            account.assertActive();
-            await publishReviewedCircleProperty(
-              account.request,
-              account.profile.user_id,
-              id,
-              fresh!,
-              operation.id,
-              cover,
-            );
-            return [id, "shared"] as const;
-          } catch {
-            return [id, "unconfirmed"] as const;
-          }
-        }),
-      );
+      const outcomes: (readonly [string, Result])[] = [];
+      for (const id of remaining) {
+        outcomes.push(
+          await (async () => {
+            const previous = operations.current.get(id);
+            const operation =
+              previous?.payload === payload
+                ? previous
+                : { payload, id: Crypto.randomUUID() };
+            operations.current.set(id, operation);
+            try {
+              account.assertActive();
+              await publishCirclePhotos(
+                account.request,
+                account.profile.user_id,
+                id,
+                fresh!,
+                operation.id,
+                photos,
+              );
+              return [id, "shared"] as const;
+            } catch {
+              return [id, "unconfirmed"] as const;
+            }
+          })(),
+        );
+      }
       setResults((current) => ({
         ...current,
         ...Object.fromEntries(outcomes),
@@ -252,10 +262,11 @@ export function PropertyCircleShare({
         </>
       ) : (
         <>
-          <CircleCoverPicker
+          <CirclePhotoPicker
             key={property.core.id}
             property={property}
-            onChange={setCover}
+            onChange={setPhotos}
+            onBusy={setPreparingPhotos}
             disabled={busy || attempted}
           />
           <AssistantText bold>
