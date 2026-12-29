@@ -30,6 +30,7 @@ import { PropertyFormCard, PropertyAreaBlockRow, propertyFormInputStyle } from '
 import { isMissingPositiveAmount } from '@/services/screenInsets';
 import { CompactPropertySpecs } from '@/components/CompactPropertySpecs';
 import { compactPropertySpecs } from '@/services/compactPropertyDetails';
+import { additionalPropertySpecs } from '@/services/propertyPresentationLayout';
 import { type PropertySpecIconName } from '@/components/PropertySpecIcon';
 import { ApprovedAction, approvedNavigationStyle, approvedActionStyle } from '@/components/ApprovedActions';
 import { filterPropertySourcePeople, suggestPropertySourceRole, retainVisibleSourceSelection, type PropertySourceClassificationFilter } from '@/services/propertySourceSelection';
@@ -1533,11 +1534,11 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
     : [];
   const propertySupplementalDetails = [...supplementalDetails, ...categoryDetails, ...studioFacilityDetails, ...studioAreaDetails];
   const nearbyServicesTextList = (activeProfile && !activeProfile.nearby ? [] : property.nearbyServices)?.map(id => DEMO_NEARBY_SERVICES.find(item => item.id === id)?.label[language === 'ar' ? 1 : 0] ?? id) ?? [];
-  const compactSpecs = compactPropertySpecs([
+  const compactSpecs = additionalPropertySpecs(compactPropertySpecs([
     ...numericSpecTiles,
     ...propertySupplementalDetails.map(item => ({ fieldId: item.field, label: item.label, value: item.value })),
     ...(floorYield === undefined ? [] : [{ fieldId: 'grossAnnualRentalYield', label: language === 'ar' ? 'العائد السنوي الإجمالي' : 'Gross annual yield', value: `${floorYield.toFixed(2)}%` }]),
-  ], language, property.core.propertyType);
+  ], language, property.core.propertyType), property, language);
   const compactLocation = [areaName(property.core.locationArea.id), property.core.block ? `${language === 'ar' ? 'قطعة' : 'Block'} ${property.core.block}` : ''].filter(Boolean).join(' · ');
   const descriptionText = locationDisplay.find(item => item.field === 'description')?.value;
 

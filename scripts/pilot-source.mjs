@@ -18,7 +18,7 @@ export function previewSourceConfig(
       );
     return {
       ...config,
-      branch: "codex/property-presentation-v1",
+      branch: "codex/compact-property-presentation",
       previewPort: 8094,
     };
   }

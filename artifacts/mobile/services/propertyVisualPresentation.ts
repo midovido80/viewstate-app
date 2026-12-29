@@ -11,6 +11,7 @@ export interface PropertyVisualFact {
   icon: PropertySpecIconName;
   value: string;
   label: string;
+  sourceField?: string;
 }
 export function propertyCardHeading(
   property: Property,
@@ -100,10 +101,12 @@ export function propertyVisualFacts(
     label: string,
     value: unknown,
     unit = "",
+    sourceField = id,
   ) => {
     if (typeof value === "number" && Number.isFinite(value))
       out.push({
         id,
+        sourceField,
         icon,
         label,
         value: (unit ? String(Number(value.toFixed(2))) : String(value)) + unit,
@@ -120,6 +123,8 @@ export function propertyVisualFacts(
       "bed-outline",
       ar ? "غرف" : "Rooms",
       f.bedroomCount ?? f.studioRoomCount,
+      "",
+      f.bedroomCount !== undefined ? "bedroomCount" : "studioRoomCount",
     );
   if (commercial)
     number(
@@ -128,8 +133,18 @@ export function propertyVisualFacts(
       ar ? "المساحة" : "Area",
       area,
       ar ? " م²" : " m²",
+      projection.areaSquareMeters !== undefined
+        ? "areaSquareMeters"
+        : "builtUpAreaSquareMeters",
     );
-  number("bathrooms", "shower", ar ? "حمام" : "Baths", f.bathroomCount);
+  number(
+    "bathrooms",
+    "shower",
+    ar ? "حمام" : "Baths",
+    f.bathroomCount,
+    "",
+    "bathroomCount",
+  );
   if (!commercial)
     number(
       "area",
@@ -137,6 +152,9 @@ export function propertyVisualFacts(
       ar ? "المساحة" : "Area",
       area,
       ar ? " م²" : " m²",
+      projection.areaSquareMeters !== undefined
+        ? "areaSquareMeters"
+        : "builtUpAreaSquareMeters",
     );
   if (commercial)
     number(
@@ -144,6 +162,8 @@ export function propertyVisualFacts(
       "building",
       ar ? "أرقام آلية" : "Building IDs",
       f.automaticNumberCount,
+      "",
+      "automaticNumberCount",
     );
   const parkingCount =
     f.privateParkingCount ?? f.parkingSpaceCount ?? raw.parkingSpaceCount;
@@ -160,6 +180,10 @@ export function propertyVisualFacts(
   else if (typeof parkingCount === "number")
     out.push({
       id: "parking",
+      sourceField:
+        f.privateParkingCount !== undefined
+          ? "privateParkingCount"
+          : "parkingSpaceCount",
       icon: parkingCount === 0 ? "car-off" : "car",
       value:
         parkingCount === 0 ? (ar ? "لا يوجد" : "None") : String(parkingCount),
