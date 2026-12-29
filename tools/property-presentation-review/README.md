@@ -31,6 +31,11 @@ The media fixture deliberately retains a stable resource object, matching the
 real context lifetime; recreating that object on every render retriggers the
 cover effect and can freeze the isolated gallery.
 
+For separate phone captures use `?capture=cards` or `?capture=detail`.
+Review screenshots are stored in `docs/reviews/property-presentation-v1`.
+The cards and details were checked at 320 pixels without horizontal overflow,
+and the card action menu was opened and dismissed successfully.
+
 ## Validation
 
 - Mobile suite: 1473 passed.
