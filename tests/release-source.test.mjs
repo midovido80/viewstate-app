@@ -27,7 +27,7 @@ const source = {
 };
 
 test("property presentation allows only its explicit local preview branch", () => {
-  const candidate = { ...source, branch: "codex/property-presentation-v1" };
+  const candidate = { ...source, branch: "codex/compact-property-presentation" };
   const options = { preview: true, propertyPresentation: true };
   assert.doesNotThrow(() => validatePilotSource(config, candidate, options));
   assert.equal(previewSourceConfig(config, options).previewPort, 8094);

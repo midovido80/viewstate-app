@@ -7,12 +7,11 @@ import { PropertySpecIcon } from "./PropertySpecIcon";
 import { useI18n } from "@/contexts/I18nContext";
 import { useColors } from "@/hooks/useColors";
 import { pilot2Theme, pilot2Typography } from "@/constants/pilot2Theme";
-import { propertyVisualFacts } from "@/services/propertyVisualPresentation";
+import { propertyPresentationFacts } from "@/services/propertyPresentationLayout";
 
 /** known physical facts only; absent values never become placeholder specifications. */
 export function PropertyPresentationFacts({
   property,
-  compact = false,
   style,
 }: {
   property: Property;
@@ -23,10 +22,7 @@ export function PropertyPresentationFacts({
   const colors = useColors(),
     type = pilot2Typography(fonts),
     space = pilot2Theme.space;
-  const facts = propertyVisualFacts(property, language).slice(
-    0,
-    compact ? 4 : 5,
-  );
+  const facts = propertyPresentationFacts(property, language);
   if (!facts.length) return null;
   return (
     <View
@@ -36,7 +32,9 @@ export function PropertyPresentationFacts({
           direction: "ltr",
           flexDirection: isRTL ? "row-reverse" : "row",
           flexWrap: "wrap",
-          gap: space.sm,
+          columnGap: space.md,
+          rowGap: space.sm,
+          paddingVertical: space.xs,
         },
         style,
       ]}
@@ -46,41 +44,27 @@ export function PropertyPresentationFacts({
           key={fact.id}
           testID={`property-presentation-fact-${fact.id}`}
           style={{
-            flexGrow: 1,
-            flexBasis: compact ? "20%" : "28%",
-            minWidth: compact ? 56 : 80,
+            direction: "ltr",
+            flexDirection: isRTL ? "row-reverse" : "row",
             alignItems: "center",
-            justifyContent: "center",
             gap: space.xs,
-            paddingVertical: space.md,
-            paddingHorizontal: space.xs,
-            backgroundColor: colors.background,
-            borderRadius: pilot2Theme.radius.control,
           }}
         >
           <PropertySpecIcon
             name={fact.icon}
-            size={pilot2Theme.size.icon}
-            color={colors.primary}
+            size={16}
+            color={colors.mutedForeground}
           />
           <Text
             style={{
-              ...type.label,
-              fontFamily: fonts.bold,
+              ...type.caption,
+              fontFamily: fonts.medium,
               color: colors.foreground,
-              textAlign: "center",
+              writingDirection: isRTL ? "rtl" : "ltr",
             }}
           >
             {fact.value}
-          </Text>
-          <Text
-            style={{
-              ...type.caption,
-              color: colors.mutedForeground,
-              textAlign: "center",
-            }}
-          >
-            {fact.label}
+            {fact.id === "area" ? "" : ` ${fact.label}`}
           </Text>
         </View>
       ))}
@@ -124,81 +108,88 @@ export function PropertyPresentationSummary({
       style={[{ direction: "ltr", gap: space.md }, style]}
     >
       {status}
-      <View style={{ gap: space.xs }}>
-        <Text
-          testID={detail ? "property-detail-title" : "property-card-title"}
-          accessibilityRole={detail ? "header" : undefined}
-          style={{
-            ...direction,
-            ...(detail ? type.title : type.heading),
-            fontFamily: fonts.bold,
-            color: colors.foreground,
-          }}
-        >
-          {title}
-        </Text>
-        <View
-          style={{
-            direction: "ltr",
-            flexDirection: isRTL ? "row-reverse" : "row",
-            alignItems: "center",
-            gap: space.sm,
-          }}
-        >
-          <Feather
-            name="map-pin"
-            size={pilot2Theme.size.icon}
-            color={colors.mutedForeground}
-          />
+      <View
+        style={{
+          direction: "ltr",
+          flexDirection: isRTL ? "row-reverse" : "row",
+          gap: space.sm,
+          alignItems: "flex-start",
+        }}
+      >
+        <View style={{ gap: space.xs, flex: 1, minWidth: 0 }}>
           <Text
-            testID={detail ? "property-compact-location" : "property-card-area"}
+            testID={detail ? "property-detail-title" : "property-card-title"}
+            accessibilityRole={detail ? "header" : undefined}
             style={{
               ...direction,
-              ...type.label,
-              color: colors.mutedForeground,
-              flex: 1,
-              minWidth: 0,
+              ...type.heading,
+              fontFamily: fonts.bold,
+              color: colors.foreground,
             }}
           >
-            {location}
+            {title}
           </Text>
-        </View>
-      </View>
-      {price !== undefined && (
-        <View
-          style={{
-            direction: "ltr",
-            flexDirection: isRTL ? "row-reverse" : "row",
-            flexWrap: "wrap",
-            alignItems: "baseline",
-            gap: space.sm,
-          }}
-        >
-          <Text
-            testID={detail ? "property-compact-price" : "property-card-price"}
+          <View
             style={{
-              ...direction,
-              ...type.title,
-              color: colors.primary,
-              flexShrink: 1,
+              direction: "ltr",
+              flexDirection: isRTL ? "row-reverse" : "row",
+              alignItems: "center",
+              gap: space.sm,
             }}
           >
-            {price}
-          </Text>
-          {!!cadence && (
+            <Feather name="map-pin" size={16} color={colors.mutedForeground} />
             <Text
-              testID="property-compact-cadence"
+              testID={
+                detail ? "property-compact-location" : "property-card-area"
+              }
               style={{
                 ...direction,
                 ...type.label,
                 color: colors.mutedForeground,
+                flex: 1,
+                minWidth: 0,
               }}
             >
-              {cadence}
+              {location}
             </Text>
-          )}
+          </View>
         </View>
-      )}
+        {price !== undefined && (
+          <View
+            style={{
+              direction: "ltr",
+              alignItems: isRTL ? "flex-start" : "flex-end",
+              maxWidth: "44%",
+              gap: space.xs,
+            }}
+          >
+            <Text
+              testID={detail ? "property-compact-price" : "property-card-price"}
+              style={{
+                ...direction,
+                ...(detail ? type.title : type.heading),
+                fontFamily: fonts.bold,
+                color: colors.foreground,
+                flexShrink: 1,
+              }}
+            >
+              {price}
+            </Text>
+            {!!cadence && (
+              <Text
+                testID="property-compact-cadence"
+                style={{
+                  ...direction,
+                  ...type.label,
+                  color: colors.mutedForeground,
+                }}
+              >
+                {cadence}
+              </Text>
+            )}
+          </View>
+        )}
+      </View>
       {facts}
     </View>
   );

@@ -5,7 +5,7 @@ The active source is this repository on the branch declared in `pilot-source.jso
 ## Pilot 2 development exception
 
 The user also authorized a full application preview of property cards/details on
-`codex/property-presentation-v1`. Use `npm run preview:property-presentation` on
+`codex/compact-property-presentation`. Use `npm run preview:property-presentation` on
 that exact branch only, with a separate export on port 8094 and `/__source` proof.
 Keep this branch checked out during the user's active review session; return to
 the designated release branch when that session ends. This permits local review

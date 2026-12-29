@@ -1,180 +1,87 @@
 import { Text } from "@/components/AppText";
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { useI18n } from "@/contexts/I18nContext";
+import { useColors } from "@/hooks/useColors";
 import { PropertySpecIcon } from "@/components/PropertySpecIcon";
-import {
-  compactSpecificationLayout,
-  type CompactPropertySpec,
-} from "@/services/compactPropertyDetails";
+import type { CompactPropertySpec } from "@/services/compactPropertyDetails";
+import { pilot2Theme, pilot2Typography } from "@/constants/pilot2Theme";
 
 export function CompactPropertySpecs({
   specs,
-  propertyType,
 }: {
   specs: readonly CompactPropertySpec[];
   propertyType?: string;
 }) {
   const { language, isRTL, fonts } = useI18n();
-  const { columns, area, cells } = compactSpecificationLayout(
-    specs,
-    propertyType,
-  );
-  const rows = Array.from(
-    { length: Math.ceil(cells.length / columns) },
-    (_, index) => cells.slice(index * columns, (index + 1) * columns),
-  );
+  const colors = useColors();
+  const type = pilot2Typography(fonts);
+  const space = pilot2Theme.space;
   if (!specs.length) return null;
   return (
-    <View style={styles.card} testID="property-compact-specifications">
+    <View
+      style={{
+        backgroundColor: colors.card,
+        borderRadius: pilot2Theme.radius.control,
+        padding: space.lg,
+      }}
+      testID="property-compact-specifications"
+    >
       <Text
+        accessibilityRole="header"
         style={{
-          color: "#203568",
-          fontFamily: fonts.bold,
-          fontSize: 16,
-          paddingHorizontal: 12,
-          paddingVertical: 10,
+          ...type.heading,
+          color: colors.foreground,
           textAlign: isRTL ? "right" : "left",
+          marginBottom: space.sm,
         }}
       >
-        {language === "ar" ? "المواصفات" : "Specifications"}
+        {language === "ar" ? "تفاصيل إضافية" : "Additional details"}
       </Text>
-      {area ? (
+      {specs.map((spec, index) => (
         <View
-          style={{ alignItems: "center", paddingTop: 8, paddingBottom: 12 }}
-          testID="property-centered-area"
+          key={spec.fieldId}
+          testID={`property-spec-${spec.fieldId}`}
+          style={{
+            direction: "ltr",
+            flexDirection: isRTL ? "row-reverse" : "row",
+            alignItems: "center",
+            gap: space.sm,
+            paddingVertical: space.sm,
+            borderTopWidth: index === 0 ? 0 : 1,
+            borderColor: colors.border,
+          }}
         >
-          <View
-            testID={`property-spec-${area.fieldId}`}
-            style={[
-              styles.cell,
-              { width: "64%", maxWidth: 320, borderRadius: 10, minHeight: 72 },
-            ]}
-          >
-            <View
-              style={{
-                flexDirection: isRTL ? "row-reverse" : "row",
-                alignItems: "center",
-                gap: 8,
-              }}
-            >
-              <PropertySpecIcon name={area.icon} size={23} color="#203568" />
-              <Text
-                style={{
-                  color: "#203568",
-                  fontFamily: fonts.bold,
-                  fontSize: 19,
-                  textAlign: "center",
-                }}
-              >
-                {area.value}
-              </Text>
-            </View>
-            <Text
-              style={{
-                color: "#203568",
-                fontFamily: fonts.medium,
-                fontSize: 12,
-                textAlign: "center",
-              }}
-            >
-              {area.label}
-            </Text>
-          </View>
-        </View>
-      ) : null}
-      <View style={{ direction: "ltr" }}>
-        {rows.map((row, index) => (
-          <View
-            key={index}
-            testID={`property-spec-row-${index}`}
+          <PropertySpecIcon
+            name={spec.icon}
+            size={16}
+            color={colors.mutedForeground}
+          />
+          <Text
             style={{
-              direction: "ltr",
-              flexDirection: isRTL ? "row-reverse" : "row",
-              alignItems: "stretch",
+              ...type.label,
+              color: colors.mutedForeground,
+              flex: 1,
+              minWidth: 0,
+              textAlign: isRTL ? "right" : "left",
             }}
           >
-            {row.map((spec) => (
-              <View
-                key={spec.fieldId}
-                testID={`property-spec-${spec.fieldId}`}
-                style={[
-                  styles.cell,
-                  { flexGrow: 1, flexBasis: 0, minWidth: 0 },
-                ]}
-              >
-                <View
-                  style={{
-                    direction: "ltr",
-                    flexDirection: isRTL ? "row" : "row-reverse",
-                    gap: 6,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: "100%",
-                  }}
-                >
-                  <PropertySpecIcon
-                    name={spec.icon}
-                    size={23}
-                    color="#203568"
-                  />
-                  <Text
-                    style={{
-                      flexShrink: 1,
-                      minWidth: 0,
-                      color: "#203568",
-                      fontFamily: fonts.bold,
-                      fontSize: /^\d/.test(spec.value) ? 19 : 14,
-                      lineHeight: 23,
-                      textAlign: "center",
-                    }}
-                  >
-                    {spec.value}
-                  </Text>
-                </View>
-                <Text
-                  style={{
-                    color: "#203568",
-                    fontFamily: fonts.medium,
-                    fontSize: 12,
-                    lineHeight: 18,
-                    textAlign: "center",
-                    width: "100%",
-                  }}
-                >
-                  {spec.label}
-                </Text>
-              </View>
-            ))}
-            {row.length < columns && (
-              <View style={{ flex: columns - row.length }} />
-            )}
-          </View>
-        ))}
-      </View>
+            {spec.label}
+          </Text>
+          <Text
+            style={{
+              ...type.label,
+              color: colors.foreground,
+              flex: 1,
+              minWidth: 0,
+              textAlign: isRTL ? "left" : "right",
+              writingDirection: isRTL ? "rtl" : "ltr",
+            }}
+          >
+            {spec.value}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    overflow: "hidden",
-  },
-  cell: {
-    backgroundColor: "#FFFFFF",
-    minHeight: 80,
-    paddingHorizontal: 5,
-    paddingVertical: 8,
-    gap: 4,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "#DFE8F2",
-    flexGrow: 0,
-    flexShrink: 0,
-  },
-});

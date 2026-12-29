@@ -11,6 +11,10 @@ const stubs = new Map([
   ],
   ["@/components/AppText", `export const Text='Text';`],
   [
+    "@/hooks/useColors",
+    `export const useColors=()=>({card:'#fff',foreground:'#123',mutedForeground:'#567',border:'#ddd'});`,
+  ],
+  [
     "@/components/PropertySpecIcon",
     `export const PropertySpecIcon='PropertySpecIcon';`,
   ],
@@ -101,7 +105,7 @@ test("Saved Property specifications never mount the additional icon-font family"
   assert.match(compact, /<PropertySpecIcon\s+name=\{spec.icon\}/);
 });
 
-test("building specifications keep two cells in each non-wrapping RTL row, including an odd final row", async () => {
+test("additional building details use compact label/value rows with small icons", async () => {
   const { CompactPropertySpecs } =
     await import("../components/CompactPropertySpecs");
   const specs = Array.from({ length: 5 }, (_, i) => ({
@@ -125,22 +129,16 @@ test("building specifications keep two cells in each non-wrapping RTL row, inclu
     walk(node.props?.children);
   }
   walk(tree);
-  const rows = nodes.filter((n) =>
-    n.props?.testID?.startsWith("property-spec-row-"),
-  );
-  assert.equal(rows.length, 3);
-  for (const row of rows) {
-    assert.equal(row.props.style.flexDirection, "row-reverse");
-    assert.equal(row.props.style.flexWrap, undefined);
-  }
   const cells = nodes.filter((n) =>
     n.props?.testID?.startsWith("property-spec-field"),
   );
   assert.equal(cells.length, 5);
   for (const cell of cells) {
-    const style = Object.assign({}, ...cell.props.style);
-    assert.equal(style.flexGrow, 1);
-    assert.equal(style.flexBasis, 0);
-    assert.equal(style.width, undefined);
+    assert.equal(cell.props.style.flexDirection, "row-reverse");
+    assert.equal(cell.props.style.minHeight, undefined);
+    assert.equal(cell.props.style.paddingVertical, 8);
   }
+  const icons = nodes.filter((n) => n.type === "PropertySpecIcon");
+  assert.equal(icons.length, 5);
+  assert.ok(icons.every((icon) => icon.props.size === 16));
 });

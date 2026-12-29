@@ -21,6 +21,7 @@ const stubs = new Map([
   ],
   ["@expo/vector-icons", `export const Feather=()=>null;`],
   ["./PropertySpecIcon", `export const PropertySpecIcon=()=>null;`],
+  ["@/components/PropertySpecIcon", `export const PropertySpecIcon=()=>null;`],
   [
     "@/contexts/I18nContext",
     `export const useI18n=()=>({language:globalThis.__propertyPresentationLanguage??'ar',isRTL:globalThis.__propertyPresentationLanguage!=='en',fonts:{regular:'r',medium:'m',bold:'b'}});`,
@@ -215,4 +216,99 @@ test("sale and rented status remain truthful and long English identity remains r
   } finally {
     delete scope.__propertyPresentationLanguage;
   }
+});
+
+test("detail removes only the actual summary source fields and retains additional data", async () => {
+  const { additionalPropertySpecs } =
+    await import("../services/propertyPresentationLayout");
+  const { compactPropertySpecs } =
+    await import("../services/compactPropertyDetails");
+  const input = [
+    ["bedroomCount", 3],
+    ["bathroomCount", 2],
+    ["parkingSpaceCount", 0],
+    ["areaSquareMeters", "120 م²"],
+    ["builtUpAreaSquareMeters", "150 م²"],
+    ["floorNumber", 2],
+    ["masterBedroomCount", 1],
+    ["furnishing", "غير مفروش"],
+  ].map(([fieldId, value]) => ({
+    fieldId: String(fieldId),
+    label: String(fieldId),
+    value,
+  }));
+  const before = JSON.stringify(property);
+  for (const language of ["ar", "en"] as const) {
+    const specs = compactPropertySpecs(input, language, "apartment");
+    const result = additionalPropertySpecs(specs, property, language);
+    assert.deepEqual(
+      result.map((row) => row.fieldId),
+      [
+        "masterBedroomCount",
+        "floorNumber",
+        "builtUpAreaSquareMeters",
+        "furnishing",
+      ],
+    );
+    assert.equal(specs.length, 8);
+  }
+  assert.equal(JSON.stringify(property), before);
+});
+
+test("summary-only properties have no empty additional section; unknown summary values do not hide saved details", async () => {
+  const { additionalPropertySpecs } =
+    await import("../services/propertyPresentationLayout");
+  const { compactPropertySpecs } =
+    await import("../services/compactPropertyDetails");
+  const { CompactPropertySpecs } =
+    await import("../components/CompactPropertySpecs");
+  const specs = compactPropertySpecs(
+    [{ fieldId: "bedroomCount", label: "غرف", value: 3 }],
+    "ar",
+    "apartment",
+  );
+  const extra = additionalPropertySpecs(specs, property, "ar");
+  assert.equal(
+    renderToStaticMarkup(
+      React.createElement(CompactPropertySpecs, { specs: extra }),
+    ),
+    "",
+  );
+  const unknown: Property = {
+    ...property,
+    typeDetails: undefined,
+    areaSquareMeters: undefined,
+  };
+  assert.equal(additionalPropertySpecs(specs, unknown, "ar").length, 1);
+});
+
+test("fallback built-up area is removed once while floor and zero-valued additional facts remain", async () => {
+  const { additionalPropertySpecs } =
+    await import("../services/propertyPresentationLayout");
+  const { compactPropertySpecs } =
+    await import("../services/compactPropertyDetails");
+  const office: Property = {
+    ...property,
+    core: { ...property.core, propertyType: "office" },
+    areaSquareMeters: undefined,
+    typeDetails: {
+      propertyType: "office",
+      builtUpAreaSquareMeters: 180,
+      bathroomCount: 1,
+      floorNumber: 0,
+    },
+  };
+  const specs = compactPropertySpecs(
+    [
+      { fieldId: "builtUpAreaSquareMeters", label: "المساحة", value: "180 م²" },
+      { fieldId: "bathroomCount", label: "حمام", value: 1 },
+      { fieldId: "floorNumber", label: "الدور", value: 0 },
+    ],
+    "ar",
+    "office",
+  );
+  assert.deepEqual(
+    additionalPropertySpecs(specs, office, "ar").map((row) => row.fieldId),
+    ["floorNumber"],
+  );
 });
