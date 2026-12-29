@@ -9,13 +9,13 @@ import { Feather } from "@expo/vector-icons";
 import { useI18n } from "@/contexts/I18nContext";
 import { useColors } from "@/hooks/useColors";
 import {
-  propertyVisualFacts,
   propertyOfferStatus,
   propertyCardHeading,
-  propertyCardSpecifications,
 } from "@/services/propertyVisualPresentation";
-import { PropertySpecIcon } from "@/components/PropertySpecIcon";
-import { nextDesign as n } from "@/constants/nextDesign";
+import {
+  PropertyPresentationFacts,
+  PropertyPresentationSummary,
+} from "./PropertyPresentation";
 import { useRouter } from "expo-router";
 import { matchingTarget } from "@/services/matchingScope";
 import { PropertyCover } from "@/components/PropertyCover";
@@ -56,73 +56,7 @@ export function PropertyFactStrip({
   property: Property;
   compact?: boolean;
 }) {
-  const { language, isRTL, fonts } = useI18n(),
-    colors = useColors(),
-    facts = propertyVisualFacts(property, language);
-  if (!facts.length) return null;
-  return (
-    <View
-      testID="property-visual-facts"
-      style={{
-        direction: "ltr",
-        flexDirection: isRTL ? "row-reverse" : "row",
-        gap: compact ? 6 : 0,
-        flexWrap: compact ? "nowrap" : "wrap",
-        borderWidth: compact ? 0 : 1,
-        borderColor: n.border,
-        overflow: "hidden",
-        backgroundColor: compact ? "transparent" : colors.card,
-        borderRadius: 12,
-        paddingVertical: compact ? 2 : 12,
-      }}
-    >
-      {facts.map((f) => (
-        <View
-          key={f.id}
-          style={{
-            flex: compact ? 1 : undefined,
-            width: compact ? undefined : "50%",
-            minWidth: 0,
-            minHeight: compact ? undefined : 68,
-            padding: compact ? 0 : 10,
-            borderWidth: compact ? 0 : 0.5,
-            borderColor: n.border,
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 4,
-          }}
-        >
-          <PropertySpecIcon
-            name={f.icon}
-            size={compact ? 17 : 23}
-            color={colors.primary}
-          />
-          <Text
-            style={{
-              fontFamily: fonts.semiBold,
-              color: colors.foreground,
-              fontSize: compact ? 11 : 14,
-              textAlign: "center",
-            }}
-          >
-            {f.value}
-          </Text>
-          {!compact && (
-            <Text
-              style={{
-                fontFamily: fonts.regular,
-                color: colors.mutedForeground,
-                fontSize: 11,
-                textAlign: "center",
-              }}
-            >
-              {f.label}
-            </Text>
-          )}
-        </View>
-      ))}
-    </View>
-  );
+  return <PropertyPresentationFacts property={property} compact={compact} />;
 }
 export function PropertyVisualCard({
   property,
@@ -158,8 +92,8 @@ export function PropertyVisualCard({
         direction: "ltr",
         backgroundColor: colors.card,
         borderRadius: colors.cardRadius,
-        borderWidth: 1.5,
-        borderColor: theme.color.primary,
+        borderWidth: 1,
+        borderColor: colors.border,
         overflow: "hidden",
       }}
     >
@@ -172,18 +106,52 @@ export function PropertyVisualCard({
         style={({ pressed }) => ({
           opacity: pressed ? 0.85 : 1,
           direction: "ltr",
-          flexDirection: isRTL ? "row-reverse" : "row",
-          alignItems: "stretch",
-          gap: 12,
-          padding: 12,
+          backgroundColor: colors.card,
         })}
       >
-        <PropertyCover
-          property={property}
-          label={heading}
-          style={{ width: 96, height: 112, borderRadius: 12 }}
-        />
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View
+          style={{ aspectRatio: 16 / 9, backgroundColor: colors.background }}
+        >
+          <PropertyCover
+            property={property}
+            label={heading}
+            style={{ width: "100%", height: "100%" }}
+          />
+          {property.attachments?.some((file) => file.kind === "image") && (
+            <View
+              style={{
+                position: "absolute",
+                bottom: theme.space.md,
+                left: theme.space.md,
+                paddingHorizontal: theme.space.sm,
+                paddingVertical: theme.space.xs,
+                borderRadius: theme.radius.pill,
+                backgroundColor: colors.card,
+                direction: "ltr",
+                flexDirection: isRTL ? "row-reverse" : "row",
+                alignItems: "center",
+                gap: theme.space.xs,
+              }}
+            >
+              <Feather name="image" size={16} color={colors.foreground} />
+              <Text
+                style={{
+                  fontFamily: fonts.medium,
+                  color: colors.foreground,
+                  fontSize: 12,
+                  lineHeight: 20,
+                }}
+              >
+                {
+                  property.attachments.filter((file) => file.kind === "image")
+                    .length
+                }{" "}
+                {language === "ar" ? "صور" : "photos"}
+              </Text>
+            </View>
+          )}
+        </View>
+        <View style={{ padding: theme.space.lg }}>
           <PropertyCardContent
             property={property}
             title={title}
@@ -255,10 +223,37 @@ export function PropertyVisualCard({
       />
       <View
         style={{
-          alignItems: isRTL ? "flex-start" : "flex-end",
-          paddingHorizontal: 8,
+          direction: "ltr",
+          flexDirection: isRTL ? "row-reverse" : "row",
+          alignItems: "center",
+          borderTopWidth: 1,
+          borderColor: colors.border,
+          paddingHorizontal: theme.space.lg,
         }}
       >
+        <Pressable
+          accessibilityRole="button"
+          testID={testID + "-open"}
+          onPress={onPress}
+          style={({ pressed }) => ({
+            flex: 1,
+            minHeight: theme.size.touch,
+            justifyContent: "center",
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Text
+            style={{
+              fontFamily: fonts.medium,
+              fontSize: 14,
+              lineHeight: 22,
+              color: colors.primary,
+              textAlign: isRTL ? "right" : "left",
+            }}
+          >
+            {language === "ar" ? "عرض التفاصيل" : "View details"}
+          </Text>
+        </Pressable>
         <RecordActionsButton
           label={language === "ar" ? "إجراءات العقار" : "Property actions"}
           onPress={() => setActionsOpen(true)}
@@ -280,98 +275,22 @@ export function PropertyCardContent({
   area: string;
   price: string;
 }) {
-  const { isRTL, fonts, language } = useI18n(),
-    colors = useColors();
-  const heading = propertyCardHeading(property, title);
-  const specifications = propertyCardSpecifications(property, language);
-  // Android's paragraph alignment is inherited separately from bidi text shaping.
-  const text = {
-    direction: "ltr" as const,
-    writingDirection: isRTL ? ("rtl" as const) : ("ltr" as const),
-    textAlign: isRTL ? ("right" as const) : ("left" as const),
-  };
+  const { language } = useI18n();
+  const location = [
+    area,
+    property.core.block?.trim()
+      ? (language === "ar" ? "قطعة " : "Block ") + property.core.block.trim()
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <View testID="property-card-content" style={{ direction: "ltr", gap: 3 }}>
-      <View
-        style={{
-          direction: "ltr",
-          flexDirection: "column",
-          alignItems: "stretch",
-          gap: 6,
-        }}
-      >
-        <Text
-          testID="property-card-title"
-          style={[
-            text,
-            {
-              flexShrink: 1,
-              fontFamily: fonts.bold,
-              fontSize: 16,
-              lineHeight: 23,
-              color: colors.cardForeground,
-            },
-          ]}
-        >
-          {heading}
-        </Text>
-        <PropertyStatus property={property} />
-      </View>
-      {specifications ? (
-        <Text
-          testID="property-card-specifications"
-          style={[
-            text,
-            {
-              fontFamily: fonts.medium,
-              fontSize: 14,
-              lineHeight: 22,
-              color: colors.foreground,
-            },
-          ]}
-        >
-          {specifications}
-        </Text>
-      ) : null}
-      <View
-        style={{
-          direction: "ltr",
-          flexDirection: isRTL ? "row-reverse" : "row",
-          alignItems: "center",
-          gap: colors.spacing,
-        }}
-      >
-        <Feather name="map-pin" size={16} color={colors.mutedForeground} />
-        <Text
-          testID="property-card-area"
-          style={[
-            text,
-            {
-              flex: 1,
-              fontFamily: fonts.regular,
-              fontSize: 14,
-              lineHeight: 21,
-              color: colors.mutedForeground,
-            },
-          ]}
-        >
-          {area}
-        </Text>
-      </View>
-      <Text
-        testID="property-card-price"
-        style={[
-          text,
-          {
-            fontFamily: fonts.bold,
-            fontSize: 17,
-            lineHeight: 24,
-            color: colors.primary,
-          },
-        ]}
-      >
-        {price}
-      </Text>
-    </View>
+    <PropertyPresentationSummary
+      title={propertyCardHeading(property, title)}
+      location={location}
+      price={price}
+      status={<PropertyStatus property={property} />}
+      facts={<PropertyFactStrip property={property} compact />}
+    />
   );
 }

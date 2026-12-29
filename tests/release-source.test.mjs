@@ -26,6 +26,34 @@ const source = {
   dirty: false,
 };
 
+test("property presentation allows only its explicit local preview branch", () => {
+  const candidate = { ...source, branch: "codex/property-presentation-v1" };
+  const options = { preview: true, propertyPresentation: true };
+  assert.doesNotThrow(() => validatePilotSource(config, candidate, options));
+  assert.equal(previewSourceConfig(config, options).previewPort, 8094);
+  assert.throws(
+    () => validatePilotSource(config, candidate),
+    /PILOT_SOURCE_BRANCH/,
+  );
+  assert.throws(
+    () => validatePilotSource(config, candidate, { preview: true }),
+    /PILOT_SOURCE_BRANCH/,
+  );
+  assert.throws(
+    () => validatePilotSource(config, source, options),
+    /PILOT_SOURCE_BRANCH/,
+  );
+  assert.throws(
+    () =>
+      validatePilotSource(config, candidate, { propertyPresentation: true }),
+    /PROPERTY_PRESENTATION_PREVIEW_ONLY/,
+  );
+  assert.throws(
+    () => validatePilotSource(config, candidate, { ...options, pilot2: true }),
+    /PROPERTY_PRESENTATION_PREVIEW_ONLY/,
+  );
+});
+
 test("Pilot 2 is an explicit isolated preview target and cannot publish", () => {
   const experimental = { ...source, branch: "codex/pilot-2" };
   assert.doesNotThrow(() =>
