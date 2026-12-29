@@ -1,4 +1,6 @@
 import { PropertyPhotoGallery } from '@/components/PropertyPhotoGallery';
+import { PropertyPresentationSummary } from '@/components/PropertyPresentation';
+import { PropertyCover } from '@/components/PropertyCover';
 import { WorkspaceHeader } from '@/components/next/WorkspaceHeader';
 import { discardPropertyDraftForAction, propertyActionBlocker } from '@/services/propertyActionRecovery';
 import { PropertyActionRecoveryDialog } from '@/components/PropertyActionRecoveryDialog';
@@ -1586,7 +1588,7 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
 
         {mode === 'detail' ? (
           <>
-            <View style={{ paddingHorizontal: 12, gap: 8 }}>
+            <View style={{ paddingHorizontal: theme.space.lg, gap: theme.space.lg }}>
             {shouldShowPropertyGallery(galleryImages.length) ? (
               <View style={{ paddingBottom: 4 }}>
                 <PropertyPhotoGallery
@@ -1599,19 +1601,17 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
                   error={galleryResolutionError}
                 />
               </View>
-            ) : null}
-              <View testID="property-completion-card" style={{ gap: 8, padding: 16, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.card }}>
-                <Button title={language === 'ar' ? 'استكمل البيانات والصور' : 'Complete details and photos'} onPress={handleEdit} testID="property-complete-details" />
-                <Text style={{ color: colors.mutedForeground, fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'راجع المواصفات والخدمات والصور والموقع ومصدر العرض. الحقول الاختيارية تظل اختيارية، ويمكنك استكمالها لاحقًا.' : 'Review specifications, services, photos, location and the listing source. Optional fields stay optional and can be completed later.'}</Text>
-                {propertyCompletionSections(property, !!source, language).length > 0 && <Text testID="property-unentered-sections" style={{ color: colors.mutedForeground, fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' }}>{(language === 'ar' ? 'أقسام لم تُضف لها بيانات: ' : 'Sections without entries: ') + propertyCompletionSections(property, !!source, language).join(language === 'ar' ? '، ' : ', ')}</Text>}
-              </View>
-              <View testID="property-identity-card" style={{gap:8,paddingVertical:8}}>
-                <PropertyStatus property={property}/>
-                <Text style={{fontFamily:fonts.bold,color:colors.foreground,fontSize:23,lineHeight:30,textAlign:isRTL?'right':'left'}}>{property.listingTitle?.trim() || savedTypeLabel}</Text>
-                <View style={{flexDirection:isRTL?'row-reverse':'row',alignItems:'center',gap:5}}><Feather name="map-pin" size={15} color={colors.mutedForeground}/><Text testID="property-compact-location" style={{fontFamily:fonts.regular,color:colors.mutedForeground,fontSize:13}}>{compactLocation}</Text></View>
-              </View>
-              {shownPrice!==undefined && <View style={{flexDirection:isRTL?'row-reverse':'row',alignItems:'baseline',gap:8,paddingVertical:8}}><Text testID="property-compact-price" style={{fontFamily:fonts.bold,fontSize:26,color:colors.primary}}>{formatPrice(shownPrice,'KWD',language)}</Text>{propertyIntent.id==='offered_rent'&&<Text testID="property-compact-cadence" style={{fontFamily:fonts.regular,color:colors.mutedForeground}}>{formatRentalCadence(shownRentalPeriodId,t)}</Text>}</View>}
-              <PropertyFactStrip property={property}/>
+            ) : <PropertyCover property={property} label={property.listingTitle?.trim() || savedTypeLabel} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: theme.radius.card }} />}
+              <PropertyPresentationSummary
+                variant="detail"
+                title={property.listingTitle?.trim() || savedTypeLabel}
+                location={compactLocation}
+                price={shownPrice !== undefined ? formatPrice(shownPrice, 'KWD', language) : undefined}
+                cadence={propertyIntent.id === 'offered_rent' ? formatRentalCadence(shownRentalPeriodId, t) : undefined}
+                status={<PropertyStatus property={property}/>}
+                facts={<PropertyFactStrip property={property}/>}
+                style={{ backgroundColor: colors.card, padding: theme.space.lg, borderRadius: theme.radius.card }}
+              />
               {descriptionText && <View style={{gap:8,paddingVertical:8}}><Text style={{fontFamily:fonts.bold,color:colors.foreground,fontSize:17,textAlign:isRTL?'right':'left'}}>{language==='ar'?'عن العقار':'About the property'}</Text><Text style={{fontFamily:fonts.regular,color:colors.mutedForeground,fontSize:14,lineHeight:23,textAlign:isRTL?'right':'left'}}>{descriptionText}</Text></View>}
 
       {mode === 'detail' && <View style={{ paddingHorizontal: 12, paddingVertical: 6, gap: 8, backgroundColor: colors.card, direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row' }}>
@@ -1728,6 +1728,13 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
               </View>}
 
               <CompactPropertySpecs specs={compactSpecs} propertyType={property.core.propertyType} />
+
+              <View testID="property-completion-card" style={{ gap: 8, padding: 16, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.card }}>
+                <Button variant="outline" title={language === 'ar' ? 'استكمل البيانات والصور' : 'Complete details and photos'} onPress={handleEdit} testID="property-complete-details" />
+                <Text style={{ color: colors.mutedForeground, fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'راجع المواصفات والخدمات والصور والموقع ومصدر العرض. الحقول الاختيارية تظل اختيارية، ويمكنك استكمالها لاحقًا.' : 'Review specifications, services, photos, location and the listing source. Optional fields stay optional and can be completed later.'}</Text>
+                {propertyCompletionSections(property, !!source, language).length > 0 && <Text testID="property-unentered-sections" style={{ color: colors.mutedForeground, fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' }}>{(language === 'ar' ? 'أقسام لم تُضف لها بيانات: ' : 'Sections without entries: ') + propertyCompletionSections(property, !!source, language).join(language === 'ar' ? '، ' : ', ')}</Text>}
+              </View>
+
 
             {otherFiles.length > 0 && (
               <View style={{ marginBottom: 4 }}>
