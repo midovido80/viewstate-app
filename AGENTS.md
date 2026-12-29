@@ -4,6 +4,14 @@ The active source is this repository on the branch declared in `pilot-source.jso
 
 ## Pilot 2 development exception
 
+The user also authorized a full application preview of property cards/details on
+`codex/property-presentation-v1`. Use `npm run preview:property-presentation` on
+that exact branch only, with a separate export on port 8094 and `/__source` proof.
+Keep this branch checked out during the user's active review session; return to
+the designated release branch when that session ends. This permits local review
+with real editing/matching only, not merging, publication or field changes. Normal
+preview and release source gates remain unchanged.
+
 The user approved a staged visual redesign on November 26. Its integration branch is `codex/pilot-2`, based on `a6dc3f228edc2c2ccf15966aa7d84df3c50851f4`. Feature branches `codex/p2-*` target this integration branch through PRs and passing checks. This exception permits development and local previews, not Android publication or a default-branch change. Return the local checkout to the designated release branch after the verification session. Use `npm run preview:pilot2` only on `codex/pilot-2`; it builds a separate export on port 8082 with `/__source` proof. The normal preview and release commands retain their existing source gates.
 
 Property and person-requirement fields, validation, persistence and the offered/required → sale/rent → residential/commercial → subtype journey remain unchanged. Land is excluded. Each later form change requires its own agreed scope. Stage checkpoints are candidates until the user accepts the visual result; never label them approved automatically.

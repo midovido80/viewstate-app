@@ -9,8 +9,19 @@ export const pilotConfig = JSON.parse(
 );
 export function previewSourceConfig(
   config,
-  { preview = false, pilot2 = false } = {},
+  { preview = false, pilot2 = false, propertyPresentation = false } = {},
 ) {
+  if (propertyPresentation) {
+    if (!preview || pilot2)
+      throw Error(
+        "PROPERTY_PRESENTATION_PREVIEW_ONLY: isolated local review only",
+      );
+    return {
+      ...config,
+      branch: "codex/property-presentation-v1",
+      previewPort: 8094,
+    };
+  }
   if (!pilot2) return config;
   if (!preview)
     throw Error("PILOT2_PREVIEW_ONLY: experimental source cannot publish");
@@ -20,9 +31,13 @@ export function previewSourceConfig(
 export function validatePilotSource(
   config,
   source,
-  { preview = false, pilot2 = false } = {},
+  { preview = false, pilot2 = false, propertyPresentation = false } = {},
 ) {
-  config = previewSourceConfig(config, { preview, pilot2 });
+  config = previewSourceConfig(config, {
+    preview,
+    pilot2,
+    propertyPresentation,
+  });
   if (source.branch !== config.branch)
     throw Error(
       `PILOT_SOURCE_BRANCH: use ${config.branch}; current checkout is ${source.branch || "detached"}`,
@@ -49,8 +64,16 @@ export function validatePilotSource(
       "PILOT_SOURCE_DEFAULT_BRANCH: GitHub default branch must match pilot-source.json",
     );
 }
-export function assertPilotSource({ preview = false, pilot2 = false } = {}) {
-  const config = previewSourceConfig(pilotConfig, { preview, pilot2 });
+export function assertPilotSource({
+  preview = false,
+  pilot2 = false,
+  propertyPresentation = false,
+} = {}) {
+  const config = previewSourceConfig(pilotConfig, {
+    preview,
+    pilot2,
+    propertyPresentation,
+  });
   const git = (args) =>
     execFileSync("git", args, {
       cwd: repositoryRoot,
@@ -72,7 +95,7 @@ export function assertPilotSource({ preview = false, pilot2 = false } = {}) {
   validatePilotSource(
     pilotConfig,
     { ...source, remoteHead: source.head, defaultBranch: config.branch },
-    { preview, pilot2 },
+    { preview, pilot2, propertyPresentation },
   );
   if (!preview) {
     const remoteLines = git([

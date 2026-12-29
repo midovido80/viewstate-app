@@ -6,12 +6,17 @@ import { assertPilotSource, repositoryRoot } from "./pilot-source.mjs";
 import { fingerprintPreviewInputs } from "./preview-inputs.mjs";
 
 const pilot2 = process.argv.includes("--pilot2");
-const previewOptions = { preview: true, pilot2 };
+const propertyPresentation = process.argv.includes("--property-presentation");
+const previewOptions = { preview: true, pilot2, propertyPresentation };
 const before = assertPilotSource(previewOptions);
 const mobile = path.join(repositoryRoot, "artifacts/mobile");
 const output = path.join(
   repositoryRoot,
-  pilot2 ? ".preview/pilot2-web" : ".preview/pilot-web",
+  propertyPresentation
+    ? ".preview/property-presentation-app"
+    : pilot2
+      ? ".preview/pilot2-web"
+      : ".preview/pilot-web",
 );
 async function fingerprint() {
   const names = execFileSync(
