@@ -35,6 +35,7 @@ const fixture = {
   }),
 };
 const stubs = new Map([
+  ["expo-router", "export const useRouter=()=>({push(){}});"],
   [
     "react",
     "export function useState(v){const f=globalThis.__backupUI,i=f.cursor++;if(!(i in f.values))f.values[i]=v;return[f.values[i],v=>f.values[i]=v]} export const useSyncExternalStore=(_subscribe,get)=>get();export function useRef(v){const f=globalThis.__backupUI,i=f.cursor++;return f.values[i]??=( {current:v})}",

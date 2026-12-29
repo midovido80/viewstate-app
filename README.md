@@ -22,4 +22,6 @@ The [Claude report remediation results](docs/releases/claude-report-fixes-202611
 
 The [multi-recipient invitation change](docs/viewstate-next/multi-recipient-invitations-20261124.ar.md) adds phone/saved-person selection, private batch invitations and individual WhatsApp drafts. It remains a source change awaiting separate deployment.
 
+The [Excel property import candidate](docs/viewstate-next/excel-property-import.ar.md) is isolated on `codex/excel-property-import`: a ready XLSX template, row/error preview and explicitly confirmed additions through the existing account store. It is not merged or published; desktop workspace work remains a later phase.
+
 Pilot 2 is a separate, unpublished visual redesign on `codex/pilot-2`. Feature PRs target that integration branch. Run `npm run preview:pilot2` there for a rebuilt local preview on port 8082, and verify `/__source`. This does not change the release branch, OTA channel, native app identity or hosted database. See [the staged redesign contract](docs/viewstate-next/pilot2-stage1-20261126.ar.md).

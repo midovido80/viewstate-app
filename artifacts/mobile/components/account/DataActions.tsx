@@ -1,4 +1,5 @@
 import { useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "expo-router";
 import { useUserData } from "@/contexts/UserDataContext";
 import { useRealAccount } from "@/contexts/RealAccountContext";
 import { useGuestAccount } from "@/contexts/GuestAccountContext";
@@ -24,6 +25,7 @@ import {
 } from "./ui";
 
 export function DataActions() {
+  const router = useRouter();
   const data = useUserData();
   const account = useRealAccount();
   const guest = useGuestAccount();
@@ -67,6 +69,20 @@ export function DataActions() {
   };
   return (
     <>
+      <SectionLabel>{L("استيراد عقارات", "Import properties")}</SectionLabel>
+      <Card padded>
+        <Body>
+          {L(
+            "أضف عقاراتك من نموذج Excel جاهز، مع معاينة الصفوف والأخطاء قبل الحفظ.",
+            "Add properties using an Excel template, with row and error previews before saving.",
+          )}
+        </Body>
+        <Btn
+          testID="excel-import-open"
+          label={L("استيراد عقارات من Excel", "Import properties from Excel")}
+          onPress={() => router.push("/account/excel-import" as never)}
+        />
+      </Card>
       <SectionLabel>{L("نسخة احتياطية يدوية", "Manual backup")}</SectionLabel>
       <Card padded>
         <Body>
