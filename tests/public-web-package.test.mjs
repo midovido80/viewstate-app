@@ -82,6 +82,18 @@ test("public packaging serves normalized font bytes, rewrites URLs and binds the
       path.join(input, "preview-source.json"),
       JSON.stringify(proof),
     );
+    await writeFile(
+      path.join(input, "_expo/static/js/web/entry-abc.js"),
+      "STALE_UNCONFIGURED_BUNDLE",
+    );
+    await assert.rejects(
+      preparePublicWeb({ input, output, ...source, config }),
+      /ACCOUNT_NOT_IN_BUNDLE/,
+    );
+    await writeFile(
+      path.join(input, "_expo/static/js/web/entry-abc.js"),
+      JSON.stringify([config.url, config.key, "/" + font]),
+    );
     const result = await preparePublicWeb({ input, output, ...source, config });
     const normalized = (await readdir(path.join(output, "assets")))[0];
     assert.match(normalized, /^[a-f0-9]{64}\.ttf$/);
