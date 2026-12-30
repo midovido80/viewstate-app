@@ -166,6 +166,11 @@ export interface SyncState {
   >;
   lastSuccess?: string;
   recovering?: true;
+  pendingUpload?: {
+    expectedRevision: number;
+    local: SyncRecords;
+    records: SyncRecords;
+  };
 }
 export interface SyncLocal {
   read(): Promise<SyncRecords>;
@@ -259,7 +264,12 @@ export function createWorkspaceSync(
             r.choice as string,
           ),
       ) ||
-      (s.recovering !== undefined && s.recovering !== true)
+      (s.recovering !== undefined && s.recovering !== true) ||
+      (s.pendingUpload !== undefined &&
+        (!object(s.pendingUpload) ||
+          !Number.isSafeInteger(s.pendingUpload.expectedRevision) ||
+          s.pendingUpload.expectedRevision < 0 ||
+          !object(s.pendingUpload.local) || !object(s.pendingUpload.records)))
     )
       throw new Error("SYNC_STATE_DAMAGED");
     return s;
@@ -280,6 +290,19 @@ export function createWorkspaceSync(
       assertActive();
       const remote = await cloud.read();
       assertActive();
+      if (state.pendingUpload && remote.revision > state.pendingUpload.expectedRevision) {
+        // An interrupted response/acknowledgement can leave our own upload in the
+        // cloud. Rebase only records still equal to that durable upload intent;
+        // genuinely newer remote edits keep the original conflict baseline.
+        const pending = state.pendingUpload;
+        const recoveredBase = {...state.base.records};
+        for (const key of new Set([...Object.keys(pending.local), ...Object.keys(pending.records)])) {
+          if (stableSync(remote.records[key]) !== stableSync(pending.records[key])) continue;
+          if (pending.local[key] === undefined) delete recoveredBase[key];
+          else recoveredBase[key] = pending.local[key];
+        }
+        state = {...state, base: {...state.base, records: recoveredBase}};
+      }
       if (state.recovering) {
         state.conflicts = [
           ...new Set([
@@ -366,13 +389,21 @@ export function createWorkspaceSync(
       }
       assertActive();
       if (stableSync(await local.read()) !== stableSync(snapshot)) continue;
+      if (stableSync(merged.records) !== stableSync(remote.records)) {
+        state = {...state, pendingUpload: {expectedRevision: remote.revision, local: snapshot, records: merged.records}};
+        await save(state);
+      }
       const outcome =
         stableSync(merged.records) === stableSync(remote.records)
           ? { accepted: true, workspace: remote }
           : await cloud.write(remote.revision, merged.records);
       assertActive();
       if (!outcome.accepted) continue;
-      // The accepted cloud version is durable. A crash/local race before apply re-merges from the old base next time.
+      // Anchor the acknowledgement to what was on this device before apply.
+      // Using the cloud records here would mistake unapplied remote changes for
+      // local reversions. Save before apply so a newer local edit survives retry.
+      state = {...state, base: {revision: outcome.workspace.revision, records: snapshot}, pendingUpload: undefined, conflicts: [], resolutions: {}};
+      await save(state);
       await local.apply(snapshot, merged.records);
       assertActive();
       state = {

@@ -15,6 +15,8 @@ export function createWorkspaceCloud(
   request: CloudRequest,
   userId: string,
 ): SyncCloud {
+  let cached: CloudWorkspace | undefined;
+  const copy = (value: CloudWorkspace): CloudWorkspace => JSON.parse(JSON.stringify(value));
   function decode(value: unknown): CloudWorkspace {
     const row = value as {
       revision: number;
@@ -33,13 +35,19 @@ export function createWorkspaceCloud(
   }
   return {
     async read() {
+      if (cached) {
+        const head = await (await request(`/rest/v1/account_workspaces?user_id=eq.${encodeURIComponent(userId)}&select=revision`)).json();
+        if (!Array.isArray(head) || head.length > 1 || (head.length && (!Number.isSafeInteger(head[0]?.revision) || head[0].revision < 0))) throw new Error('SYNC_CLOUD_FORMAT');
+        if ((head[0]?.revision ?? 0) === cached.revision) return copy(cached);
+      }
       const response = await request(
         `/rest/v1/account_workspaces?user_id=eq.${encodeURIComponent(userId)}&select=revision,payload`,
       );
       const rows = await response.json();
       if (!Array.isArray(rows) || rows.length > 1)
         throw new Error("SYNC_CLOUD_FORMAT");
-      return rows.length ? decode(rows[0]) : { revision: 0, records: {} };
+      cached = rows.length ? decode(rows[0]) : { revision: 0, records: {} };
+      return copy(cached);
     },
     async write(expectedRevision, records) {
       const circlePropertyFacts = Object.fromEntries(
@@ -62,7 +70,8 @@ export function createWorkspaceCloud(
       const row = await response.json();
       if (typeof row?.accepted !== "boolean")
         throw new Error("SYNC_CLOUD_FORMAT");
-      return { accepted: row.accepted, workspace: decode(row) };
+      cached = decode(row);
+      return { accepted: row.accepted, workspace: copy(cached) };
     },
   };
 }

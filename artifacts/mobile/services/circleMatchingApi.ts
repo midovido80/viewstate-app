@@ -57,7 +57,7 @@ export async function circleRpc<T>(
     request(`/rest/v1/rpc/${name}`, {
       method: "POST",
       body: JSON.stringify(params),
-      allowedStatus: [400],
+      allowedStatus: [400, 409],
     });
   try {
     response = await invoke();
@@ -83,6 +83,9 @@ export async function circleRpc<T>(
           "CIRCLE_COOPERATION_COOLDOWN",
           "CIRCLE_MEMBER_REQUEST_LIMIT",
           "CIRCLE_REQUEST_LIMIT",
+          "CIRCLE_SOURCE_STATUS_CONFLICT",
+          "CIRCLE_REVISION_CONFLICT",
+          "CIRCLE_COVER_CLEANUP_RETRY",
         ].includes(message)
         ? message
         : "CIRCLE_ACTION_FAILED",

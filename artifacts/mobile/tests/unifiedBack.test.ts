@@ -87,7 +87,8 @@ function harness() {
     output: any,
     renderHook: () => unknown,
     prevent: { enabled: boolean; callback: Function },
-    hardware: (() => boolean) | undefined;
+    hardware: (() => boolean) | undefined,
+    appState: ((state: string) => void) | undefined;
   const equal = (a: any[], b: any[]) =>
     a?.length === b?.length && a.every((v, i) => Object.is(v, b[i]));
   const react = {
@@ -141,6 +142,7 @@ function harness() {
       : id === "react-native"
         ? {
             Platform: { OS: "android" },
+            AppState: {addEventListener: (_: string, fn: (state: string) => void) => {appState=fn; return {remove: () => {appState=undefined;}};}},
             Alert: { alert: (...a: any[]) => calls.push(["alert", ...a]) },
             BackHandler: {
               addEventListener: (_: string, fn: () => boolean) => {
@@ -233,6 +235,7 @@ function harness() {
       focused = value;
       flush();
     },
+    background() { appState?.('background'); },
     get blocked() {
       return prevent!.enabled;
     },
@@ -241,6 +244,38 @@ function harness() {
     },
   };
 }
+test('M4 form input is persisted on background without Back and is not resurrected after completion', async () => {
+  const h = harness();
+  let complete = false;
+  const value = {budget: '250,000', name: 'Synthetic draft'};
+  h.render(() => h.hooks.useLocalFormDraft({identity: 'requirement:new-autosave', value, complete, restore: () => {}}));
+  await h.settle();
+  h.background();
+  await h.settle();
+  assert.deepEqual(await createFormSession(h.disk, 'requirement:new-autosave').read(), value);
+  complete = true;
+  h.render();
+  await h.settle();
+  h.background();
+  await h.settle();
+  assert.equal(await createFormSession(h.disk, 'requirement:new-autosave').read(), null);
+});
+test('M4 idle autosave survives reopening and an old form callback cannot write into a new form identity', async () => {
+  const h = harness();
+  let identity = 'person:autosave-a', value = {name: 'Synthetic A'}, complete = false;
+  const oldPersist = h.render(() => h.hooks.useLocalFormDraft({identity, value, complete, restore: () => {}}));
+  await h.settle();
+  await new Promise(resolve => setTimeout(resolve, 450));
+  await h.settle();
+  assert.deepEqual(await createFormSession(h.disk, identity).read(), value);
+  identity = 'person:autosave-b'; value = {name: 'Synthetic B'};
+  h.render();
+  assert.equal(await oldPersist(), false);
+  assert.deepEqual(await createFormSession(h.disk, 'person:autosave-a').read(), {name: 'Synthetic A'});
+  complete = true;
+  h.render();
+  await h.settle();
+});
 test("header, Android and native gesture Back each consume one wizard step without saving or navigating", async () => {
   for (const input of ["header", "hardware", "gesture"]) {
     const h = harness();

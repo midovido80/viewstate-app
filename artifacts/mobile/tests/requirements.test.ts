@@ -73,6 +73,20 @@ const owner = (id: string): Person => createPerson({
   displayPhone: '51111111',
   notes: '',
 });
+test('M2 editing a phone cannot silently merge two existing people or their requirements', async () => {
+  const stores = [new WebStore(new MemoryStorage()), sqliteStoreFor(new RequirementDatabase())];
+  for (const store of stores) {
+    await store.init();
+    const first = seeker('collision-a'), second = owner('collision-b');
+    await store.savePerson(first);
+    await store.savePerson(second);
+    const replacement = {...second, name: 'Synthetic edited name', displayPhone: first.displayPhone, normalizedPhone: first.normalizedPhone};
+    await assert.rejects(store.updatePerson(second, replacement), /PERSON_PHONE_COLLISION/);
+    assert.deepEqual(await store.getPerson(first.id), first);
+    assert.deepEqual(await store.getPerson(second.id), second);
+    assert.equal((await store.getPeople()).length, 2);
+  }
+});
 
 const rentRequirement = (
   id = ids.rent,

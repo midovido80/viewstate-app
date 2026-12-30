@@ -69,4 +69,10 @@ test("saved request deletion uses the exact reviewed record, preserves others an
   assert.deepEqual(after.people, before.people);
   assert.deepEqual(after.properties, before.properties);
   assert.equal(await deleteRequirementRecord(store, current), "missing");
+  const recovered = after.requirements[0];
+  const quarantine = [{sourceIndex: 1, reason: 'invalid_requirement', raw: {id: 'legacy-unreadable'}}];
+  values.set('@viewstate_seeker_requirements_v2', JSON.stringify({version: 2, requirements: [recovered], quarantine}));
+  assert.equal(await deleteRequirementRecord(store, recovered), 'deleted');
+  assert.equal(await store.getRequirement(recovered.id), null, 'L2 deletion must update the authoritative recovery collection');
+  assert.deepEqual(JSON.parse(values.get('@viewstate_seeker_requirements_v2')!).quarantine, quarantine);
 });

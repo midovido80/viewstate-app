@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { circleRpc } from "../services/circleMatchingApi";
+test('H4 HTTP 409 returns a safe conflict reason without retrying a write', async () => {
+  let calls = 0;
+  await assert.rejects(circleRpc(async (_path, options) => {
+    calls++;
+    assert.ok(options?.allowedStatus?.includes(409));
+    return Response.json({code: 'PT409', message: 'CIRCLE_SOURCE_STATUS_CONFLICT'}, {status: 409});
+  }, 'vs_circle_publish'), /CIRCLE_SOURCE_STATUS_CONFLICT/);
+  assert.equal(calls, 1);
+});
 import {
   compactRequirementRows,
   requirementChoiceTitle,
