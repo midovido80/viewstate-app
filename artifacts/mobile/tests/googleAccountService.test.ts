@@ -9,6 +9,12 @@ const A = '179f829a-eb0d-44ad-8e64-e64a87900c41';
 const B = '29f45c92-1f5e-472b-b59c-06f24ba60eba';
 const now = 1800000000000;
 const callback = 'https://app.example.test/auth/callback';
+test('L3 an offline sign-out is successful when the SDK already removed its local session', async () => {
+  const h = harness();
+  h.failSignOut();
+  h.setCurrent(null);
+  await h.service().signOut();
+});
 function user(id = A): User {
   return { id, role: 'authenticated', aud: 'authenticated', email: 'fixture@example.test', email_confirmed_at: '2026-10-01T00:00:00Z', created_at: '2026-10-01T00:00:00Z', app_metadata: {}, user_metadata: {}, identities: [{ provider: 'google' }] } as User;
 }

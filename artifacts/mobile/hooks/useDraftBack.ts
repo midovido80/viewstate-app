@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, BackHandler, Platform } from "react-native";
+import { Alert, AppState, BackHandler, Platform } from "react-native";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import {
   usePreventRemove,
@@ -34,6 +34,9 @@ export function useLocalFormDraft<T extends object>({
     () => createFormSession(storage, identity),
     [storage, identity],
   );
+  const session = useMemo(() => ({}), [repo]);
+  const activeSession = useRef(session);
+  activeSession.current = session;
   const current = useRef({
     value,
     restore,
@@ -103,7 +106,9 @@ export function useLocalFormDraft<T extends object>({
     if (complete) void repo.clear().catch(() => {});
   }, [repo, complete]);
   const persist = useCallback(async () => {
+    if (activeSession.current !== session) return false;
     if (current.current.ready) await hydration.current;
+    if (activeSession.current !== session) return false;
     const now = current.current;
     if (discarded.current || now.complete || now.completed?.()) {
       await repo.clear();
@@ -121,7 +126,25 @@ export function useLocalFormDraft<T extends object>({
     }
     now.onPersist?.();
     return true;
-  }, [repo]);
+  }, [repo, session]);
+  const draftRevision = JSON.stringify(value);
+  useEffect(() => {
+    if (!ready || complete) return;
+    const timer = setTimeout(() => { void persist().catch(() => {}); }, 400);
+    return () => clearTimeout(timer);
+  }, [persist, ready, complete, draftRevision]);
+  useEffect(() => {
+    if (!ready || complete) return;
+    const flush = () => { void persist().catch(() => {}); };
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active') flush();
+    });
+    if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('pagehide', flush);
+    return () => {
+      subscription.remove();
+      if (Platform.OS === 'web' && typeof window !== 'undefined') window.removeEventListener('pagehide', flush);
+    };
+  }, [persist, ready, complete]);
   const discard = async () => {
     await repo.clear();
     discarded.current = true;

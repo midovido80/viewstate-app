@@ -351,7 +351,9 @@ export default function PersonDetailScreen() {
     } catch (caught) {
       const code = caught instanceof Error ? caught.message : "";
       setError(
-        code.includes("NAME")
+        code === 'PERSON_PHONE_COLLISION'
+          ? (language === 'ar' ? 'هذا الرقم مسجل لشخص آخر. لم تُحفظ التغييرات ولم يُدمج الشخصان. راجع الرقم أو افتح الشخص الموجود.' : 'This phone belongs to another person. Changes were not saved and the people were not merged. Review the number or open the existing person.')
+        : code.includes("NAME")
           ? t("people.name_required")
           : code.includes("PHONE")
             ? t("people.phone_required")

@@ -17,7 +17,7 @@ import {
   offlineOwnerMatches,
 } from "../services/offlineAccount.ts";
 import { createWorkspaceMedia } from "../services/workspaceMedia.ts";
-import { createAccountCloudRequest } from "../services/workspaceCloud.ts";
+import { createAccountCloudRequest, createWorkspaceCloud } from "../services/workspaceCloud.ts";
 import { WebStore, SQLiteStore } from "../services/persistence.ts";
 import {
   readBusiness,
@@ -28,6 +28,77 @@ import { DatabaseSync } from "node:sqlite";
 import type { SQLiteDatabase } from "expo-sqlite";
 import type { Property } from "@workspace/property-domain";
 const owner = "179f829a-eb0d-44ad-8e64-e64a87900c41";
+test('M8 unchanged polls fetch only revision metadata and refresh full records after a change', async () => {
+  let revision = 1, fullReads = 0;
+  const cloud = createWorkspaceCloud(async path => {
+    if (path.endsWith('select=revision')) return Response.json([{revision}]);
+    fullReads++;
+    return Response.json([{revision, payload: {version: 1, records: {'person/a': {name: 'Synthetic '+revision}}}}]);
+  }, owner);
+  await cloud.read();
+  const unchanged = await cloud.read();
+  assert.equal(fullReads, 1);
+  (unchanged.records['person/a'] as any).name = 'caller mutation';
+  assert.equal(((await cloud.read()).records['person/a'] as any).name, 'Synthetic 1');
+  assert.equal(fullReads, 1);
+  revision = 2;
+  assert.equal(((await cloud.read()).records['person/a'] as any).name, 'Synthetic 2');
+  assert.equal(fullReads, 2);
+});
+test('H2 an acknowledged upload is not a conflict after a local edit and interrupted apply', async () => {
+  const h = harness({'person/a': {budget: 100}});
+  await h.make().sync();
+  h.setLocal({'person/a': {budget: 200}});
+  h.failApply(true);
+  await assert.rejects(h.make().sync(), /apply interrupted/);
+  h.setLocal({'person/a': {budget: 300}, 'person/b': {name: 'Synthetic independent contact'}});
+  h.failApply(false);
+  const state = await h.make().sync();
+  assert.equal(state.conflicts.length, 0);
+  assert.equal((h.remote().records['person/a'] as any).budget, 300);
+  assert.ok(h.remote().records['person/b']);
+});
+test('H2 recovery preserves remote-only changes as well as edits made after upload', async () => {
+  const h = harness({'person/a': {budget: 100, name: 'original'}});
+  await h.make().sync();
+  h.setRemote({'person/a': {budget: 100, name: 'remote name'}});
+  h.setLocal({'person/a': {budget: 200, name: 'original'}});
+  h.failApply(true);
+  await assert.rejects(h.make().sync(), /apply interrupted/);
+  h.setLocal({'person/a': {budget: 300, name: 'original'}});
+  h.failApply(false);
+  assert.equal((await h.make().sync()).conflicts.length, 0);
+  assert.deepEqual(h.remote().records['person/a'], {budget: 300, name: 'remote name'});
+});
+test('H2 upload intent survives a lost server response but does not hide newer remote edits', async () => {
+  for (const newerRemote of [false, true]) {
+    const h = harness({'person/a': {budget: 100}});
+    await h.make().sync();
+    h.setLocal({'person/a': {budget: 200}});
+    const write = h.cloud.write;
+    h.cloud.write = async (expected, records) => { await write(expected, records); throw Error('response lost'); };
+    await assert.rejects(h.make().sync(), /response lost/);
+    h.cloud.write = write;
+    h.setLocal({'person/a': {budget: 300}});
+    if (newerRemote) h.setRemote({'person/a': {budget: 400}});
+    const state = await h.make().sync();
+    assert.equal(state.conflicts.length, newerRemote ? 1 : 0);
+    assert.equal((h.remote().records['person/a'] as any).budget, newerRemote ? 400 : 300);
+  }
+});
+test('H2 a lost response followed by an independent remote field edit does not conflict with our acknowledged field', async () => {
+  const h = harness({'person/a': {budget: 100, name: 'original'}});
+  await h.make().sync();
+  h.setLocal({'person/a': {budget: 200, name: 'original'}});
+  const write = h.cloud.write;
+  h.cloud.write = async (expected, records) => {await write(expected, records); throw Error('response lost');};
+  await assert.rejects(h.make().sync(), /response lost/);
+  h.cloud.write = write;
+  h.setLocal({'person/a': {budget: 300, name: 'original'}});
+  h.setRemote({'person/a': {budget: 200, name: 'remote name'}});
+  assert.equal((await h.make().sync()).conflicts.length, 0);
+  assert.deepEqual(h.remote().records['person/a'], {budget: 300, name: 'remote name'});
+});
 function memory() {
   const map = new Map<string, string>();
   return {

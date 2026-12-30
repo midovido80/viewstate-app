@@ -49,6 +49,7 @@ import {
   PERSON_REQUIREMENT_MUTATION_LOCK,
   SQLiteRequirementStore,
   WEB_REQUIREMENTS_KEY,
+  WEB_REQUIREMENTS_RECOVERY_KEY,
   WebRequirementStore,
   type RequirementRecoveryReport,
   type RequirementPersistenceOptions,
@@ -613,12 +614,7 @@ export class SQLiteStore
           );
         });
       if (collision) {
-        await this.consolidateNativePeople(
-          [replacement, collision],
-          replacement,
-        );
-        updated = true;
-        return;
+        throw new Error('PERSON_PHONE_COLLISION');
       }
       const result = await this.db!.runAsync(
         "UPDATE people SET data = ?, search_text = ? WHERE id = ? AND data = ?",
@@ -1279,6 +1275,7 @@ export class WebStore implements PropertyStore, PersonStore, RequirementStore {
             this.PERSON_PROPERTY_LINKS_KEY,
             this.PROPERTY_SOURCES_KEY,
             WEB_REQUIREMENTS_KEY,
+            WEB_REQUIREMENTS_RECOVERY_KEY,
             this.DELETED_KEY,
           ].includes(r.key),
       )
@@ -1326,11 +1323,13 @@ export class WebStore implements PropertyStore, PersonStore, RequirementStore {
           ];
           if (next.properties.some((p) => deleted.includes(p.core.id)))
             throw new Error("PROPERTY_ID_DELETED");
+          const recoveryRaw = await this.storage.getItem(WEB_REQUIREMENTS_RECOVERY_KEY);
           const rows = await Promise.all(
             [
               [this.KEY, next.properties],
               [this.PEOPLE_KEY, next.people],
               [WEB_REQUIREMENTS_KEY, next.requirements],
+              ...(recoveryRaw === null ? [] : [[WEB_REQUIREMENTS_RECOVERY_KEY, {...JSON.parse(recoveryRaw), requirements: next.requirements}]]),
               [this.PERSON_PROPERTY_LINKS_KEY, next.links],
               [this.PROPERTY_SOURCES_KEY, next.sources],
               [this.DELETED_KEY, { version: 1, ids: deleted }],
@@ -1654,12 +1653,7 @@ export class WebStore implements PropertyStore, PersonStore, RequirementStore {
           item.normalizedPhone === replacement.normalizedPhone,
       );
       if (collision) {
-        await this.consolidateWebPeople(
-          [replacement, collision],
-          all,
-          replacement,
-        );
-        return true;
+        throw new Error('PERSON_PHONE_COLLISION');
       }
       all[matching[0].index] = replacement;
       await this.storage.setItem(this.PEOPLE_KEY, JSON.stringify(all));

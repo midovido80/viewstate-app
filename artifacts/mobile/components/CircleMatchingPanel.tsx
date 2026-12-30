@@ -219,6 +219,8 @@ export function CircleMatchingPanel({
           "تعذّر الاتصال بخدمة الدوائر. تحقق من الشبكة ثم أعد المحاولة.",
           "Could not connect to circles. Check your connection and retry.",
         )
+      : ["CIRCLE_SOURCE_STATUS_CONFLICT", "CIRCLE_REVISION_CONFLICT", "CIRCLE_COVER_CLEANUP_RETRY"].includes(failureReason)
+        ? L("بيانات العقار تغيّرت أو لم تكتمل مزامنتها. انتظر اكتمال المزامنة ثم راجع العقار قبل إعادة النشر.", "The property changed or has not finished syncing. Wait for sync, then review it before publishing again.")
       : failureReason === "CIRCLE_COOPERATION_COOLDOWN"
         ? L(
             "تم رفض طلب التعاون السابق. تقدر ترسل طلبًا جديدًا لنفس الفرصة بعد 24 ساعة من الرفض.",

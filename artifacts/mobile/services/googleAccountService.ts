@@ -137,8 +137,13 @@ export function createGoogleAccountService(client: GoogleAccountPort, browser: G
       epoch++;
       // Close local data access synchronously, even if remote sign-out later fails.
       for (const revoke of [...activeScopes]) revoke();
-      const { error } = await client.auth.signOut({ scope: 'local' });
-      if (error) throw new Error('SIGN_OUT_FAILED');
+      let failure: unknown;
+      try { failure = (await client.auth.signOut({ scope: 'local' })).error; }
+      catch (error) { failure = error; }
+      if (failure) {
+        const local = await client.auth.getSession().catch(() => null);
+        if (!local || local.error || local.data.session) throw new Error('SIGN_OUT_FAILED');
+      }
     },
     dispose() { disposed = true; epoch++; for (const revoke of [...activeScopes]) revoke(); },
   };
