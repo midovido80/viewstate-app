@@ -35,6 +35,14 @@ export function stableSync(value: unknown): string {
     );
   return JSON.stringify(value);
 }
+function acknowledgedBaseline(base: unknown, sentLocal: unknown, uploaded: unknown, remote: unknown): unknown {
+  if (stableSync(remote) === stableSync(uploaded)) return sentLocal;
+  const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+  if (!object(base) || !object(sentLocal) || !object(uploaded) || !object(remote)) return base;
+  return Object.fromEntries([...new Set([...Object.keys(base), ...Object.keys(sentLocal), ...Object.keys(uploaded), ...Object.keys(remote)])]
+    .map(key => [key, acknowledgedBaseline(base[key], sentLocal[key], uploaded[key], remote[key])] as const)
+    .filter(([, value]) => value !== undefined));
+}
 
 function mergeRecordValue(
   base: unknown,
@@ -297,9 +305,9 @@ export function createWorkspaceSync(
         const pending = state.pendingUpload;
         const recoveredBase = {...state.base.records};
         for (const key of new Set([...Object.keys(pending.local), ...Object.keys(pending.records)])) {
-          if (stableSync(remote.records[key]) !== stableSync(pending.records[key])) continue;
-          if (pending.local[key] === undefined) delete recoveredBase[key];
-          else recoveredBase[key] = pending.local[key];
+          const value = acknowledgedBaseline(recoveredBase[key], pending.local[key], pending.records[key], remote.records[key]);
+          if (value === undefined) delete recoveredBase[key];
+          else recoveredBase[key] = value;
         }
         state = {...state, base: {...state.base, records: recoveredBase}};
       }

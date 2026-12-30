@@ -86,6 +86,19 @@ test('H2 upload intent survives a lost server response but does not hide newer r
     assert.equal((h.remote().records['person/a'] as any).budget, newerRemote ? 400 : 300);
   }
 });
+test('H2 a lost response followed by an independent remote field edit does not conflict with our acknowledged field', async () => {
+  const h = harness({'person/a': {budget: 100, name: 'original'}});
+  await h.make().sync();
+  h.setLocal({'person/a': {budget: 200, name: 'original'}});
+  const write = h.cloud.write;
+  h.cloud.write = async (expected, records) => {await write(expected, records); throw Error('response lost');};
+  await assert.rejects(h.make().sync(), /response lost/);
+  h.cloud.write = write;
+  h.setLocal({'person/a': {budget: 300, name: 'original'}});
+  h.setRemote({'person/a': {budget: 200, name: 'remote name'}});
+  assert.equal((await h.make().sync()).conflicts.length, 0);
+  assert.deepEqual(h.remote().records['person/a'], {budget: 300, name: 'remote name'});
+});
 function memory() {
   const map = new Map<string, string>();
   return {
