@@ -36,6 +36,7 @@ type Row = FeedRow<Local, Circle>;
 
 const circleLabels: Record<CircleNoticeKind, readonly [string, string]> = {
   invite: ["دعوة لدائرة الثقة", "Trust Circle invitation"],
+  join_approved: ["تمت الموافقة على انضمامك للدائرة", "Your circle membership was approved"],
   join_request: [
     "طلب انضمام ينتظر موافقتك",
     "Join request awaiting your approval",

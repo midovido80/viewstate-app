@@ -148,6 +148,8 @@ export function isCirclePush(data: Record<string, unknown>) {
     data.kind === "trust-circle-match" ||
     data.kind === "trust-circle-cooperation" ||
     data.kind === "trust-circle-invite" ||
+    data.kind === "trust-circle-join_request" ||
+    data.kind === "trust-circle-join_approved" ||
     data.kind === "trust-circle-listing" ||
     data.kind === "trust-circle-test"
   );

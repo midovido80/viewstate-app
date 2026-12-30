@@ -2,7 +2,7 @@ import { matchCircleSnapshot, type CircleSnapshot } from "./engine.ts";
 import { cleanOrphanCovers } from "./coverCleanup.ts";
 
 type PushKind =
-  "match" | "cooperation" | "invite" | "listing" | "test" | "app_update";
+  "match" | "cooperation" | "invite" | "join_request" | "join_approved" | "listing" | "test" | "app_update";
 type PushClaim = {
   id: string;
   token: string;
@@ -21,6 +21,8 @@ const message: Record<PushKind, string> = {
   match: "مطابقة جديدة في دائرة الثقة · New trust circle match",
   cooperation: "تحديث تعاون في دائرة الثقة · Trust circle cooperation update",
   invite: "دعوة جديدة لدائرة الثقة · New trust circle invitation",
+  join_request: "طلب انضمام ينتظر موافقتك · Join request awaiting your approval",
+  join_approved: "تمت الموافقة على انضمامك للدائرة · Circle membership approved",
   listing: "عقار جديد في دائرة الثقة · New trust circle listing",
   test: "إشعار تجريبي · Test notification",
   app_update: "تحديث جديد متاح · New app update available",

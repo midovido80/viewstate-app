@@ -38,6 +38,44 @@ async function fixture() {
     rpc(1, "vs_circle_invite_phone", [id(100), "+96550001234"]);
   return { db, rpc, invite };
 }
+test('M1 a deliberate new phone invitation starts a fresh review after rejection', async () => {
+  const {db, rpc, invite} = await fixture();
+  try {
+    await invite(); await rpc(2, 'vs_circle_request_join', [id(100)]);
+    const first = (await rpc(1, 'vs_circle_join_reviews', [id(100)]))[0];
+    await rpc(1, 'vs_circle_review_join', [id(100), first.id, false]);
+    await invite();
+    assert.equal((await db.query<any>('select state from viewstate_circle.members where circle_id=$1 and user_id=$2', [id(100),id(2)])).rows[0].state, 'invited');
+    await rpc(2, 'vs_circle_request_join', [id(100)]);
+    const second = (await rpc(1, 'vs_circle_join_reviews', [id(100)]))[0];
+    assert.notEqual(first.id, second.id);
+    await assert.rejects(rpc(1, 'vs_circle_review_join', [id(100), first.id, true]), /CIRCLE_JOIN_REVIEW_STALE/);
+    await rpc(1, 'vs_circle_review_join', [id(100), second.id, true]);
+  } finally {await db.close();}
+});
+test('M5 join requests and approvals enter the delivery queue and approval notices stay out of old inbox versions', async () => {
+  const {db, rpc, invite} = await fixture();
+  try {
+    for (const n of [1, 2]) {
+      const token = `ExpoPushToken[synthetic000${n}]`, secret=String(n).repeat(64);
+      await rpc(n,'vs_circle_prepare_push_device',[token,secret]);
+      await rpc(n,'vs_circle_register_push_device',[token,secret]);
+    }
+    await invite(); await rpc(2,'vs_circle_request_join',[id(100)]);
+    const notice = (await db.query<any>("select * from viewstate_circle.notification_inbox where kind='join_request'")).rows[0];
+    assert.equal(notice.deliver,true);
+    assert.ok((await db.query<any>('select * from public.vs_circle_notification_claim()')).rows.some(r=>r.kind==='join_request'));
+    const review=(await rpc(1,'vs_circle_join_reviews',[id(100)]))[0];
+    await rpc(1,'vs_circle_review_join',[id(100),review.id,true]);
+    await rpc(1,'vs_circle_review_join',[id(100),review.id,true]);
+    const approved=(await db.query<any>("select * from viewstate_circle.notification_inbox where kind='join_approved'")).rows;
+    assert.equal(approved.length,1,'approval retries do not duplicate notifications');
+    assert.ok((await db.query<any>('select * from public.vs_circle_notification_claim()')).rows.some(r=>r.kind==='join_approved'));
+    assert.ok(!(await rpc(2,'vs_circle_notification_inbox_v3')).entries.some((r:any)=>r.kind==='join_approved'));
+    assert.ok((await rpc(2,'vs_circle_notification_inbox_v4')).entries.some((r:any)=>r.kind==='join_approved'));
+    assert.equal((await rpc(2,'vs_circle_notification_open',[approved[0].id])).circleId,id(100));
+  } finally {await db.close();}
+});
 
 for (const phone of ["50001234", "0096550001234", "+96550009999"])
   test("Google review required for phone format " + phone, async () => {
@@ -149,7 +187,7 @@ test("Google profile-phone hints require consent and owner approval before any m
       )
     ).rows;
     assert.equal(notices.length, 1);
-    assert.equal(notices[0].deliver, false);
+    assert.equal(notices[0].deliver, true);
     assert.deepEqual(
       await rpc(1, "vs_circle_notification_open", [notices[0].id]),
       { kind: "circle", circleId: id(100) },
