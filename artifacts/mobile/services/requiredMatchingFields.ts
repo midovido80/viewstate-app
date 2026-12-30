@@ -1,14 +1,14 @@
 /** Completion rules only: these never turn a preference into a hard match filter. */
+import { parseNumericInput } from './numericInput';
 export interface CompletionField { id: string; valid: boolean }
 export function positive(value: unknown): boolean {
   if (value === undefined || value === null || String(value).trim() === '') return false;
-  const n = Number(String(value).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٫,]/g, '.'));
-  return Number.isFinite(n) && n > 0;
+  const n = parseNumericInput(String(value));
+  return n !== undefined && n > 0;
 }
 export function completedBudget(minimum: string, maximum: string, open: boolean): boolean {
   const parse = (raw: string) => {
-    const text = raw.trim().replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٫,]/g, '.');
-    return text === '' ? undefined : /^\d+(?:\.\d+)?$/.test(text) && Number.isFinite(Number(text)) ? Number(text) : NaN;
+    return raw.trim() === '' ? undefined : parseNumericInput(raw) ?? NaN;
   };
   if (open) return !minimum.trim() && !maximum.trim();
   const min = parse(minimum), max = parse(maximum);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { completedBudget } from '../services/requiredMatchingFields';
 import {
   buildStudioProperty,
   buildStudioRequirement,
@@ -11,6 +12,19 @@ import {
   validateStudioForm,
   getStudioBathroomConfirmationCase,
 } from '@/services/studioFormModel';
+test('H3 Studio prices, budgets and budget completion agree on grouped amounts', () => {
+  for (const text of ['250,000', '٢٥٠٬٠٠٠']) {
+    const offered = {...createStudioFormValues('offered', 'sale'), locationAreaId: 'salmiya', price: text};
+    const property = buildStudioProperty(offered, '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222');
+    assert.equal(property.activeOffer.transaction === 'sale' ? property.activeOffer.salePrice.amount : undefined, 250000);
+    const wanted = {...createStudioFormValues('wanted', 'sale'), preferredAreaMode: 'all_kuwait' as const, budgetMaximum: text};
+    const requirement = buildStudioRequirement(wanted, '11111111-1111-4111-8111-111111111111', undefined);
+    assert.equal(requirement.budget.maximum, 250000);
+  }
+  assert.equal(completedBudget('1,250', '2,000', false), true);
+  assert.equal(completedBudget('2,000', '1,250', false), false);
+  assert.equal(completedBudget('', '٢٥٠٬٠٠٠', false), true);
+});
 import { isPropertyFormFieldApplicable } from '@/services/propertyFormCatalog';
 import {
   getStudioCatalogField,
