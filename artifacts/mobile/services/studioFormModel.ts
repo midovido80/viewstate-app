@@ -1,4 +1,5 @@
 import { validKitchens, type KitchenSpec } from '@workspace/property-domain';
+import { parseNumericInput as parseAmount } from './numericInput';
 import {
   createLiteralText,
   createPrivacyMetadata,
@@ -147,6 +148,9 @@ function parseIntegerInput(value: string): number | null {
   const number = parseNumericInput(value);
   return number !== null && Number.isSafeInteger(number) ? number : null;
 }
+function parseAmountInput(value: string): number | null {
+  return parseAmount(value, { trailingDecimal: true }) ?? null;
+}
 
 function addOptionalNumberError(
   errors: StudioFormError[],
@@ -199,7 +203,7 @@ export function validateStudioForm(values: StudioFormValues): StudioFormValidati
     if (!values.locationAreaId || getAreaById(values.locationAreaId) === undefined) {
       errors.push(formError('locationAreaId', 'invalid_area', 'Select a canonical Kuwait area.'));
     }
-    const price = parseNumericInput(values.price);
+    const price = parseAmountInput(values.price);
     if (price === null || price <= 0) {
       errors.push(formError('price', values.price === '' ? 'required' : 'invalid_number', 'Enter a positive price.'));
     }
@@ -240,8 +244,8 @@ export function validateStudioForm(values: StudioFormValues): StudioFormValidati
       errors.push(formError('preferredAreaIds', 'invalid_area', 'All Kuwait cannot include specific areas.'));
     }
 
-    const minimum = parseNumericInput(values.budgetMinimum);
-    const maximum = parseNumericInput(values.budgetMaximum);
+    const minimum = parseAmountInput(values.budgetMinimum);
+    const maximum = parseAmountInput(values.budgetMaximum);
     if (values.budgetOpen) {
       if (values.budgetMinimum.trim() || values.budgetMaximum.trim()) errors.push(formError('budgetMinimum', 'invalid_budget', 'Open budget cannot contain a constraint.'));
     } else {
@@ -335,7 +339,7 @@ export function buildStudioProperty(
   if(values.kitchens && values.kitchens.length>3 && JSON.stringify(values.kitchens)!==JSON.stringify(previousKitchens)) throw Error('KITCHEN_COUNT_LIMIT');
   assertValidForm(values);
   if (values.mode !== 'offered') throw new Error('STUDIO_PROPERTY_REQUIRES_OFFERED_MODE');
-  const price = parseNumericInput(values.price)!;
+  const price = parseAmountInput(values.price)!;
   const core = {
     id,
     propertyType: 'apartment' as const,
@@ -411,8 +415,8 @@ export function buildStudioRequirement(
 ): SeekerRequirement {
   assertValidForm(values);
   if (values.mode !== 'wanted') throw new Error('STUDIO_REQUIREMENT_REQUIRES_WANTED_MODE');
-  const minimum = values.budgetOpen ? undefined : parseNumericInput(values.budgetMinimum) ?? undefined;
-  const maximum = values.budgetOpen ? undefined : parseNumericInput(values.budgetMaximum) ?? undefined;
+  const minimum = values.budgetOpen ? undefined : parseAmountInput(values.budgetMinimum) ?? undefined;
+  const maximum = values.budgetOpen ? undefined : parseAmountInput(values.budgetMaximum) ?? undefined;
   const preferences: CatalogPreference[] = [
     { field: 'apartmentSubtype', kind: 'choice', value: 'studio' },
     ...(numberValue(values.areaSquareMeters) !== undefined

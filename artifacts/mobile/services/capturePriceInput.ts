@@ -1,6 +1,7 @@
 import type { PropertyDraft } from "@workspace/property-domain";
 import type { CaptureDetailValues } from "./captureDetailsStorage";
 import { MARKET_CONFIG } from "@/constants/market";
+import { parseNumericInput } from './numericInput';
 
 export function capturePriceText(
   draft: PropertyDraft,
@@ -18,16 +19,9 @@ export function capturePriceChange(
   draft: Partial<PropertyDraft>;
   details: CaptureDetailValues;
 } {
-  const normalized = text
-    .trim()
-    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
-    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
-    .replace(/[٫,]/g, ".");
-  const amount = /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)
-    ? Number(normalized)
-    : NaN;
+  const amount = parseNumericInput(text, { trailingDecimal: true });
   const price =
-    Number.isFinite(amount) && amount > 0
+    amount !== undefined && amount > 0
       ? { amount, currencyCode: MARKET_CONFIG.currencyCode }
       : undefined;
   return transaction === "rent"

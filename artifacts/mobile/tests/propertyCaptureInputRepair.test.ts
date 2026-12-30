@@ -35,6 +35,19 @@ class MemoryStorage {
     this.values.delete(key);
   }
 }
+test('H3 grouped property prices retain their magnitude and raw display', () => {
+  for (const transaction of ['sale', 'rent'] as const) {
+    for (const text of ['250,000', '250٬000', '٢٥٠٬٠٠٠', '۲۵۰,۰۰۰']) {
+      const change = capturePriceChange(transaction, text);
+      const amount = transaction === 'sale' ? change.draft.salePrice?.amount : change.draft.rentalPrice?.amount;
+      assert.equal(amount, 250000, text);
+      assert.equal(capturePriceText({ transaction } as PropertyDraft, change.details), text);
+    }
+  }
+  for (const text of ['0,125', '1234,567', '1,25,000', '1٬25', '1,250٬000', '1.250,50']) {
+    assert.equal(capturePriceChange('sale', text).draft.salePrice, undefined, text);
+  }
+});
 test("sequential decimal typing preserves displayed text through draft reload", async () => {
   const storage = new MemoryStorage();
   for (const [keys, expected] of [

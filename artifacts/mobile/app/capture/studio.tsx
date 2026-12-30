@@ -1,4 +1,5 @@
 import { AttachmentStatus } from "@/components/MotionFeedback";
+import { parseNumericInput as parseAmount } from '@/services/numericInput';
 import { HomeButton } from "@/components/navigation/HomeButton";
 import { navigateHome } from '@/services/homeNavigation';
 import { Text } from "@/components/AppText";
@@ -26,7 +27,7 @@ import { OrderedPropertyAmenities } from '@/components/OrderedPropertyAmenities'
 import { PropertyFormCard } from '@/components/PropertyFormCard';
 import { AssistantSheet } from '@/components/assistant/ui';
 import { PropertyReview, PropertyReviewFooter } from '@/components/PropertyReview';
-import { formatPrice, formatRentalCadence, toEnglishDigits } from '@/constants/market';
+import { formatPrice, formatRentalCadence } from '@/constants/market';
 import { STUDIO_FEATURES } from '@/services/studioAmenities';
 import { NearbyServicesSelector } from '@/components/NearbyServicesSelector';
 import { DEMO_NEARBY_SERVICES } from '@/services/propertyDemoCatalog';
@@ -1532,7 +1533,7 @@ function StudioCaptureForm() {
   const renderPropertyReview = () => (
     <PropertyReview progress={{ step: 2, total: 2 }} propertyLabel={t('enrich.apartment_subtype.studio')}
       intent={studioReviewIntent().label} area={areaTitle(values.locationAreaId)}
-      price={values.price.trim() ? formatPrice(Number(toEnglishDigits(values.price).replace(/[٫,]/g, '.')), 'KWD', language) : undefined}
+      price={parseAmount(values.price, { trailingDecimal: true }) !== undefined ? formatPrice(parseAmount(values.price, { trailingDecimal: true })!, 'KWD', language) : undefined}
       priceLabel={language === 'ar' ? (values.transaction === 'sale' ? 'السعر' : 'الإيجار') : (values.transaction === 'sale' ? 'Price' : 'Rent')}
       cadence={values.transaction === 'rent' ? formatRentalCadence(values.rentalPeriodId, t) : undefined}>
       {STUDIO_FORM_FIELD_ORDER[mode].filter(field => !['transaction', 'locationAreaId', 'price', 'rentalPeriodId', 'mapsLink', 'kitchen'].includes(field) && (field!=='kitchen'||values.kitchens===undefined)).map(fieldId => renderReviewCatalogField(fieldId))}
