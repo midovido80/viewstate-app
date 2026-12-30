@@ -15,6 +15,7 @@ import {
   type RequirementRentalPeriodId,
 } from "@workspace/property-domain";
 import { getAreaById } from "@/constants/kuwait-areas";
+import { parseNumericInput } from './numericInput';
 
 export interface RequirementFormValues {
   readonly kitchens?: readonly KitchenSpec[];
@@ -95,16 +96,10 @@ export function parseOptionalRequirementNumber(
   input: string,
   options: { readonly integer?: boolean } = {},
 ): OptionalRequirementNumberResult {
-  const trimmed = input
-    .trim()
-    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
-    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
-    .replace(/[٫,]/g, ".");
-  if (!trimmed) return { ok: true, value: undefined };
-  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return { ok: false };
-  const value = Number(trimmed);
+  if (!input.trim()) return { ok: true, value: undefined };
+  const value = parseNumericInput(input);
   if (
-    !Number.isFinite(value) ||
+    value === undefined ||
     (options.integer && !Number.isSafeInteger(value))
   ) {
     return { ok: false };

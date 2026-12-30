@@ -8,6 +8,18 @@ import { KUWAIT_GOVERNORATES, searchAreasSorted } from '@/constants/kuwait-areas
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const SEEKER = 'person-seeker';
+test('H3 grouped budgets retain their magnitude in English and Arabic', () => {
+  for (const text of ['250,000', '250٬000', '٢٥٠٬٠٠٠', '۲۵۰,۰۰۰']) {
+    assert.deepEqual(parseOptionalRequirementNumber(text), { ok: true, value: 250000 }, text);
+  }
+  assert.deepEqual(parseOptionalRequirementNumber('1,250'), { ok: true, value: 1250 });
+  for (const [text, value] of [['1,250,000.125', 1250000.125], ['١٬٢٥٠٫٥', 1250.5], ['12,5', 12.5], ['12.125', 12.125]] as const) {
+    assert.deepEqual(parseOptionalRequirementNumber(text), { ok: true, value }, text);
+  }
+  for (const text of ['0,125', '1234,567', '1,25,000', '1٬25', '1,250٬000', '1.250,50', '1e3', 'Infinity']) {
+    assert.deepEqual(parseOptionalRequirementNumber(text), { ok: false }, text);
+  }
+});
 const basic = {
   propertyType: 'apartment' as const,
   preferredAreaIds: ['salmiya', 'midan_hawalli'],
