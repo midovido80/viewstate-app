@@ -4,6 +4,33 @@ import type { Session, User } from '@supabase/supabase-js';
 import { createGoogleAccountService, verifiedGoogleIdentity, type GoogleAccountPort, type GoogleAccountBrowser } from '../services/googleAccountService.ts';
 import { createClient } from '@supabase/supabase-js';
 import { readAccountCallback } from '../services/googleAccountContract.ts';
+import {createWebAuthStorage} from '../services/webAuthStorage';
+test('actual SDK broadcasts sign-out across default keys but isolated documents do not receive it', async()=>{
+  const previousWindow=Object.getOwnPropertyDescriptor(globalThis,'window'),previousDocument=Object.getOwnPropertyDescriptor(globalThis,'document');
+  Object.defineProperty(globalThis,'window',{configurable:true,value:{addEventListener(){},removeEventListener(){},location:{href:'https://fixture.example/'}}});
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{visibilityState:'hidden',addEventListener(){},removeEventListener(){}}});
+  try {
+    for (const isolated of [false,true]) {
+      const make=(id:string)=>{
+        const values=new Map<string,string>();
+        const disk={getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>{values.set(key,value);},removeItem:(key:string)=>{values.delete(key);}};
+        const options=createWebAuthStorage(disk,'broadcast-fixture',id);
+        return createClient('https://broadcast-fixture.supabase.co','sb_publishable_fixture',{auth:{storage:options.storage,storageKey:isolated?options.storageKey:'sb-broadcast-fixture-auth-token',autoRefreshToken:false,detectSessionInUrl:false,persistSession:true}});
+      };
+      const a=make('a'),b=make('b');let foreignSignOut=0;
+      await Promise.all([a.auth.getSession(),b.auth.getSession()]);
+      const observer=b.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')foreignSignOut++;});
+      try {
+        await a.auth.signOut({scope:'local'});
+        await new Promise(resolve=>setTimeout(resolve,60));
+        assert.equal(foreignSignOut,isolated?0:1);
+      } finally {observer.data.subscription.unsubscribe();a.auth.stopAutoRefresh();b.auth.stopAutoRefresh();a.auth.dispose();b.auth.dispose();}
+    }
+  } finally {
+    if(previousWindow)Object.defineProperty(globalThis,'window',previousWindow);else Reflect.deleteProperty(globalThis,'window');
+    if(previousDocument)Object.defineProperty(globalThis,'document',previousDocument);else Reflect.deleteProperty(globalThis,'document');
+  }
+});
 
 const A = '179f829a-eb0d-44ad-8e64-e64a87900c41';
 const B = '29f45c92-1f5e-472b-b59c-06f24ba60eba';
