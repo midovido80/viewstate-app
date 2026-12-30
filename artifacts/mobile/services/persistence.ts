@@ -262,10 +262,9 @@ export class SQLiteStore
     validateBusiness(next);
     if (!this.db) throw new Error("DB not initialized");
     await nativeMutations.enqueue(async () => {
-      await this.db!.withTransactionAsync(async () => {
+      const apply = async (db: Pick<SQLite.SQLiteDatabase, 'runAsync'>) => {
         if (!sameBusiness(await readBusiness(this), expected))
           throw new Error("SYNC_LOCAL_CHANGED");
-        const db = this.db!;
         await db.runAsync("DELETE FROM person_property_links");
         await db.runAsync("DELETE FROM property_sources");
         await db.runAsync("DELETE FROM seeker_requirements");
@@ -322,7 +321,14 @@ export class SQLiteStore
             "INSERT INTO property_sources (property_core_id,person_id,role) VALUES (?,?,?)",
             [source.propertyCoreId, source.personId, source.role],
           );
-      });
+      };
+      // Expo runs this transaction on a separate connection: ordinary screen
+      // reads keep seeing committed rows while the replacement is assembled.
+      if (typeof this.db!.withExclusiveTransactionAsync === 'function') {
+        await this.db!.withExclusiveTransactionAsync(apply);
+      } else {
+        await this.db!.withTransactionAsync(() => apply(this.db!));
+      }
     });
   }
 

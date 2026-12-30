@@ -76,6 +76,17 @@ test('M5 join requests and approvals enter the delivery queue and approval notic
     assert.equal((await rpc(2,'vs_circle_notification_open',[approved[0].id])).circleId,id(100));
   } finally {await db.close();}
 });
+test('L5 invitation quota reports the current actor allowance and resets after its window', async () => {
+  const {db,rpc,invite}=await fixture();
+  try {
+    assert.equal(await rpc(1,'vs_circle_invite_quota',[id(100)]),10);
+    await invite();
+    assert.equal(await rpc(1,'vs_circle_invite_quota',[id(100)]),9);
+    await assert.rejects(rpc(2,'vs_circle_invite_quota',[id(100)]));
+    await db.query("update viewstate_circle.invite_phone_limits set window_start=now()-interval '2 days' where user_id=$1",[id(1)]);
+    assert.equal(await rpc(1,'vs_circle_invite_quota',[id(100)]),10);
+  } finally {await db.close();}
+});
 
 for (const phone of ["50001234", "0096550001234", "+96550009999"])
   test("Google review required for phone format " + phone, async () => {

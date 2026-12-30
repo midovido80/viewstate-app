@@ -28,6 +28,41 @@ import { DatabaseSync } from "node:sqlite";
 import type { SQLiteDatabase } from "expo-sqlite";
 import type { Property } from "@workspace/property-domain";
 const owner = "179f829a-eb0d-44ad-8e64-e64a87900c41";
+test('M3 duplicate phone review merges only after an explicit choice and preserves names, notes and every dependent link', async () => {
+  const a=createPerson({id:'a',name:'Synthetic A',displayPhone:'50000000',classifications:['seeker'],notes:'private A'});
+  const b=createPerson({id:'b',name:'Synthetic B',displayPhone:'50000000',classifications:['broker'],notes:'private B'});
+  const request={id:'88888888-8888-4888-8888-000000000001',seekerId:b.id,purpose:'buy',propertyType:'apartment',preferredAreaMode:'specific_areas',preferredAreaIds:['salmiya'],budget:{maximum:500,currencyCode:'KWD'},notes:''};
+  const h=harness({'person/a':a, 'property/property-a':property,'link/a/property-a':{personId:'a',propertyCoreId:'property-a'}});
+  h.setRemote({'person/b':b, ['requirement/'+request.id]:request, 'source/property-a':{personId:'b',propertyCoreId:'property-a',role:'broker'},'link/b/property-a':{personId:'b',propertyCoreId:'property-a'},'task/t':{personId:'b',title:'Synthetic task'},'contact/b':{at:'2026-12-30',taskId:'t'}});
+  (h.local as any).validate=async(records:SyncRecords)=>{
+    const entries=(kind:string)=>Object.entries(records).filter(([key])=>key.startsWith(kind+'/')).map(([,value])=>value);
+    validateBusiness({people:entries('person'),properties:entries('property'),requirements:entries('requirement'),links:entries('link'),sources:entries('source')} as any);
+  };
+  const sync=h.make();
+  assert.equal((await sync.sync()).conflicts.length,2);
+  assert.equal(h.remote().records['person/a'],undefined,'no silent merge or upload');
+  h.setRemote({...h.remote().records,'person/b':{...b,name:'Synthetic B updated'}});
+  await assert.rejects(sync.repairDuplicatePeople('person/a','person/b'),/SYNC_CONFLICT_CHANGED/,'a stale review cannot merge newer contact data');
+  await sync.sync();
+  await sync.repairDuplicatePeople('person/a','person/b');
+  h.failApply(true);
+  await assert.rejects(h.make().sync(),/apply interrupted/);
+  h.failApply(false);
+  assert.equal((await h.make().sync()).conflicts.length,0,'reviewed repair survives restart');
+  const records=h.remote().records;
+  assert.equal(records['person/b'],undefined);
+  assert.equal((records['person/a'] as any).name,'Synthetic A');
+  assert.match((records['person/a'] as any).notes,/Synthetic B/);
+  assert.match((records['person/a'] as any).notes,/private A/);
+  assert.match((records['person/a'] as any).notes,/private B/);
+  assert.equal((records['requirement/'+request.id] as any).seekerId,'a');
+  assert.equal((records['source/property-a'] as any).personId,'a');
+  assert.equal((records['task/t'] as any).personId,'a');
+  assert.equal(records['link/b/property-a'],undefined);
+  assert.ok(records['link/a/property-a']);
+  assert.ok(records['contact/a']);
+  assert.equal(records['contact/b'],undefined);
+});
 test('M8 unchanged polls fetch only revision metadata and refresh full records after a change', async () => {
   let revision = 1, fullReads = 0;
   const cloud = createWorkspaceCloud(async path => {
@@ -628,6 +663,7 @@ test("real WebStore snapshot CAS preserves all records, rejects races and rolls 
 test("SQLite snapshot replacement is an actual transaction and rolls back all tables on interruption", async () => {
   const db = new DatabaseSync(":memory:");
   let fail = false;
+  let exclusiveWrites = 0;
   const adapter = {
     execAsync: async (sql: string) => {
       db.exec(sql);
@@ -653,6 +689,12 @@ test("SQLite snapshot replacement is an actual transaction and rolls back all ta
     },
   } as unknown as SQLiteDatabase;
   const store = new SQLiteStore(async () => adapter);
+  adapter.withExclusiveTransactionAsync = async work => {
+    await adapter.withTransactionAsync(() => work({runAsync: async (...args: any[]) => {
+      exclusiveWrites++;
+      return (adapter.runAsync as any)(...args);
+    }} as any));
+  };
   await store.init();
   await store.saveProperty(property);
   await store.savePerson(person);
@@ -665,6 +707,7 @@ test("SQLite snapshot replacement is an actual transaction and rolls back all ta
   await store.replaceWorkspace(before, after);
   assert.equal((await store.getProperties()).length, 0);
   assert.equal((await store.getPeople()).length, 1);
+  assert.ok(exclusiveWrites > 0, 'M7 snapshot writes must use the isolated transaction handle');
   db.close();
 });
 

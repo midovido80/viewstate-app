@@ -17,6 +17,7 @@ import {
 } from "@/services/circleInviteContacts";
 import {
   listTrustCircles,
+  circleRpc,
   type TrustCircle,
 } from "@/services/circleMatchingApi";
 import type { PhoneContactLike, PhoneCountryCode } from "@/services/phoneEntry";
@@ -90,6 +91,23 @@ export function useCircleInviteComposer(
   const flight = useRef(false),
     contactsFlight = useRef(false);
   const pendingAppAttempts = useRef(new Set<string>());
+  const [appRemaining, setAppRemaining] = useState<number | null>(null);
+  const quotaGeneration = useRef(0);
+  async function refreshQuota() {
+    const generation = ++quotaGeneration.current;
+    assertActive();
+    if (!accountRef.current || !circleId) throw Error('CIRCLE_INVITE_QUOTA_UNAVAILABLE');
+    const remaining = await circleRpc<number>(accountRef.current.request, 'vs_circle_invite_quota', {p_circle: circleId});
+    assertActive();
+    if (!Number.isInteger(remaining) || remaining < 0 || remaining > 10) throw Error('CIRCLE_INVITE_QUOTA_UNAVAILABLE');
+    if (generation === quotaGeneration.current) setAppRemaining(remaining);
+    return remaining;
+  }
+  useEffect(() => {
+    setAppRemaining(null);
+    if (circleId && accountRef.current) void refreshQuota().catch(() => {});
+    return () => {quotaGeneration.current++;};
+  }, [circleId, lifetime]);
   async function load() {
     if (!account) {
       setLoadedOwner(owner);
@@ -262,6 +280,10 @@ export function useCircleInviteComposer(
       if (!phones.length) return;
       const attempt = JSON.stringify([circleId, [...phones].sort()]);
       const fresh = !pendingAppAttempts.current.has(attempt);
+      if (fresh && phones.length > await refreshQuota()) {
+        setError(L('المحدد لدعوات التطبيق يتجاوز العدد المتبقي اليوم. قلل الاختيار أو استخدم روابط واتساب.', 'The selected app invitations exceed today’s remaining allowance. Reduce the selection or use WhatsApp links.'));
+        return;
+      }
       pendingAppAttempts.current.add(attempt);
       const result = await session!.sendApp(circleId, phones, fresh);
       assertActive();
@@ -272,6 +294,7 @@ export function useCircleInviteComposer(
         ),
       }));
       pendingAppAttempts.current.delete(attempt);
+      void refreshQuota().catch(() => {if (lifetime.active) setAppRemaining(null);});
     });
   }
   async function whatsapp(row: InviteRecipient) {
@@ -342,6 +365,12 @@ export function useCircleInviteComposer(
     whatsapp,
     share,
     appResults,
+    appRemaining,
+    refreshQuota,
+    canSendApp: (() => {
+      const phones = Object.keys(selected).filter(phone => appResults[phone] === undefined);
+      return phones.length > 0 && (pendingAppAttempts.current.has(JSON.stringify([circleId, [...phones].sort()])) || appRemaining !== null && phones.length <= appRemaining);
+    })(),
     messages,
     opened,
   };

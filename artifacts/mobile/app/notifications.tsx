@@ -64,6 +64,7 @@ export default function NotificationsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   const opening = useRef(false);
   const consumed = useRef<string | undefined>(undefined);
   const { today, earlier } = groupNotificationFeed(
@@ -90,6 +91,7 @@ export default function NotificationsScreen() {
       opening.current = true;
       setBusy(true);
       setError(false);
+      setUnavailable(false);
       try {
         const target = await markRead(id);
         if (target?.circleId) {
@@ -101,7 +103,7 @@ export default function NotificationsScreen() {
               noticeTargetId: target.matchId ?? target.targetId,
             },
           } as never);
-        } else if (!target && kind !== "test") setError(true);
+        } else if (!target && kind !== "test") setUnavailable(true);
       } catch {
         setError(true);
       } finally {
@@ -331,7 +333,7 @@ export default function NotificationsScreen() {
                 </Pressable>
               ))}
             </View>
-            {(error || local.error || failed) && (
+            {(unavailable || error || local.error || failed) && (
               <Text
                 accessibilityRole="alert"
                 style={[
@@ -339,7 +341,9 @@ export default function NotificationsScreen() {
                   { textAlign: align, fontFamily: fonts.medium },
                 ]}
               >
-                {error
+                {unavailable
+                  ? L('محتوى هذا الإشعار لم يعد متاحًا. قد يكون العقار أو الطلب سُحب، أو تغيّرت عضويتك في الدائرة.', 'This notification’s content is no longer available. The listing or request may have been withdrawn, or your circle membership changed.')
+                  : error
                   ? L(
                       "تعذّر فتح الإشعار. حاول مرة ثانية.",
                       "Could not open the notification. Try again.",
