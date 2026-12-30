@@ -165,3 +165,46 @@ test('explicit sign-out removes an unreadable session pointer instead of trappin
   await secure.removeItem('token');
   assert.equal(await secure.getItem('token'), null);
 });
+import { createAccountEntryStorage } from '../services/accountEntryStorage';
+
+test('signing out a browser tab preserves another account entry after document reload', async () => {
+  const key = '@viewstate_entry_mode_v1';
+  const shared = memory();
+  const a = new Map<string, string>(), b = new Map<string, string>();
+  const tab = (values: Map<string, string>) => ({ getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } });
+  const first = createAccountEntryStorage(shared.storage, tab(a), 'auth');
+  const second = createAccountEntryStorage(shared.storage, tab(b), 'auth');
+  await first.setItem(key, 'google');
+  await second.setItem(key, 'google');
+  await second.setItem(key, 'choice');
+  assert.equal(await createAccountEntryStorage(shared.storage, tab(a), 'auth').getItem(key), 'google');
+  assert.equal(await createAccountEntryStorage(shared.storage, tab(b), 'auth').getItem(key), 'choice');
+});
+
+test('entry migration prefers an existing tab session and preserves explicit guest and sign-out choices', async () => {
+  const key = '@viewstate_entry_mode_v1', shared = memory();
+  await shared.storage.setItem(key, 'choice');
+  const values = new Map<string, string>([['auth', 'synthetic-session']]);
+  const tab = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+  const entry = createAccountEntryStorage(shared.storage, tab, 'auth');
+  assert.equal(await entry.getItem(key), 'google');
+  await entry.setItem(key, 'guest');
+  assert.equal(await createAccountEntryStorage(shared.storage, tab, 'auth').getItem(key), 'guest');
+  await entry.setItem(key, 'choice');
+  assert.equal(await createAccountEntryStorage(shared.storage, tab, 'auth').getItem(key), 'choice');
+  assert.equal(await shared.storage.getItem(key), 'choice');
+});
+
+test('a fresh guest tab migrates its previous preference once; native entry persists across reopen', async () => {
+  const key = '@viewstate_entry_mode_v1', shared = memory();
+  await shared.storage.setItem(key, 'guest');
+  const values = new Map<string, string>();
+  const tab = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+  const entry = createAccountEntryStorage(shared.storage, tab, 'auth');
+  assert.equal(await entry.getItem(key), 'guest');
+  await shared.storage.setItem(key, 'choice');
+  assert.equal(await createAccountEntryStorage(shared.storage, tab, 'auth').getItem(key), 'guest');
+  const native = createAccountEntryStorage(shared.storage);
+  await native.setItem(key, 'google');
+  assert.equal(await createAccountEntryStorage(shared.storage).getItem(key), 'google');
+});

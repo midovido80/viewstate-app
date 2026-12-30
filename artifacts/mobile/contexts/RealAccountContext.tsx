@@ -6,6 +6,7 @@ import {WorkspaceConnection} from '@/components/account/WorkspaceConnection';
 import { WelcomeExperience as Welcome } from '@/components/account/WelcomeExperience';
 import { AccountEntryScreen } from '@/components/account/AccountEntryScreen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createAccountEntryStorage } from '@/services/accountEntryStorage';
 import * as Crypto from 'expo-crypto';
 import { createGuestScope } from '@/services/accountScope';
 import { createGuestRepository, guestLocalId, ENTRY_MODE_KEY, GUEST_TRANSFER_KEY, GUEST_CONTACT_KEY, type GuestIdentity } from '@/services/guestAccount';
@@ -44,6 +45,12 @@ export function useRealAccount() { return useContext(Context); }
 export function RealAccountGate({ children }: { children: React.ReactNode }) {
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const entryStorage = React.useMemo(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return createAccountEntryStorage(AsyncStorage);
+    let project: string | undefined;
+    try { project = new URL(url ?? '').hostname.split('.')[0]; } catch {}
+    return createAccountEntryStorage(AsyncStorage, window.sessionStorage, project ? `sb-${project}-auth-token` : undefined);
+  }, [url]);
   const configured = Boolean(url || publishableKey);
   const { language, isRTL } = useI18n();
   const s = useAccountScreenStyles();
@@ -138,7 +145,7 @@ export function RealAccountGate({ children }: { children: React.ReactNode }) {
       const next: GuestActive = { identity: saved, resources, data: buildUserData(resources), reducedMotion: settings.reducedMotion, id: expected };
       guestRef.current = next; setGuest(next);
       const seen = await resources.storage.getItem(ONBOARDING_SEEN_KEY); valid();
-      await AsyncStorage.setItem(ENTRY_MODE_KEY, 'guest'); valid();
+      await entryStorage.setItem(ENTRY_MODE_KEY, 'guest'); valid();
       setStage(seen === '1' ? 'guest_ready' : 'guest_welcome');
     } catch { createdScope?.revoke(); if (expected === epoch.current && mounted.current) { setStage('error'); setError(L('تعذّر فتح مساحة الضيف. البيانات محفوظة؛ حاول مجددًا.', 'Could not open guest storage. Data is preserved; retry.')); } } finally { guestStarting.current = false; }
   };
@@ -146,7 +153,7 @@ export function RealAccountGate({ children }: { children: React.ReactNode }) {
     mounted.current = true;
     void SplashScreen.hideAsync().catch(() => undefined);
     const expected = epoch.current;
-    void AsyncStorage.getItem(ENTRY_MODE_KEY).then(mode => {
+    void entryStorage.getItem(ENTRY_MODE_KEY).then(mode => {
       if (!mounted.current || epoch.current !== expected) return;
       if (Platform.OS === 'web' && window.location.pathname === '/auth/callback') void bootstrap();
       else if (mode === 'guest') void startGuest();
@@ -194,7 +201,7 @@ export function RealAccountGate({ children }: { children: React.ReactNode }) {
       if (timer) clearTimeout(timer);
     }
     hideData(); setStage('signin'); setError(''); setBusy(true);
-    try { await AsyncStorage.setItem(ENTRY_MODE_KEY, 'choice'); await device.current?.offline.forget(); await device.current?.account.signOut(); }
+    try { await entryStorage.setItem(ENTRY_MODE_KEY, 'choice'); await device.current?.offline.forget(); await device.current?.account.signOut(); }
     catch { if (mounted.current) { setStage('error'); setError(L('تعذّر إنهاء جلسة الدخول. بيانات التطبيق مخفية؛ أعد محاولة تسجيل الخروج.', 'Could not end the sign-in session. App data is hidden; retry sign out.')); } }
     finally { if (mounted.current) setBusy(false); }
   };
@@ -202,7 +209,7 @@ export function RealAccountGate({ children }: { children: React.ReactNode }) {
     if (busy || checking.current) return;
     if (Platform.OS === 'web' && window.self !== window.top) { setError(L('افتح التطبيق في تبويب مستقل لإكمال دخول Google، أو استخدمه كضيف هنا.', 'Open the app in a separate tab for Google sign-in, or use guest mode here.')); return; }
     setBusy(true); setError('');
-    try { await AsyncStorage.setItem(ENTRY_MODE_KEY, 'google'); await bootstrap(true); }
+    try { await entryStorage.setItem(ENTRY_MODE_KEY, 'google'); await bootstrap(true); }
     catch { if (mounted.current) { setStage('error'); setError(L('لم يكتمل دخول Google. يمكنك العودة لمساحة الضيف.', 'Google sign-in did not finish. You can return to guest mode.')); } }
     finally { if (mounted.current) setBusy(false); }
   };
@@ -241,7 +248,7 @@ export function RealAccountGate({ children }: { children: React.ReactNode }) {
         if (journal && JSON.parse(journal).status !== 'complete') throw new Error('GUEST_TRANSFER_PENDING');
       }
       assertCurrent(owner); await AsyncStorage.removeItem(ACTIVATION_KEY); pendingTransfer.current = null;
-      await AsyncStorage.setItem(ENTRY_MODE_KEY, 'google'); assertCurrent(owner); setStage(pendingTransfer.current ? 'transfer' : 'ready');
+      await entryStorage.setItem(ENTRY_MODE_KEY, 'google'); assertCurrent(owner); setStage(pendingTransfer.current ? 'transfer' : 'ready');
     } catch (cause) {
       if (current.current?.lease === owner.lease) {
         const code = cause instanceof Error ? cause.message : '';
