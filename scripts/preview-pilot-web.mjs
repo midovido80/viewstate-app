@@ -54,6 +54,7 @@ const build = spawnSync(
   [
     path.join(mobile, "node_modules/expo/bin/cli"),
     "export",
+    "--clear",
     "--platform",
     "web",
     "--output-dir",
