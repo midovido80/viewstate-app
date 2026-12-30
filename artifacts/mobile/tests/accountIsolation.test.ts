@@ -1,4 +1,16 @@
 import test from 'node:test';
+import {createWebAuthStorage} from '../services/webAuthStorage';
+test('web auth documents have distinct broadcast keys while existing session and PKCE bytes survive reload', async()=>{
+  const map=new Map<string,string>([['sb-fixture-auth-token','existing-session']]);
+  const disk={getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v);},removeItem:(k:string)=>{map.delete(k);}};
+  const a=createWebAuthStorage(disk,'fixture','document-a'), b=createWebAuthStorage(disk,'fixture','document-b');
+  assert.notEqual(a.storageKey,b.storageKey);
+  assert.equal(await a.storage.getItem(a.storageKey),'existing-session');
+  await a.storage.setItem(a.storageKey+'-code-verifier','synthetic-verifier');
+  assert.equal(await b.storage.getItem(b.storageKey+'-code-verifier'),'synthetic-verifier');
+  await b.storage.removeItem(b.storageKey);
+  assert.equal(disk.getItem('sb-fixture-auth-token'),null);
+});
 import assert from 'node:assert/strict';
 import { createAccountScope, AccountScopeClosedError, type AccountStorage } from '../services/accountScope.ts';
 import { AccountProfileValidationError, validateUserContactProfile, readAccountCallback, webAccountCallback, NATIVE_ACCOUNT_CALLBACK } from '../services/googleAccountContract.ts';

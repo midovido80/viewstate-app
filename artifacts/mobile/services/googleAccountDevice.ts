@@ -7,6 +7,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { NATIVE_ACCOUNT_CALLBACK, webAccountCallback } from './googleAccountContract';
 import { createGoogleAccountService } from './googleAccountService';
 import { createSecureSessionStorage } from './secureSessionStorage';
+import {createWebAuthStorage} from './webAuthStorage';
 
 export interface GoogleAccountConfiguration { url: string; publishableKey: string }
 /** Explicit factory: merely importing this module never signs in or reads old app data. */
@@ -17,13 +18,12 @@ export async function createGoogleAccountDevice(config: GoogleAccountConfigurati
   const web = Platform.OS === 'web';
   const callback = web ? webAccountCallback(window.location.origin) : NATIVE_ACCOUNT_CALLBACK;
   let storage;
+  let webStorageKey: string | undefined;
   if (web) {
     if (!window.isSecureContext || !globalThis.crypto?.subtle || !globalThis.crypto.getRandomValues) throw new Error('SECURE_AUTH_BROWSER_REQUIRED');
-    storage = {
-      getItem: async (key: string) => window.sessionStorage.getItem(key),
-      setItem: async (key: string, value: string) => { window.sessionStorage.setItem(key, value); },
-      removeItem: async (key: string) => { window.sessionStorage.removeItem(key); },
-    };
+    const isolated = createWebAuthStorage(window.sessionStorage, base.hostname.split('.')[0], Crypto.randomUUID());
+    storage = isolated.storage;
+    webStorageKey = isolated.storageKey;
     WebBrowser.maybeCompleteAuthSession();
   } else {
     const secure = await import('expo-secure-store');
@@ -46,7 +46,7 @@ export async function createGoogleAccountDevice(config: GoogleAccountConfigurati
     if (!globalThis.crypto) Object.defineProperty(globalThis, 'crypto', { value: nativeCrypto, configurable: true });
   }
   const client = createClient(config.url, config.publishableKey, {
-    auth: { storage, flowType: 'pkce', detectSessionInUrl: false, persistSession: true, autoRefreshToken: true, lock: processLock },
+    auth: { storage, ...(webStorageKey ? {storageKey:webStorageKey} : {}), flowType: 'pkce', detectSessionInUrl: false, persistSession: true, autoRefreshToken: true, lock: processLock },
   });
   let observedIdentity:string|null|undefined;
   const identityObserver=client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT')observedIdentity=null;else if(session)observedIdentity=session.user.id.toLowerCase();});
