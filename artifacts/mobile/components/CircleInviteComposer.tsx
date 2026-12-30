@@ -293,6 +293,7 @@ export function CircleInviteComposer({
         )}
         loading={model.busy}
         disabled={
+          !model.canSendApp ||
           !model.chosen.length ||
           model.chosen.every(
             (row) => model.appResults[row.phone!] !== undefined,
@@ -302,10 +303,11 @@ export function CircleInviteComposer({
       />
       <Text style={text}>
         {L(
-          "حد الدعوات: 10 يوميًا.",
-          "Invitation limit: 10 per day.",
+          model.appRemaining === null ? 'تعذر تأكيد العدد المتبقي. حد دعوات التطبيق 10 يوميًا؛ أعد التحقق قبل الإرسال.' : `المتبقي من دعوات التطبيق اليوم: ${model.appRemaining} من 10. قلل الاختيار إذا تجاوز هذا العدد؛ روابط واتساب مستقلة.`,
+          model.appRemaining === null ? 'Remaining allowance is unconfirmed. App invitations are limited to 10 per day; check again before sending.' : `App invitations remaining today: ${model.appRemaining} of 10. Reduce the selection if it exceeds this number; WhatsApp links are separate.`,
         )}
       </Text>
+      <Button testID="invite-refresh-quota" variant="outline" title={L('تحديث العدد المتبقي', 'Refresh remaining allowance')} disabled={model.busy} onPress={() => void model.refreshQuota().catch(() => model.setError(L('تعذر تأكيد العدد المتبقي. تحقق من الاتصال وأعد المحاولة.', 'Could not confirm the remaining allowance. Check your connection and retry.')))} />
       {model.chosen.some(
         (row) => model.appResults[row.phone!] === "rate_limited",
       ) && (

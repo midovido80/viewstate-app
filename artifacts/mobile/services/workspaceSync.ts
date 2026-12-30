@@ -2,6 +2,7 @@ import {
   WorkspaceValidationError,
   type WorkspaceValidationIssue,
 } from "./workspaceValidation";
+import {mergeDuplicatePersonRecords} from './duplicatePersonRepair';
 /** Deterministic three-way merge. Local data itself is the durable pending queue. */
 export type SyncRecords = Record<string, unknown>;
 export interface CloudWorkspace {
@@ -170,6 +171,7 @@ export interface SyncState {
           replacement: unknown;
           missingPersonId: string;
         }
+      | {choice: 'repair_duplicate_person'; replacement: unknown}
     )
   >;
   lastSuccess?: string;
@@ -201,7 +203,7 @@ function prepareMerge(
   const effective = { ...snapshot },
     base = { ...state.base.records };
   for (const [key, resolution] of Object.entries(state.resolutions)) {
-    if (resolution.choice === "repair_missing_person") continue;
+    if (resolution.choice === "repair_missing_person" || resolution.choice === 'repair_duplicate_person') continue;
     if (
       stableSync(snapshot[key]) === stableSync(resolution.local) &&
       stableSync(remote.records[key]) === stableSync(resolution.remote)
@@ -214,6 +216,16 @@ function prepareMerge(
     }
   }
   const unassignedCheck = mergeWorkspace(base, effective, remote.records);
+  const contactRepairs = Object.entries(state.resolutions).filter((entry): entry is [string, Extract<SyncState['resolutions'][string], {choice:'repair_duplicate_person'}>] => entry[1].choice === 'repair_duplicate_person');
+  if (contactRepairs.length && contactRepairs.every(([key, resolution]) =>
+    stableSync(snapshot[key]) === stableSync(resolution.local) &&
+    (stableSync(remote.records[key]) === stableSync(resolution.remote) || stableSync(remote.records[key]) === stableSync(resolution.replacement)))) {
+    for (const [key, resolution] of contactRepairs) {
+      base[key] = remote.records[key];
+      if (resolution.replacement === undefined) delete effective[key];
+      else effective[key] = resolution.replacement;
+    }
+  }
   for (const [key, resolution] of Object.entries(state.resolutions)) {
     if (resolution.choice !== "repair_missing_person") continue;
     // Retry a cloud-acknowledged repair after an interrupted local apply as the same operation.
@@ -268,7 +280,7 @@ export function createWorkspaceSync(
       !Object.values(s.resolutions).every(
         (r) =>
           object(r) &&
-          ["local", "remote", "repair_missing_person"].includes(
+          ["local", "remote", "repair_missing_person", "repair_duplicate_person"].includes(
             r.choice as string,
           ),
       ) ||
@@ -528,6 +540,27 @@ export function createWorkspaceSync(
         replacement,
         missingPersonId: request.seekerId,
       };
+      await save(state);
+    },
+    async repairDuplicatePeople(keepKey: string, removeKey: string) {
+      if (running) await running;
+      const state = await readState();
+      if (!local.validate || ![keepKey, removeKey].every(key => state.conflicts.some(c => c.key === key && c.validationIssues?.some(i => i.code === 'duplicate_person_phone' && i.keys.includes(keepKey) && i.keys.includes(removeKey))))) throw Error('SYNC_CONFLICT_CHANGED');
+      const snapshot = await local.read(); assertActive();
+      const remote = await cloud.read(); assertActive();
+      for (const key of [keepKey,removeKey]) {
+        const reviewed = state.conflicts.find(c => c.key === key)!;
+        if (stableSync(snapshot[key]) !== stableSync(reviewed.local) || stableSync(remote.records[key]) !== stableSync(reviewed.remote)) throw Error('SYNC_CONFLICT_CHANGED');
+      }
+      const merged = prepareMerge(state,snapshot,remote);
+      if (merged.conflicts.length) throw Error('SYNC_CONFLICT_CHANGED');
+      const repaired = mergeDuplicatePersonRecords(merged.records,keepKey,removeKey);
+      await local.validate(repaired); assertActive();
+      for (const [key, resolution] of Object.entries(state.resolutions)) if (resolution.choice === 'repair_duplicate_person') delete state.resolutions[key];
+      for (const key of new Set([...Object.keys(merged.records),...Object.keys(repaired)])) {
+        if (stableSync(merged.records[key]) === stableSync(repaired[key])) continue;
+        state.resolutions[key] = {choice:'repair_duplicate_person', local:snapshot[key],remote:remote.records[key],replacement:repaired[key]};
+      }
       await save(state);
     },
     async resolve(key: string, choice: "local" | "remote") {

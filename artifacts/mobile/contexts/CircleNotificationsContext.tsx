@@ -13,7 +13,7 @@ import { circleRpc } from "@/services/circleMatchingApi";
 import { isCirclePush } from "@/services/circlePush";
 
 export type CircleNoticeKind =
-  "invite" | "join_request" | "match" | "listing" | "cooperation" | "test";
+  "invite" | "join_request" | "join_approved" | "match" | "listing" | "cooperation" | "test";
 export type CircleNoticeTarget = {
   kind:
     "invite" | "circle" | "listing" | "requirement" | "cooperation" | "test";
@@ -65,7 +65,7 @@ function CircleInboxSession({ children }: { children: ReactNode }) {
     try {
       const next = await circleRpc<Inbox>(
         api,
-        "vs_circle_notification_inbox_v3",
+        "vs_circle_notification_inbox_v4",
       );
       if (version.current === turn) {
         setInbox(next);

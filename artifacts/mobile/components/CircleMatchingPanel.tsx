@@ -326,13 +326,13 @@ export function CircleMatchingPanel({
         available[0];
       if (active.current && initialCircle) {
         await loadRef.current(initialCircle, initialMatch);
+        if (active.current && initialCircle.id === initialCircleId && noticeKind === "join_request") setSection("members");
         if (
           initialCircle.id !== initialCircleId ||
           !noticeTargetId ||
           !active.current
         )
           return;
-        if (noticeKind === "join_request") setSection("members");
         if (noticeKind === "listing") {
           setSection("properties");
           setDetail({ kind: "property", id: noticeTargetId });

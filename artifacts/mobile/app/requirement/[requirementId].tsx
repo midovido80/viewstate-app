@@ -1533,6 +1533,7 @@ function RequirementForm() {
     confirmedRequirement.current = requirement;
     formExit(() => {
       try {
+        router.dismissAll();
         go();
       } catch {
         setRecoveryAction("navigation");

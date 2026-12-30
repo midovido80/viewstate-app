@@ -11,6 +11,7 @@ import type {
 import React, { useEffect, useRef, useState } from "react";
 import {
   AppState,
+  Alert,
   Modal,
   Platform,
   Pressable,
@@ -280,14 +281,18 @@ export function WorkspaceConnection({
   }
   async function resolve(
     conflict: SyncConflict,
-    choice: "local" | "remote" | "repair_missing_person",
+    choice: "local" | "remote" | "repair_missing_person" | "repair_duplicate_person",
   ) {
     const sync = engine.current;
     if (!sync || resolving) return;
     setResolving(true);
     setResolutionError("");
     try {
-      if (choice === "repair_missing_person")
+      if (choice === 'repair_duplicate_person') {
+        const other = conflict.validationIssues?.find(issue => issue.code === 'duplicate_person_phone')?.keys.find(key => key !== conflict.key);
+        if (!other) throw Error('SYNC_CONFLICT_CHANGED');
+        await sync.repairDuplicatePeople(conflict.key,other);
+      } else if (choice === "repair_missing_person")
         await sync.repairMissingRequirementPerson(conflict.key);
       else await sync.resolve(conflict.key, choice);
       const next = await sync.sync();
@@ -531,6 +536,16 @@ export function WorkspaceConnection({
                     {syncValidationIssueMessage(issue, language)}
                   </Text>
                 ))}
+                {conflict.validationIssues?.some(
+                  issue => issue.code === 'duplicate_person_phone' && issue.keys.length === 2,
+                ) && (
+                  <Button disabled={resolving} variant="outline" testID={`sync-merge-duplicate-${conflict.key}`}
+                    title={ar ? `دمج السجلين باسم ${syncConflictName(conflict)}` : `Merge both as ${syncConflictName(conflict)}`}
+                    onPress={() => Alert.alert(ar ? 'مراجعة دمج الشخصين' : 'Review contact merge',
+                      ar ? 'سيُعتمد الاسم المعروض لهذا السجل، ويُحفظ الاسم الآخر والملاحظات في ملاحظاته الخاصة، وتُنقل روابط الطلبات والعقارات والمتابعات إليه. لن يحدث دمج دون تأكيدك.' : 'Keep this displayed name, preserve the other name and both notes in private notes, and transfer request, property and follow-up links. Confirm to merge.',
+                      [{text:ar?'إلغاء':'Cancel',style:'cancel'},{text:ar?'تأكيد الدمج':'Confirm merge',onPress:()=>void resolve(conflict,'repair_duplicate_person')}])}
+                  />
+                )}
                 {conflict.validationIssues?.some(
                   (issue) => issue.code === "missing_requirement_person",
                 ) && (

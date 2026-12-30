@@ -15,6 +15,7 @@ const state = {
   ar: true,
   permission: "granted",
   offline: false,
+  quota: 10,
   owner: "owner-a",
   renewRequest: false,
   platform: "android",
@@ -61,7 +62,7 @@ const stubs = new Map([
   ],
   [
     "@/contexts/RealAccountContext",
-    `const request=async(path,options)=>{const s=globalThis.__inviteUI,p=JSON.parse(options?.body??'{}'),name=path.split('/').at(-1);s.calls.push({name,params:p});if(s.offline)throw Error('offline');return Response.json(name==='vs_circle_list'?[{id:'circle-a',name:'Test Circle',owner_id:s.owner}]:name==='vs_circle_invite_batch'?{results:p.p_phones.map(phone=>({phone,status:'accepted'}))}:null);};export const useRealAccount=()=>({profile:{user_id:globalThis.__inviteUI.owner,display_name:'Sender'},request:globalThis.__inviteUI.renewRequest?(...args)=>request(...args):request});`,
+    `const request=async(path,options)=>{const s=globalThis.__inviteUI,p=JSON.parse(options?.body??'{}'),name=path.split('/').at(-1);s.calls.push({name,params:p});if(s.offline)throw Error('offline');return Response.json(name==='vs_circle_list'?[{id:'circle-a',name:'Test Circle',owner_id:s.owner}]:name==='vs_circle_invite_quota'?(s.quota??10):name==='vs_circle_invite_batch'?{results:p.p_phones.map(phone=>({phone,status:'accepted'}))}:null);};export const useRealAccount=()=>({profile:{user_id:globalThis.__inviteUI.owner,display_name:'Sender'},request:globalThis.__inviteUI.renewRequest?(...args)=>request(...args):request});`,
   ],
   [
     "@/contexts/UserDataContext",
@@ -174,6 +175,15 @@ test("actual invitation modal selects from both sources, sends one private batch
     3,
   );
   state.failResultWrite = true;
+  state.quota = 2;
+  await find('invite-refresh-quota').props.onPress();
+  await settle();
+  assert.equal(find('invite-send-app').props.disabled, true, 'L5 oversized app batches are blocked before sending');
+  assert.equal(state.calls.filter(call => call.name === 'vs_circle_invite_batch').length, 0);
+  state.quota = 10;
+  await find('invite-refresh-quota').props.onPress();
+  await settle();
+  assert.equal(find('invite-send-app').props.disabled, false);
   const sending = find("invite-send-app").props.onPress();
   find("invite-send-app").props.onPress();
   await sending;
