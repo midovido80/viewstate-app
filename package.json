@@ -7,10 +7,11 @@
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
-    "test:release": "node --test tests/release-source.test.mjs",
+    "test:release": "node --test tests/release-source.test.mjs tests/public-web-package.test.mjs",
     "release:check": "node scripts/check-pilot-source.mjs",
     "release:pilot": "node scripts/publish-pilot-update.mjs",
     "preview:web": "node scripts/preview-pilot-web.mjs",
+    "preview:package-public": "node scripts/prepare-public-web.mjs",
     "preview:property-presentation": "node scripts/preview-pilot-web.mjs --property-presentation",
     "preview:pilot2": "node scripts/preview-pilot-web.mjs --pilot2"
   },

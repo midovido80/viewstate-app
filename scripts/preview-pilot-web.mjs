@@ -4,6 +4,7 @@ import { readFile, stat, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { assertPilotSource, repositoryRoot } from "./pilot-source.mjs";
 import { fingerprintPreviewInputs } from "./preview-inputs.mjs";
+import { publicAccountConfig } from "./public-web-package.mjs";
 
 const pilot2 = process.argv.includes("--pilot2");
 const propertyPresentation = process.argv.includes("--property-presentation");
@@ -39,6 +40,13 @@ async function fingerprint() {
   return fingerprintPreviewInputs(repositoryRoot, names);
 }
 const inputHash = await fingerprint();
+const hasAccountConfig = Boolean(
+  process.env.EXPO_PUBLIC_SUPABASE_URL ||
+  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+);
+const accountConfig = hasAccountConfig
+  ? publicAccountConfig(process.env)
+  : null;
 const { CIRCLE_WORKER_SECRET: _workerSecret, ...buildEnvironment } =
   process.env;
 const build = spawnSync(
@@ -63,6 +71,7 @@ const proof = {
   commit: after.head,
   workingTree: after.dirty,
   sourceHash: inputHash,
+  publicAccountConfigHash: accountConfig?.fingerprint ?? null,
   builtAt: new Date().toISOString(),
   root: repositoryRoot,
 };
