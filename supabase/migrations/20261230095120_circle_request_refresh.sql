@@ -16,6 +16,18 @@ begin
   from jsonb_each(case when jsonb_typeof(source->'budget')='object' then source->'budget' else '{}'::jsonb end)
   where key=any(array['minimum','maximum','currencyCode']);
   projection := projection || jsonb_build_object('notes','','budget',budget);
+  -- Match circleRequestFacts: free text is private; share approved catalog values only.
+  if not coalesce(projection->>'commercialActivity'=any(array['retail','office','restaurant','clinic','warehouse']),false) then
+    projection := projection - 'commercialActivity';
+  end if;
+  if jsonb_typeof(projection->'preferredNearbyServices')='array' then
+    projection := jsonb_set(projection,'{preferredNearbyServices}',
+      (select coalesce(jsonb_agg(value),'[]'::jsonb) from jsonb_array_elements(projection->'preferredNearbyServices')
+        where value#>>'{}'=any(array['supermarket','school','hospital','mosque','restaurant','bus_station','bank_atm','pharmacy','club_gym','beach','cafe','laundry','clinic','nursery','park','shopping_center','other'])));
+  end if;
+  if source->>'purpose'='buy' then
+    projection := projection - array['rentalPeriodId','occupancy','swimmingPool','gym','seaView'];
+  end if;
   if not (projection ? 'preferredAreaMode') then
     projection := projection || jsonb_build_object('preferredAreaMode',
       case when projection->'preferredAreaIds'='[]'::jsonb then 'all_kuwait' else 'specific_areas' end);

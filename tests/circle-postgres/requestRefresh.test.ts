@@ -51,5 +51,10 @@ test('H1 syncing an edited private requirement refreshes only its enabled circle
     await sync({['requirement/' + id(200)]: {...edited, budget: {maximum: -1, currencyCode: 'KWD'}}});
     assert.ok((await rows()).every(r => r.owner_id !== id(1)), 'invalid criteria cannot leave stale matching active');
     assert.equal((await rows()).length, 1, 'other owner remains untouched after invalid input');
+    const commercial = {...facts, id: id(201), propertyType: 'office', commercialActivity: 'PRIVATE_CUSTOM_ACTIVITY', preferredNearbyServices: ['mosque', 'PRIVATE_CUSTOM_SERVICE']};
+    const projection = (await db.query<any>('select viewstate_circle.workspace_request_facts($1::jsonb) as facts', [JSON.stringify(commercial)])).rows[0].facts;
+    assert.ok(projection, 'custom private activity does not disable otherwise valid criteria');
+    assert.equal(projection.commercialActivity, undefined);
+    assert.deepEqual(projection.preferredNearbyServices, ['mosque']);
   } finally { await db.close(); }
 });
