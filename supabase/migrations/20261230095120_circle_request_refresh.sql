@@ -57,4 +57,3 @@ revoke all on function viewstate_circle.on_workspace_request_refresh() from publ
 -- The existing lifecycle trigger handles deletion before this refresh runs.
 create trigger circle_workspace_request_refresh after insert or update of payload
 on public.account_workspaces for each row execute function viewstate_circle.on_workspace_request_refresh();
-
