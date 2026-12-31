@@ -14,11 +14,14 @@ test("request stage 1 advances after the user's transaction tap and exposes shor
   assert.match(propertyType, /setTimeout\(\(\) => finishSelection\(\), 0\)/);
 });
 
-test("request stage 1 keeps the area confirmation inside the keyboard-aware scroll content", async () => {
+test("request stage 1 keeps the area confirmation fixed below the keyboard-aware scroll content", async () => {
   const selector = await source("../components/KuwaitAreaSelector.tsx");
   assert.match(selector, /KeyboardAwareScrollViewCompat/);
   assert.match(selector, /testID=\{`\$\{testID\}-apply`\}/);
   assert.match(selector, /localSelectedIds\.length/);
+  assert.match(selector, /styles\.modalFooter/);
+  assert.match(selector, /paddingBottom: Math\.max\(insets\.bottom, 16\)/);
+  assert.match(selector, /<\/KeyboardAwareScrollViewCompat>[\s\S]*styles\.modalFooter/);
 });
 
 test("request stage 1 shows precise budget errors and preserves the saved occupancy review", async () => {
@@ -28,6 +31,8 @@ test("request stage 1 shows precise budget errors and preserves the saved occupa
   assert.match(required, /errorMessage\?: string/);
   assert.match(requirement, /الحد الأدنى أكبر من الحد الأقصى/);
   assert.match(studio, /values\.occupancy \? reviewItem/);
+  assert.match(studio, /<RequirementAreaFields/);
+  assert.doesNotMatch(studio, /t\('studio\.specific_areas'\)/);
   assert.doesNotMatch(studio, /Exact location.*values\.mapsLink \|\| '—'/s);
 });
 
