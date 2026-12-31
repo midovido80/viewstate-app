@@ -1,5 +1,6 @@
 import { Text } from "@/components/AppText";
 import { getAreaById } from '@/constants/kuwait-areas';
+import { requirementDisplayType } from '@/services/compactRequirementPresentation';
 import { formatMatchingBudget } from '@/services/matchingPresentation';
 import { CircleMatchingPanel } from '@/components/CircleMatchingPanel';
 import { useRealAccount } from '@/contexts/RealAccountContext';
@@ -267,7 +268,7 @@ export default function MatchingScreen() {
   const scopedRequest = requirements.find(item => item.id === requestedRequirementId);
   const scopedProperty = properties.find(item => item.core.id === requestedPropertyId);
   const scopeLabel = scopedRequest
-    ? [t('propertyType.' + scopedRequest.propertyType), t('matching.purpose.' + scopedRequest.purpose),
+    ? [requirementDisplayType(scopedRequest, language, key => t(key as Parameters<typeof t>[0])), t('matching.purpose.' + scopedRequest.purpose),
       ...scopedRequest.preferredAreaIds.map(id => getAreaById(id)?.[language])].filter(Boolean).join(' · ')
     : scopedProperty ? [t('propertyType.' + scopedProperty.core.propertyType),
       getAreaById(scopedProperty.core.locationArea.id)?.[language]].filter(Boolean).join(' · ') : '';

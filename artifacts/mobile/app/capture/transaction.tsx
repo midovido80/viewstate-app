@@ -44,6 +44,19 @@ export default function TransactionScreen() {
       : undefined,
   );
 
+  const [advancing, setAdvancing] = useState(false);
+  const advanceToPropertyTypes = (nextMode: OfferMode, nextTransaction: Transaction) => {
+    if (advancing) return;
+    setAdvancing(true);
+    router.push(getPropertyTypeSelectionRoute({
+      mode: nextMode,
+      transaction: nextTransaction,
+      ...(firstParam(params.seekerId) ? { seekerId: firstParam(params.seekerId) } : {}),
+      ...(firstParam(params.linkPersonId) ? { linkPersonId: firstParam(params.linkPersonId) } : {}),
+      ...(firstParam(params.sourceRole) ? { sourceRole: firstParam(params.sourceRole) } : {}),
+    }) as never);
+  };
+
   const handleNext = () => {
     if (!offerMode || !transaction) return;
     router.push(getPropertyTypeSelectionRoute({
@@ -124,6 +137,7 @@ export default function TransactionScreen() {
           onSelect={() => {
             setOfferMode('offered');
             router.setParams({ mode: 'offered' });
+            if (transaction) advanceToPropertyTypes('offered', transaction);
           }}
           testID="select-offered"
         />
@@ -134,6 +148,7 @@ export default function TransactionScreen() {
           onSelect={() => {
             setOfferMode('wanted');
             router.setParams({ mode: 'wanted' });
+            if (transaction) advanceToPropertyTypes('wanted', transaction);
           }}
           testID="select-wanted"
         />
@@ -151,6 +166,7 @@ export default function TransactionScreen() {
           onSelect={() => {
             setTransaction('sale');
             router.setParams({ transaction: 'sale' });
+            if (offerMode) advanceToPropertyTypes(offerMode, 'sale');
           }}
           testID="select-sale"
         />
@@ -161,6 +177,7 @@ export default function TransactionScreen() {
           onSelect={() => {
             setTransaction('rent');
             router.setParams({ transaction: 'rent' });
+            if (offerMode) advanceToPropertyTypes(offerMode, 'rent');
           }}
           testID="select-rent"
         />

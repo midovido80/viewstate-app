@@ -431,6 +431,30 @@ export default function PropertyTypeScreen() {
                   ? "اختر سكني أو تجاري لعرض أنواع العقارات."
                   : "Choose Residential or Commercial to see property types."}
               </Text>
+            ) : visibleTypes.length <= 4 ? (
+              <ChoiceGrid>
+                {visibleTypes.map((type) => (
+                  <SelectCard
+                    key={type}
+                    title={getPropertyTypeChoiceLabel(
+                      type,
+                      language,
+                      t(
+                        `propertyType.${canonicalPropertyTypeChoice(type).propertyType}` as keyof Translations,
+                      ),
+                    )}
+                    selected={propertyType === type}
+                    testID={`select-type-${type}`}
+                    onSelect={() => {
+                      setSelectedPropertyUse(sector);
+                      choosePropertyType(type);
+                      router.setParams({ sector, propertyUse: sector });
+                      // Short request choices advance after the user's tap only.
+                      setTimeout(() => finishSelection(), 0);
+                    }}
+                  />
+                ))}
+              </ChoiceGrid>
             ) : (
               <CompactDropdown
                 label={language === "ar" ? "نوع العقار" : "Property type"}

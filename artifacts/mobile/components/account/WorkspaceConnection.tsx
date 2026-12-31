@@ -67,6 +67,7 @@ export function WorkspaceConnection({
   const [supportCode, setSupportCode] = useState<string | null>(null);
   const [statusDetails, setStatusDetails] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
+  const [slowSync, setSlowSync] = useState(false);
   const [lastSuccess, setLastSuccess] = useState<string | null>(null);
   const [failurePhase, setFailurePhase] = useState<string | null>(null);
   const [status, setStatus] = useState<
@@ -195,6 +196,14 @@ export function WorkspaceConnection({
       browserWindow?.removeEventListener("online", schedule);
     };
   }, [resources, device]);
+  useEffect(() => {
+    if (!syncBusy) {
+      setSlowSync(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowSync(true), 12_000);
+    return () => clearTimeout(timer);
+  }, [syncBusy]);
   const align = isRTL ? ("right" as const) : ("left" as const),
     text = {
       color: colors.foreground,
@@ -218,10 +227,14 @@ export function WorkspaceConnection({
           ? ar
             ? "لم يكتمل حفظ نسخة حسابك — بيانات الجهاز محفوظة. اضغط لمعرفة السبب."
             : "Your account copy did not finish saving — device data is preserved. Tap for details."
-          : status === "synced"
+        : status === "synced"
             ? ar
               ? "تمت المزامنة"
               : "Synced"
+            : slowSync
+              ? ar
+                ? "التحديث يأخذ وقتًا أطول من المعتاد. بياناتك محفوظة على هذا الجهاز. اضغط لإعادة المحاولة."
+                : "The update is taking longer than usual. Your data is saved on this device. Tap to retry."
             : ar
               ? "جارٍ تحديث نسخة حسابك الخاصة؛ يمكنك متابعة العمل…"
               : "Updating your private account copy; you can keep working…";

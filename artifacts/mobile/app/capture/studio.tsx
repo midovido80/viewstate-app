@@ -183,7 +183,7 @@ const propertyAttachmentMetadata = (attachment: LocalAttachment): PropertyAttach
 export default function StudioCaptureRoute() {
   const params=useLocalSearchParams<RouteParams>();
   const key=firstParam(params.importId);
-  return <VisualThemeContext.Provider value={params.mode === 'wanted' || params.editRequirementId ? 'classic' : 'pilot2'}><StudioCaptureForm key={key ? `import:${key}` : 'original'} /></VisualThemeContext.Provider>;
+  return <VisualThemeContext.Provider value="pilot2"><StudioCaptureForm key={key ? `import:${key}` : 'original'} /></VisualThemeContext.Provider>;
 }
 function StudioCaptureForm() {
   const { store, storage, recovery: { saveStudioPropertyFromPersonSource, retryStudioPropertyRecovery, saveStudioProperty }, media: { createExpoFileStore, createIndexedDbWebAttachmentBlobStore } } = useUserData();
@@ -1453,7 +1453,9 @@ function StudioCaptureForm() {
             ? t('properties.all_kuwait')
             : values.preferredAreaIds.map(areaTitle).join(', '));
       case 'mapsLink':
-        return reviewItem(catalogLabel(fieldId), values.mapsLink || '—');
+        return mode === 'wanted' || !values.mapsLink
+          ? null
+          : reviewItem(catalogLabel(fieldId), values.mapsLink);
       case 'price':
         return reviewItem(catalogLabel(fieldId),
           `${values.price} KWD${values.transaction === 'rent' ? ` / ${t(`studio.${values.rentalPeriodId}`)}` : ''}`);
@@ -1496,14 +1498,16 @@ function StudioCaptureForm() {
                 : '—',
         );
       case 'floorNumber':
-        return reviewItem(catalogLabel(fieldId), values.floorNumber || '—');
+        return values.floorNumber ? reviewItem(catalogLabel(fieldId), values.floorNumber) : null;
       case 'amenities':
         return reviewItem(catalogLabel(fieldId), orderPropertyAmenities(STUDIO_FEATURES, item => item.field).flatMap(item => {
           const selected = values.amenitySelections?.[item.field];
           return selected === 'yes' || selected === 'required' ? [item.label[language === 'ar' ? 1 : 0]] : selected === 'no' || selected === 'must_not_have' ? [`${item.label[language === 'ar' ? 1 : 0]} · ${language === 'ar' ? 'بدون' : 'Without'}`] : [];
         }).join(' · ') || '—');
       case 'nearbyServices':
-        return reviewItem(catalogLabel(fieldId), (values.nearbyServices ?? []).map(id => DEMO_NEARBY_SERVICES.find(item => item.id === id)?.label[language === 'ar' ? 1 : 0] ?? id).join(' · ') || '—');
+        return mode === 'wanted' || !values.nearbyServices?.length
+          ? null
+          : reviewItem(catalogLabel(fieldId), values.nearbyServices.map(id => DEMO_NEARBY_SERVICES.find(item => item.id === id)?.label[language === 'ar' ? 1 : 0] ?? id).join(' · '));
       case 'description':
         return reviewItem(catalogLabel(fieldId), values.description || '—');
     }
@@ -1515,17 +1519,13 @@ function StudioCaptureForm() {
       {mode === 'wanted' ? reviewItem(catalogLabel('transaction'), studioReviewIntent().label) : null}
       {STUDIO_FORM_FIELD_ORDER[mode].filter(fieldId=>fieldId!=='kitchen'||values.kitchens===undefined).map(fieldId => renderReviewCatalogField(fieldId))}
       {mode === 'offered' && values.kitchens!==undefined && reviewItem(language==='ar'?'المطابخ':'Kitchens',formatPropertyDetailValue('kitchens',values.kitchens,language))}
-      {mode === 'offered' && values.occupancy ? reviewItem(
+      {values.occupancy ? reviewItem(
         language === 'ar' ? 'نوع السكن' : 'Occupancy',
         ({ family: ['Family', 'عائلات'], bachelor: ['Bachelor', 'عزاب'], company_staff: ['Companies', 'شركات'], women: ['Women', 'سيدات'], mixed: ['Mixed', 'مختلط'], any: ['Any', 'الكل'] })[values.occupancy][language === 'ar' ? 1 : 0],
       ) : null}
       {mode === 'offered' && values.privateNotes
         ? reviewItem(language === 'ar' ? 'ملاحظات خاصة' : 'Private notes', values.privateNotes)
         : null}
-      {reviewItem(
-        language === 'ar' ? 'الموقع الدقيق' : 'Exact location',
-        values.mapsLink || '—',
-      )}
       {mode === 'wanted' && selectedPerson ? reviewItem(t('studio.person'), selectedPerson.name) : null}
     </View>
   );
@@ -1573,7 +1573,6 @@ function StudioCaptureForm() {
       </View>
       {mode === 'wanted' && <View testID="requirement-pinned-property-type" style={{ paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#E7F0EE', borderBottomWidth: 1, borderBottomColor: '#D5DEDA' }}><Text style={{ color: '#155E63', fontFamily: fonts.semiBold, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'العقار المطلوب: شقة · استوديو' : 'Required property: Apartment · Studio'}</Text></View>}
       <ImportCancelActions importId={firstParam(params.importId)} busy={saving} pending={!!uncertainRequirement.current||!!propertyRecovery} saved={!!savedProperty||!!savedRequirement||editing} discard={persistStudio.discard} exit={studioExit} onEdit={step==='review'||formPage===2?()=>{setStep('form');setFormPage(0);}:undefined}/>
-      {mode !== 'offered' && !firstParam(params.importId) && !savedProperty && !savedRequirement && <Button title={language === 'ar' ? 'إلغاء المسودة' : 'Discard draft'} variant="outline" disabled={saving || !!uncertainRequirement.current || !!propertyRecovery} onPress={() => persistStudio.confirmDiscard(() => studioExit(() => router.canGoBack() ? router.back() : router.replace('/properties' as never)))} testID="studio-discard-draft" />}
       {shareDraft !== null ? <AssistantSheet title={language === 'ar' ? 'معاينة المشاركة' : 'Share preview'} onClose={() => setShareDraft(null)}><StudioShareCard text={shareDraft} testID="studio-share-draft" /><Button title={language === 'ar' ? 'الموقع والمرفقات' : 'Location & attachments'} onPress={() => { setShareDraft(null); setFormPage(2); }} /></AssistantSheet> : null}
       {loading ? (
         <View style={styles.loading}><ActivityIndicator color={colors.primary} /></View>

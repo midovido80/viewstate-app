@@ -2300,7 +2300,9 @@ function RequirementForm() {
             {propertyType === "floor"
               ? getFloorTypeLabel(floorUse, language, t("propertyType.floor"))
               : propertyType === "apartment" && apartmentSubtype
-                ? `${t("propertyType.apartment")} · ${apartmentSubtypeLabel(apartmentSubtype)}`
+                ? [t("propertyType.apartment"), apartmentSubtypeLabel(apartmentSubtype)]
+                    .filter((value, index, values) => values.indexOf(value) === index)
+                    .join(" · ")
                 : t(`propertyType.${propertyType}`)}
           </Text>
         </View>
@@ -3164,7 +3166,19 @@ function RequirementForm() {
                   <RequestSection
                     title={label("What is the budget?", "كم ميزانيته؟")}
                   >
-                    <RequiredField id="budget" label={t("requirements.budget")}>
+                    <RequiredField
+                      id="budget"
+                      label={t("requirements.budget")}
+                      errorMessage={
+                        Number(minimum.replace(/,/g, "")) >
+                        Number(maximum.replace(/,/g, ""))
+                          ? label(
+                              "The minimum is greater than the maximum.",
+                              "الحد الأدنى أكبر من الحد الأقصى.",
+                            )
+                          : undefined
+                      }
+                    >
                       <RequestBudgetFields
                         minimum={minimum}
                         maximum={maximum}

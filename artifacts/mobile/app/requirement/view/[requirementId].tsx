@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { compactRequirementRows, requirementDisplayType } from "@/services/compactRequirementPresentation";
 import { WorkspaceHeader } from "@/components/next/WorkspaceHeader";
 import { Text } from "@/components/AppText";
+import { TextInput } from "@/components/FormField";
 import { CircleRequirementAction } from '@/components/CircleRequirementAction';
 import { deleteRequirementRecord } from '@/services/requirementDeletion';
 import { canOwnPropertyRequirement } from '@/services/people';
@@ -22,6 +23,7 @@ import { linkRequirementToSeeker } from '@/services/requirementOwnership';
 import { Button } from '@/components/Button';
 import { useColors } from '@/hooks/useColors';
 import { useI18n } from '@/contexts/I18nContext';
+import { normalizeFlexibleSearchText } from '@/services/flexibleSearch';
 
 import { canHydrateStudioRequirement, getStudioRequirementEditHref, isWantedStudio } from '@/services/propertyDetailPresentation';
 import { getRequirementDetailIdentity, getRequirementDetailsRows, type RequirementDetailRow } from '@/services/requirementDetailsPresentation';
@@ -50,6 +52,7 @@ export default function RequirementDetailsScreen() {
   const [linkOpen, setLinkOpen] = useState(false);
   const [deleteOpen,setDeleteOpen]=useState(false),[deleting,setDeleting]=useState(false),[deleteError,setDeleteError]=useState('');
   const [seekers, setSeekers] = useState<Person[]>([]);
+  const [seekerSearch, setSeekerSearch] = useState('');
   const [selectedSeekerId, setSelectedSeekerId] = useState('');
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkError, setLinkError] = useState('');
@@ -109,6 +112,7 @@ export default function RequirementDetailsScreen() {
     try {
       const people = await store.getPeople();
       setSeekers(people.filter(person => canOwnPropertyRequirement(person)));
+      setSeekerSearch('');
       setSelectedSeekerId('');
       setLinkOpen(true);
     } catch {
@@ -137,6 +141,11 @@ export default function RequirementDetailsScreen() {
     }
     setLinkError(language === 'ar' ? 'تعذر ربط الطلب بالشخص. أعد فتح الطلب وحاول مرة أخرى.' : 'The Requirement could not be linked. Reopen it and try again.');
   };
+  const filteredSeekers = seekers.filter(person => {
+    const query = normalizeFlexibleSearchText(seekerSearch);
+    if (!query) return true;
+    return normalizeFlexibleSearchText(`${person.name} ${person.normalizedPhone ?? ''}`).includes(query);
+  });
   const edit = () => {
     if (!record) return;
     const href = isWantedStudio(record) && canHydrateStudioRequirement(record)
@@ -312,7 +321,7 @@ export default function RequirementDetailsScreen() {
               <View style={styles.linkRow}>
               <Button
                 title={caption('Request owner', 'صاحب الطلب')}
-                onPress={() => router.push({ pathname: '/person/new', params: { returnRequirementId: record.id } } as never)}
+                onPress={() => void openLink()}
                 variant="outline"
                 style={{ flex: 1 }}
                 testID="requirement-add-person"
@@ -350,15 +359,29 @@ export default function RequirementDetailsScreen() {
               <Text style={{ color: colors.mutedForeground, fontFamily: fonts.regular, textAlign: align }}>
                 {caption('No Seeker Person is available.', 'لا يوجد شخص مصنف كباحث.')}
               </Text>
-            ) : seekers.map(person => (
+            ) : (
+              <>
+                <TextInput
+                  value={seekerSearch}
+                  onChangeText={setSeekerSearch}
+                  placeholder={caption('Search by name or phone', 'ابحث بالاسم أو الرقم')}
+                  placeholderTextColor={colors.mutedForeground}
+                  accessibilityLabel={caption('Search registered clients', 'بحث العملاء المسجلين')}
+                  style={{ minHeight: 48, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12, color: colors.foreground, textAlign: align }}
+                />
+                {filteredSeekers.map(person => (
               <TouchableOpacity key={person.id} onPress={() => setSelectedSeekerId(person.id)}
                 accessibilityRole="radio" accessibilityState={{ checked: selectedSeekerId === person.id }}
                 style={[styles.seekerChoice, { borderColor: selectedSeekerId === person.id ? colors.primary : colors.border }]}>
                 <Text style={{ color: colors.foreground, fontFamily: fonts.medium }}>{person.name}</Text>
               </TouchableOpacity>
-            ))}
+                ))}
+              </>
+            )}
             {linkError ? <Text style={{ color: colors.destructive, fontFamily: fonts.medium }}>{linkError}</Text> : null}
             <Button title={caption('Link', 'ربط')} onPress={() => void confirmLink()} disabled={!selectedSeekerId || linkBusy} loading={linkBusy} testID="requirement-confirm-link" />
+            <Button title={caption('From phone contacts', 'من جهات الهاتف')} onPress={() => router.push({ pathname: '/person/new', params: { returnRequirementId: record?.id, returnSource: 'phone' } } as never)} variant="outline" testID="requirement-link-phone" />
+            <Button title={caption('New client', 'عميل جديد')} onPress={() => router.push({ pathname: '/person/new', params: { returnRequirementId: record?.id } } as never)} variant="outline" testID="requirement-new-person" />
             <Button title={t('capture.cancel')} onPress={() => setLinkOpen(false)} variant="outline" />
           </View>
         </View>

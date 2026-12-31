@@ -84,10 +84,12 @@ export function RequiredField({
   id,
   children,
   label,
+  errorMessage,
 }: {
   id: string;
   children: React.ReactNode;
   label?: string;
+  errorMessage?: string;
 }) {
   const form = useContext(Context);
   const { language, fonts, isRTL } = useI18n();
@@ -157,9 +159,10 @@ export function RequiredField({
           accessibilityRole="alert"
           style={{ color: "#C62828", fontFamily: fonts.regular }}
         >
-          {language === "ar"
-            ? "هذا الحقل مطلوب؛ أدخل قيمة صالحة للمتابعة."
-            : "This field is required. Enter a valid value to continue."}
+          {errorMessage ??
+            (language === "ar"
+              ? "هذا الحقل مطلوب؛ أدخل قيمة صالحة للمتابعة."
+              : "This field is required. Enter a valid value to continue.")}
         </Text>
       )}
     </View>
