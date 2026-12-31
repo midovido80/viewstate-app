@@ -102,6 +102,8 @@ test("contact selection replaces the previous person only for a single request o
     const toggle = new Function(
       "setSelected",
       "inferPhoneCountry",
+      "normalizePhoneForCountry",
+      "confirm",
       "singleSelection",
       compiled,
     )(
@@ -109,6 +111,8 @@ test("contact selection replaces the previous person only for a single request o
         selected = update(selected);
       },
       () => "KW",
+      (value: string) => `+965${value.replace(/\D/g, "")}`,
+      async () => undefined,
       singleSelection,
     );
     const first = { key: "first", phones: [{ key: "1", phone: "50000000" }] };

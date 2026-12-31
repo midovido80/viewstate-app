@@ -5,7 +5,7 @@ import { PhoneNumberText } from "@/components/PhoneNumberText";
 import { TextInput } from "@/components/FormField";
 import { useUserData } from "@/contexts/UserDataContext";
 import { CANCEL_ACTION_COLOR } from "@/constants/cancelAction";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -44,6 +44,7 @@ import {
   type ReviewedContactImportEntry,
 } from "@/services/contactBatchImport";
 import { createContactBatchSubmissionGuard } from "@/services/contactBatchSubmissionGuard";
+import { normalizeFlexibleSearchText } from "@/services/flexibleSearch";
 
 type Stage = "select" | "review" | "result";
 type PermissionState =
@@ -105,6 +106,12 @@ export function BatchContactImportModal({
   const row = isRTL ? "row-reverse" : "row";
   const L = (ar: string, en: string) => (isRTL ? ar : en);
   const submissionGuard = useRef(createContactBatchSubmissionGuard()).current;
+
+  useEffect(() => {
+    if (visible && singleSelection && permissionState === "idle") {
+      void loadContacts();
+    }
+  }, [visible, singleSelection, permissionState]);
 
   const resetAndClose = () => {
     if (submissionGuard.isRunning() || saving) return;
@@ -175,12 +182,12 @@ export function BatchContactImportModal({
   };
 
   const filtered = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
+    const query = normalizeFlexibleSearchText(search);
     const digits = phoneDigits(search);
     if (!query) return candidates;
     return candidates.filter(
       (candidate) =>
-        candidate.name.toLocaleLowerCase().includes(query) ||
+        normalizeFlexibleSearchText(candidate.name).includes(query) ||
         (!!digits &&
           candidate.phones.some((phone) =>
             phone.normalizedDigits.includes(digits),
@@ -197,7 +204,7 @@ export function BatchContactImportModal({
       }
       const onlyPhone =
         candidate.phones.length === 1 ? candidate.phones[0] : undefined;
-      return {
+      const next = {
         ...(singleSelection ? {} : current),
         [candidate.key]: {
           candidate,
@@ -207,6 +214,19 @@ export function BatchContactImportModal({
             : undefined,
         },
       };
+      if (singleSelection && onlyPhone) {
+        const country = inferPhoneCountry(onlyPhone.phone) ?? "KW";
+        const normalizedPhone = normalizePhoneForCountry(onlyPhone.phone, country);
+        setTimeout(() => {
+          void confirm([{
+            key: candidate.key,
+            name: candidate.name,
+            displayPhone: onlyPhone.phone,
+            normalizedPhone,
+          }]);
+        }, 0);
+      }
+      return next;
     });
   };
 
@@ -969,7 +989,9 @@ export function BatchContactImportModal({
               <Button
                 title={
                   onSaveDrafts
-                    ? L("حفظ للاستكمال لاحقًا", "Save drafts for later")
+                    ? singleSelection
+                      ? L("استخدام هذا الشخص", "Use this person")
+                      : L("حفظ للاستكمال لاحقًا", "Save drafts for later")
                     : selectedCount === 1
                       ? L("حفظ جهة الاتصال", "Save contact")
                       : t("people.import_confirm")

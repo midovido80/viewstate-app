@@ -159,7 +159,19 @@ export function CircleRequirementAction({
         />
       </View>
     );
-  if (!ready || (!circles.length && !pendingConfirmation)) return null;
+  if (!ready)
+    return (
+      <View
+        testID="requirement-circle-loading-slot"
+        accessibilityLiveRegion="polite"
+        style={{ minHeight: 92, justifyContent: "center" }}
+      >
+        <Text style={noteStyle}>
+          {label("Loading Trust Circles…", "جارٍ تحميل دوائر الثقة…")}
+        </Text>
+      </View>
+    );
+  if (!circles.length && !pendingConfirmation) return null;
 
   return (
     <View style={{ gap: 6 }}>

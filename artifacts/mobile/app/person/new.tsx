@@ -60,6 +60,7 @@ export default function NewPersonScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{
     returnRequirementId?: string | string[];
+    returnSource?: string;
     entry?: string;
     propertyId?: string;
     sourceRole?: string;
@@ -69,6 +70,7 @@ export default function NewPersonScreen() {
   const returnRequirementId = Array.isArray(params.returnRequirementId)
     ? params.returnRequirementId[0]
     : params.returnRequirementId;
+  const returnSource = params.returnSource;
   const fromProperty =
     params.entry === "property-source" && Boolean(params.propertyId);
   const initialSourceRole =
@@ -96,6 +98,18 @@ export default function NewPersonScreen() {
         ? [initialSourceRole]
         : [],
   );
+  useEffect(() => {
+    if (!returnRequirementId) return;
+    let active = true;
+    void store.getRequirement(returnRequirementId).then((requirement) => {
+      if (!active || !requirement) return;
+      const seekerRole: PersonClassification = requirement.purpose === "buy" ? "buy_seeker" : "rent_seeker";
+      setClassifications((current) =>
+        current.includes(seekerRole) ? current : [seekerRole, ...current.filter((role) => role !== "seeker")],
+      );
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [returnRequirementId, store]);
   const [entryMode, setEntryMode] = useState<"choose" | "manual">(
     fromProperty || params.returnImportId || params.quickImportId
       ? "manual"
@@ -315,7 +329,7 @@ export default function NewPersonScreen() {
       committed.current = true;
       await persistPerson();
       if (!activeRoute.current) return;
-      if (Platform.OS !== "web" && !phoneContactAttempted.current) {
+      if (Platform.OS !== "web" && !phoneContactAttempted.current && returnSource !== "phone") {
         phoneContactAttempted.current = true;
         const destination = await askSaveDestination({
           title: language === "ar" ? "الحفظ وين؟" : "Save where?",
@@ -391,6 +405,7 @@ export default function NewPersonScreen() {
         }
         if (!activeRoute.current) return;
       }
+      if (returnSource === "phone") phoneContactAttempted.current = true;
       if (params.returnImportId) {
         router.dismissTo({
           pathname: "/intake-review/[importId]",

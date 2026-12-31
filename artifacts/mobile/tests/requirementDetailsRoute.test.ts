@@ -254,10 +254,10 @@ test("read-only details load the exact route id and provide deterministic Person
     view,
     /normalizeSeekerRequirement|saveRequirement|updateRequirement|autosave|Draft/,
   );
-  sourceDoesNotMatch(
-    view,
-    /RequirementCatalogPreferences|TextInput|onChangeText/,
-  );
+  sourceMatch(view, /TextInput/);
+  sourceMatch(view, /onChangeText=\{setSeekerSearch\}/);
+  sourceMatch(view, /requirement-link-phone/);
+  sourceMatch(view, /requirement-new-person/);
 });
 
 test("whole-building Rent rows include saved catalog values once, preserving zero and false", () => {

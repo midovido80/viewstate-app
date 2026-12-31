@@ -20,6 +20,7 @@ import {
 } from "@/constants/kuwait-areas";
 import { useColors } from "@/hooks/useColors";
 import { useI18n } from "@/contexts/I18nContext";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 
 interface KuwaitAreaSelectorProps {
   readonly invalid?: boolean;
@@ -210,7 +211,7 @@ export function KuwaitAreaSelector({
                 </Text>
               </TouchableOpacity>
             </View>
-            <ScrollView
+            <KeyboardAwareScrollViewCompat
               style={{ flex: 1, minHeight: 0 }}
               removeClippedSubviews={false}
               keyboardShouldPersistTaps="handled"
@@ -378,46 +379,23 @@ export function KuwaitAreaSelector({
                   );
                 })}
               </View>
-            </ScrollView>
-
-            {multiSelect && (
-              <View
-                style={[
-                  styles.modalFooter,
-                  {
-                    backgroundColor: colors.background,
-                    borderTopColor: colors.border,
-                    paddingBottom: Math.max(insets.bottom, 16),
-                  },
-                ]}
-              >
+              {multiSelect && (
                 <TouchableOpacity
                   onPress={() => {
                     onChange(localSelectedIds);
                     setOpen(false);
                   }}
                   testID={`${testID}-apply`}
-                  style={[
-                    styles.applyButton,
-                    { backgroundColor: colors.primary },
-                  ]}
+                  style={[styles.applyButton, { backgroundColor: colors.primary }]}
                   accessibilityRole="button"
                 >
-                  <Text
-                    style={{
-                      color: colors.background,
-                      fontFamily: fonts.semiBold,
-                      fontSize: 16,
-                    }}
-                  >
+                  <Text style={{ color: colors.background, fontFamily: fonts.semiBold, fontSize: 16 }}>
                     {language === "ar" ? "تأكيد الاختيار" : "Confirm selection"}
-                    {localSelectedIds.length > 0
-                      ? ` (${localSelectedIds.length})`
-                      : ""}
+                    {localSelectedIds.length > 0 ? ` (${localSelectedIds.length})` : ""}
                   </Text>
                 </TouchableOpacity>
-              </View>
-            )}
+              )}
+            </KeyboardAwareScrollViewCompat>
           </View>
         </View>
       </Modal>
