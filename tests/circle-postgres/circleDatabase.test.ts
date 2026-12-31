@@ -156,7 +156,7 @@ test('PostgreSQL RLS/RPC: eight identities, thirty shared properties, cross-brok
   assert.equal(requesterWorkspace.processing, false);
   const matchedRequestId = publisherWorkspace.matches[0].request_id;
   assert.deepEqual(publisherWorkspace.requests.find(item => item.id === matchedRequestId),
-    { id: matchedRequestId, local_id: null, type: 'apartment', purpose: 'rent', facts: { propertyType: 'apartment', purpose: 'rent', budget: { maximum: 800, currencyCode: 'KWD' }, preferredAreaIds: ['salmiya'], preferredAreaMode: 'specific_areas', rentalPeriodId: 'monthly', bedroomsMinimum: 2, bathroomsMinimum: 2 } });
+    { id: matchedRequestId, local_id: null, type: 'apartment', purpose: 'rent', budget_visible: true, facts: { propertyType: 'apartment', purpose: 'rent', budget: { maximum: 800, currencyCode: 'KWD' }, preferredAreaIds: ['salmiya'], preferredAreaMode: 'specific_areas', rentalPeriodId: 'monthly', bedroomsMinimum: 2, bathroomsMinimum: 2 } });
   assert.equal(requesterWorkspace.requests.find(item => item.id === matchedRequestId)?.local_id, sharedRequest);
   await assert.rejects(matchingWorkspace(8), /CIRCLE_MEMBERSHIP_REQUIRED/);
   const runCircle = (broker: number) => asUser(broker, tx =>

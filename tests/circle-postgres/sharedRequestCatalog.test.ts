@@ -52,9 +52,9 @@ test("shared request criteria stay within active circle membership without clien
     assert.equal(workspace.requests.length, 1);
     const request = workspace.requests[0];
     assert.equal(request.local_id, null);
-    assert.equal(request.facts.budget.maximum, 150000);
+    assert.equal(request.facts.budget, undefined);
     assert.deepEqual(request.facts.preferredAreaIds, ["salmiya"]);
-    assert.equal(request.facts.bedroomsMinimum, 3);
+    assert.equal(request.facts.bedroomsMinimum, undefined, 'unmatched members receive only the minimal summary');
     assert.equal("notes" in request.facts, false);
     assert.equal("personId" in request.facts, false);
     assert.equal(JSON.stringify(workspace).includes("999999"), false);
