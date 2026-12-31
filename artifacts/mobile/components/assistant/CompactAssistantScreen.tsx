@@ -40,7 +40,7 @@ import type { AssistantCopyKey } from '@/services/dailyAssistantCopy';
 import { Action, AlertNote, AssistantField, AssistantSheet, AssistantText as Txt, CountBadge, useAssistantUI } from './ui';
 import { assistantTone as c, s } from './styles';
 
-type Mode = 'editor' | 'detail' | 'outcome' | 'reschedule' | 'calendar' | 'people' | 'properties' | 'person' | 'property' | 'settings' | 'cancel' | 'actions' | 'matches' | 'allTasks' | 'notifications' | 'requirements' | 'share' | null;
+type Mode = 'editor' | 'detail' | 'outcome' | 'reschedule' | 'calendar' | 'people' | 'properties' | 'person' | 'property' | 'settings' | 'cancel' | 'actions' | 'matches' | 'allTasks' | 'notifications' | 'requirements' | 'share' | 'importMenu' | null;
 type CalendarTarget = 'page' | 'editor' | 'reschedule' | 'next';
 const filters: TaskFilter[] = ['all', 'viewing', 'client', 'available', 'done', 'cancelled'];
 function blankDraft(date: string, kind: TaskKind = 'call'): FollowupDraft {
@@ -209,6 +209,7 @@ export default function CompactAssistantScreen() {
     router.setParams({ quickAction: undefined, quickActionKey: undefined });
   }, [params.quickAction, params.quickActionKey, h.ready, h.busy]);
   function quickAction(action: HomeQuickAction) {
+    if (action === 'import') { setMode('importMenu'); return; }
     const href = homeQuickRoute(action);
     if (href) { setMode(null); router.push(href as never); }
     else if (action === 'appointment') openEditor('viewing');
@@ -302,6 +303,15 @@ export default function CompactAssistantScreen() {
   } else if (mode === 'share') {
     const found = h.inventory.properties.filter(p => p.title.toLocaleLowerCase().includes(pickerQuery.trim().toLocaleLowerCase()));
     modalTitle = C('homeChooseProperty'); modalBody = <><AssistantField label={C('pickerSearch')} value={pickerQuery} onChangeText={setPickerQuery} />{found.slice(0, 50).map(p => <Action key={p.id} label={p.title} tone="quiet" icon="share-2" onPress={() => { close(); router.push(`/property/${encodeURIComponent(p.id)}/share` as never); }} />)}{!found.length && <Txt muted>{C('noRecords')}</Txt>}{found.length > 50 && <Txt muted>{C('homeShowingFirst')}</Txt>}</>;
+  } else if (mode === 'importMenu') {
+    modalTitle = language === 'ar' ? 'استيراد' : 'Import';
+    modalBody = <>
+      <Txt muted>{language === 'ar' ? 'اختار مصدر البيانات الذي تريد استيراده.' : 'Choose the source you want to import.'}</Txt>
+      <Action label={language === 'ar' ? 'واتساب أو رسالة' : 'WhatsApp or message'} icon="message-circle" tone="quiet" onPress={() => { close(); router.push('/intake' as never); }} />
+      <Action label={language === 'ar' ? 'ملف CSV للأشخاص' : 'CSV file for people'} icon="file-text" tone="primary" onPress={() => { close(); router.push({ pathname: '/intake', params: { source: 'csv' } } as never); }} />
+      <Action label={language === 'ar' ? 'ملف Excel (قريبًا)' : 'Excel file (coming soon)'} icon="grid" tone="quiet" disabled onPress={() => undefined} />
+    </>;
+    modalFooter = <Action label={C('back')} tone="quiet" onPress={close} />;
   } else if (mode === 'requirements') {
     modalTitle = C('homeRequirements'); modalBody = h.catalog.requirements.length ? <>{h.catalog.requirements.map(req => {
       const summary = getRequirementCardSummary(req, { language, translate: t, formatPrice: (amount, currency) => formatPrice(amount, currency, language), formatRentalPrice: (amount, currency, period) => formatRentalPrice(amount, currency, period, language, t) });
