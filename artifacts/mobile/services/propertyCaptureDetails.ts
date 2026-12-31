@@ -14,6 +14,7 @@ import { normalizeGoogleMapsLink } from '@/services/mapsLink';
 import { optionalClassifiedLiteral } from '@/services/literalText';
 import { squareFeetToSquareMeters } from '@/services/propertyFactProjection';
 import { hasPopulatedCategoryCapture } from '@/services/propertyDemoCatalog';
+import { parseNumericInput } from '@/services/numericInput';
 
 const normalPrivacy = {
   classification: 'normal' as const,
@@ -25,6 +26,7 @@ export type { CaptureDetailValues } from '@/services/captureDetailsStorage';
 export function preserveCaptureOwnershipAndEvidence(details: CaptureDetailValues): CaptureDetailValues {
   return {
     ...(details.areaSquareMeters !== undefined ? { areaSquareMeters: details.areaSquareMeters } : {}),
+    ...(details.areaSquareMetersInput !== undefined ? { areaSquareMetersInput: details.areaSquareMetersInput } : {}),
     ...(details.areaUnit ? { areaUnit: details.areaUnit } : {}),
     ...(details.nearbyServices ? { nearbyServices: details.nearbyServices } : {}),
     ...(details.manualLocationText ? { manualLocationText: details.manualLocationText } : {}),
@@ -74,7 +76,7 @@ export function hasCaptureEnrichmentValues(
   description?: string,
 ): boolean {
   const { apartmentSubtype: _subtype, ...optionalDetails } = details;
-  return details.areaSquareMeters !== undefined
+  return details.areaSquareMeters !== undefined || Boolean(details.areaSquareMetersInput?.trim())
     || hasPopulatedCategoryCapture(optionalDetails as Record<string, unknown>)
     || Boolean(description?.trim());
 }
@@ -94,6 +96,9 @@ export function buildPropertyWithCaptureDetails(
   fields: CaptureDetailValues,
   strict = true,
 ): Property {
+  if (fields.areaSquareMetersInput?.trim() && fields.areaSquareMeters === undefined) {
+    throw new Error('INVALID_CAPTURE_DETAILS:areaSquareMeters');
+  }
   const rawDetails: Record<string, unknown> = {
     ...((baseline.typeDetails ?? {}) as unknown as Record<string, unknown>),
     propertyType: baseline.core.propertyType,
@@ -144,7 +149,11 @@ export function buildPropertyWithCaptureDetails(
     else if (field === 'privateParkingCount' && !fields.parkingTypes?.split(',').includes('private')) continue;
     else if (field === 'floorUse' || field === 'apartmentSubtype' || field === 'furnishing' || field === 'occupancy' || field === 'propertyUse' || field === 'buildingAgeBand' || field === 'streetPosition' || field === 'rentalOccupancy' || ['warehouseFinish', 'warehouseKind', 'rampVehicleSize', 'electricityPhase', 'electricityCapacityUnit'].includes(field)) rawDetails[field] = raw;
     else if (field.startsWith('has')) rawDetails[field] = raw === 'true';
-    else rawDetails[field] = Number(raw);
+    else {
+      const numeric = raw.trim() === '-1' ? -1 : parseNumericInput(raw, { trailingDecimal: true });
+      if (numeric === undefined) throw new Error(`INVALID_CAPTURE_DETAILS:${field}`);
+      rawDetails[field] = numeric;
+    }
   }
 
   if (baseline.core.propertyType === 'other_built_property' && fields.clarification?.trim()) {

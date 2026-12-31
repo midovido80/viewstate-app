@@ -1179,6 +1179,8 @@ function StudioCaptureForm() {
         );
       case 'mapsLink':
         return null;
+      case 'block':
+        return <View key={fieldId}>{textInput('block', catalogLabel(fieldId), { keyboardType: 'numeric' })}</View>;
       case 'price':
         return <View key={fieldId}>{textInput('price', catalogLabel(fieldId), { keyboardType: 'decimal-pad' })}</View>;
       case 'budgetMinimum':
@@ -1260,6 +1262,7 @@ function StudioCaptureForm() {
               <Text style={labelStyle}>{language === 'ar' ? 'عنوان العقار' : 'Property title'}</Text>
               <TextInput value={values.listingTitle ?? ''} maxLength={160} accessibilityLabel={language === 'ar' ? 'عنوان العقار' : 'Property title'} onChangeText={value => update('listingTitle', value)} style={[styles.input, studioInputStyle, { fontFamily: fonts.regular, textAlign: isRTL ? 'right' : 'left' }]} testID="studio-listing-title" />
               {renderCatalogField('locationAreaId')}
+              {renderCatalogField('block')}
               <View style={[styles.row, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
                 <View style={styles.half}>{textInput('price', language === 'ar' ? (values.transaction === 'rent' ? 'الإيجار (د.ك)' : 'السعر (د.ك)') : 'Price (KWD)', { keyboardType: 'decimal-pad' })}</View>
                 {values.transaction === 'rent' ? <View ref={setFocusTarget('cadence')} style={[styles.half, styles.field]}>
@@ -1506,6 +1509,7 @@ function StudioCaptureForm() {
       {mode === 'wanted' ? reviewItem(catalogLabel('transaction'), studioReviewIntent().label) : null}
       {STUDIO_FORM_FIELD_ORDER[mode].filter(fieldId=>fieldId!=='kitchen'||values.kitchens===undefined).map(fieldId => renderReviewCatalogField(fieldId))}
       {mode === 'offered' && values.kitchens!==undefined && reviewItem(language==='ar'?'المطابخ':'Kitchens',formatPropertyDetailValue('kitchens',values.kitchens,language))}
+      {mode === 'offered' && values.block ? reviewItem(language === 'ar' ? 'القطعة' : 'Block', values.block) : null}
       {values.occupancy ? reviewItem(
         language === 'ar' ? 'نوع السكن' : 'Occupancy',
         ({ family: ['Family', 'عائلات'], bachelor: ['Bachelor', 'عزاب'], company_staff: ['Companies', 'شركات'], women: ['Women', 'سيدات'], mixed: ['Mixed', 'مختلط'], any: ['Any', 'الكل'] })[values.occupancy][language === 'ar' ? 1 : 0],
@@ -1528,6 +1532,7 @@ function StudioCaptureForm() {
       {values.occupancy ? reviewItem(language === 'ar' ? 'نوع السكن' : 'Occupancy', ({ family: ['Family', 'عائلات'], bachelor: ['Bachelor', 'عزاب'], company_staff: ['Companies', 'شركات'], women: ['Women', 'سيدات'], mixed: ['Mixed', 'مختلط'], any: ['Any', 'الكل'] })[values.occupancy][language === 'ar' ? 1 : 0]) : null}
       {values.privateNotes ? reviewItem(language === 'ar' ? 'ملاحظات خاصة' : 'Private notes', values.privateNotes) : null}
       {values.mapsLink ? reviewItem(language === 'ar' ? 'الموقع الدقيق' : 'Exact location', values.mapsLink) : null}
+      {mode === 'offered' && values.block ? reviewItem(language === 'ar' ? 'القطعة' : 'Block', values.block) : null}
     </PropertyReview>
   );
 

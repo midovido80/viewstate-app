@@ -15,6 +15,7 @@ import { useI18n } from '@/contexts/I18nContext';
 import { NumericQuickPick } from '@/components/NumericQuickPick';
 import { FLOOR_NUMBER_QUICK_PICK_VALUES, isPropertyNumericQuickPickSurface } from '@/services/numericQuickPick';
 import { propertyDetailLabels } from '@/services/propertyDetailPresentation';
+import { parseNumericInput } from '@/services/numericInput';
 import {
   getApplicablePropertyFormFields,
   type PropertyFormFieldDefinition,
@@ -36,11 +37,8 @@ function normalizeDigits(value: string): string {
 }
 
 function safeDecimalInput(value: string): string | null {
-  const normalized = normalizeDigits(value)
-    .replace(/[٫,]/g, '.');
-  if (normalized === '') return normalized;
-  if (!/^(?:\d+\.?\d*|\.\d+)$/.test(normalized)) return null;
-  return Number.isFinite(Number(normalized)) ? normalized : null;
+  if (value.trim() === '') return '';
+  return parseNumericInput(value, { trailingDecimal: true }) === undefined ? null : value;
 }
 
 export function PropertyEnrichmentFields({

@@ -1,8 +1,8 @@
 import { Text } from "@/components/AppText";
 import { useVoiceCaptureScreen } from '@/hooks/useVoiceCaptureScreen';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useScreenInsets } from '@/hooks/useScreenInsets';
 import { useI18n } from '@/contexts/I18nContext';
 import { useColors } from '@/hooks/useColors';
@@ -45,6 +45,9 @@ export default function TransactionScreen() {
   );
 
   const [advancing, setAdvancing] = useState(false);
+  useFocusEffect(useCallback(() => {
+    setAdvancing(false);
+  }, []));
   const advanceToPropertyTypes = (nextMode: OfferMode, nextTransaction: Transaction) => {
     if (advancing) return;
     setAdvancing(true);

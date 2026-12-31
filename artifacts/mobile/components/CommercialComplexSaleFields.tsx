@@ -27,6 +27,7 @@ import {
   commercialFloorSaleLabel,
 } from "@/services/commercialFloorSale";
 import { FLOOR_NUMBER_QUICK_PICK_VALUES } from "@/services/numericQuickPick";
+import { parseNumericInput } from '@/services/numericInput';
 
 export function CommercialComplexSaleFields({
   profile = "complex",
@@ -55,7 +56,7 @@ export function CommercialComplexSaleFields({
     textAlign: isRTL ? ("right" as const) : ("left" as const),
   };
   const income = values.monthlyIncome?.trim()
-    ? Number(values.monthlyIncome)
+    ? parseNumericInput(values.monthlyIncome, { trailingDecimal: true })
     : undefined;
   const yieldPercent = grossAnnualRentalYield(salePrice, income);
   const isFloor = profile === "floor";
@@ -159,21 +160,7 @@ export function CommercialComplexSaleFields({
                 onChange(field, raw);
                 return;
               }
-              const next = raw
-                .replace(/[٠-٩]/g, (digit) =>
-                  String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)),
-                )
-                .replace(/[۰-۹]/g, (digit) =>
-                  String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)),
-                )
-                .replace(/[٫,]/g, ".");
-              if (
-                next === "" ||
-                (field === "monthlyIncome" ? /^\d+(\.\d*)?$/ : /^\d+$/).test(
-                  next,
-                )
-              )
-                onChange(field, next);
+              onChange(field, raw);
             }}
             style={{
               ...propertyFormInputStyle,

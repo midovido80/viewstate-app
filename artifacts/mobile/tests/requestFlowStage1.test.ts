@@ -51,3 +51,15 @@ test("request stage 1 reserves the trust-circle action space while it loads", as
   assert.match(circle, /requirement-circle-loading-slot/);
   assert.match(circle, /minHeight: 92/);
 });
+
+test("property stage 1 preserves grouped and Arabic numeric input until validation", async () => {
+  const { parseNumericInput } = await import("../services/numericInput");
+  assert.equal(parseNumericInput("300.5", { trailingDecimal: true }), 300.5);
+  assert.equal(parseNumericInput("٣٠٠٫٥", { trailingDecimal: true }), 300.5);
+  assert.equal(parseNumericInput("1,200"), 1200);
+  assert.equal(parseNumericInput("١٬٢٠٠"), 1200);
+  assert.equal(parseNumericInput("12,34,5"), undefined);
+  const studio = await source("../services/studioFormModel.ts");
+  assert.match(studio, /block\?: string/);
+  assert.match(studio, /values\.block\?\.trim\(\)/);
+});

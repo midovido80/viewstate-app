@@ -87,10 +87,7 @@ export function PropertyProfileFields({ propertyType, transaction, values, onCha
       return <NumericQuickPick key={field} testID={`profile-${field}`} scopeKey={`${recordScopeKey}:${field}`} label={fieldLabel(field)} value={values[field] ?? (field === 'apartmentCount' ? values.unitCount : '') ?? ''} quickPickValues={quickPickValues} requireExactValue onChangeText={text => onChange(field, text)} onPendingValidityChange={(_scope, invalid) => onInvalidQuickPickChange?.(field, recordScopeKey, invalid)} />;
     }
     return <View key={field} style={{ gap: 6 }}><Text style={labelStyle}>{fieldLabel(field)}</Text><TextInput value={values[field] ?? ''} accessibilityLabel={fieldLabel(field)} keyboardType={definition.control === 'decimal' ? 'decimal-pad' : 'default'} placeholder={field === 'availableFrom' ? 'YYYY-MM-DD' : undefined} style={inputStyle} onChangeText={text => {
-      if (definition.control === 'decimal') {
-        const normalized = text.replace(/[٠-٩]/g, n => String('٠١٢٣٤٥٦٧٨٩'.indexOf(n))).replace(/[۰-۹]/g, n => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(n))).replace(/[٫,]/g, '.');
-        if (/^\d*\.?\d*$/.test(normalized)) onChange(field, normalized);
-      } else onChange(field, text);
+      onChange(field, text);
     }} /></View>;
   }
   const detailGroups = AMENITY_DETAIL_GROUPS.filter(group => profile.fields.includes(group[0]));

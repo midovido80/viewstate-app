@@ -3,6 +3,7 @@ export type StudioCatalogMode = 'offered' | 'wanted';
 export type StudioCatalogFieldId =
   | 'transaction'
   | 'locationAreaId'
+  | 'block'
   | 'mapsLink'
   | 'price'
   | 'budgetMinimum'
@@ -98,6 +99,11 @@ export const STUDIO_FORM_CATALOG: readonly StudioCatalogField[] = [
     modeLabels: { wanted: ['Preferred area', 'المنطقة المفضلة'] },
     modes: ['offered', 'wanted'],
     helpText: ['Choose a canonical Kuwait area.', 'اختر منطقة معتمدة في الكويت.'],
+  },
+  {
+    id: 'block',
+    label: ['Block', 'القطعة'],
+    modes: ['offered'],
   },
   {
     id: 'mapsLink',
