@@ -50,6 +50,7 @@ const stubSources = new Map<string, string>([
         harness.state[index] = typeof next === 'function' ? next(harness.state[index]) : next;
       }];
     };
+    export const useCallback = callback => callback;
   `],
   ['react-native', `
     export const View = 'View';
@@ -62,6 +63,7 @@ const stubSources = new Map<string, string>([
   ['expo-router', `
     export const useLocalSearchParams = () => globalThis.__apartmentRouteHarness.params;
     export const useRouter = () => globalThis.__apartmentRouteHarness.router;
+    export const useFocusEffect = callback => callback();
   `],
   ['@/hooks/useScreenInsets', 'export const useScreenInsets = () => ({ top: 8, bottom: 12, left: 0, right: 0 });'],
   ['@/contexts/CaptureContext', 'export const useCapture = () => globalThis.__apartmentRouteHarness.capture;'],
