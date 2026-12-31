@@ -44,6 +44,7 @@ import { propertyMessageStyle } from '@/services/propertyShareMessage';
 import { Button } from '@/components/Button';
 import { ChoiceTile as ChoiceChip, ChoiceGrid, CompactDropdown } from '@/components/FormChoices';
 import { KuwaitAreaSelector } from '@/components/KuwaitAreaSelector';
+import { RequirementAreaFields } from '@/components/RequirementAreaFields';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { useColors } from '@/hooks/useColors';
 import { useI18n } from '@/contexts/I18nContext';
@@ -1165,28 +1166,14 @@ function StudioCaptureForm() {
         ) : (
           <View key={fieldId} ref={setFocusTarget('preferredAreaIds')} style={[styles.field, getError('preferredAreaIds') || getError('preferredAreaMode') ? { borderColor: colors.destructive, borderWidth: 1, borderRadius: 10, padding: 8, backgroundColor: '#FFF7F7' } : {}]} testID="studio-preferred-area-field">
             <Text style={[styles.label, labelStyle]}>{catalogLabel(fieldId)}<RequiredStar /></Text>
-            <ChoiceGrid style={[styles.chips, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-              {(['specific_areas', 'all_kuwait'] as const).map(scope => (
-                <ChoiceChip
-                  key={scope}
-                  label={scope === 'all_kuwait' ? t('properties.all_kuwait') : t('studio.specific_areas')}
-                  selected={values.preferredAreaMode === scope}
-                  onPress={() => {
-                    update('preferredAreaMode', scope);
-                    if (scope === 'all_kuwait') update('preferredAreaIds', []);
-                  }}
-                  testID={`studio-area-mode-${scope}`}
-                  role="radio"
-                  />
-              ))}
-            </ChoiceGrid>
-            {values.preferredAreaMode === 'specific_areas' ? (
-              <KuwaitAreaSelector invalid={Boolean(getError('preferredAreaIds') || getError('preferredAreaMode'))}
-                selectedIds={values.preferredAreaIds}
-                onChange={ids => update('preferredAreaIds', ids)}
-                testID="studio-preferred-areas"
-              />
-            ) : null}
+            <RequirementAreaFields
+              mode={values.preferredAreaMode}
+              selectedIds={values.preferredAreaIds}
+              onChange={(mode, ids) => {
+                update('preferredAreaMode', mode);
+                update('preferredAreaIds', ids);
+              }}
+            />
             {getError('preferredAreaIds') ? <FieldError message={localizedFieldError('preferredAreaIds')!} /> : null}
           </View>
         );

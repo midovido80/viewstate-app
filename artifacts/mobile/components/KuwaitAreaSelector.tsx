@@ -379,7 +379,17 @@ export function KuwaitAreaSelector({
                   );
                 })}
               </View>
-              {multiSelect && (
+            </KeyboardAwareScrollViewCompat>
+            {multiSelect && (
+              <View
+                style={[
+                  styles.modalFooter,
+                  {
+                    backgroundColor: colors.background,
+                    paddingBottom: Math.max(insets.bottom, 16),
+                  },
+                ]}
+              >
                 <TouchableOpacity
                   onPress={() => {
                     onChange(localSelectedIds);
@@ -390,12 +400,12 @@ export function KuwaitAreaSelector({
                   accessibilityRole="button"
                 >
                   <Text style={{ color: colors.background, fontFamily: fonts.semiBold, fontSize: 16 }}>
-                    {language === "ar" ? "تأكيد الاختيار" : "Confirm selection"}
+                    {language === "ar" ? "تم" : "Done"}
                     {localSelectedIds.length > 0 ? ` (${localSelectedIds.length})` : ""}
                   </Text>
                 </TouchableOpacity>
-              )}
-            </KeyboardAwareScrollViewCompat>
+              </View>
+            )}
           </View>
         </View>
       </Modal>
