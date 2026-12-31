@@ -40,10 +40,7 @@ export function WarehouseFields({ recordScopeKey, values, onChange, onInvalidQui
       <Text style={labelStyle}>{label}</Text>
       {options ? <ChoiceGrid style={{ flexDirection: 'row', flexWrap: 'wrap', direction: isRTL ? 'rtl' : 'ltr', gap: 8 }}>{options.map(([value, en, ar]) => <ChoiceChip key={value} optionId={`${field}:${value}`} label={language === 'ar' ? ar : en} selected={field === 'warehouseLevels' ? raw.split(',').includes(value) : raw === value}
         role={field === 'warehouseLevels' ? 'checkbox' : 'radio'} testID={`warehouse-${field}-${value}`} onPress={() => change(field, field === 'warehouseLevels' ? toggleWarehouseLevel(raw, value) : raw === value ? '' : value)} />)}</ChoiceGrid>
-      : <TextInput value={raw} onChangeText={input => {
-          const value = input.replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))).replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))).replace(/[٫,]/g, '.');
-          if (value === '' || /^\d+(\.\d*)?$/.test(value)) change(field, value);
-        }} accessibilityLabel={label} testID={`warehouse-${field}`} keyboardType="decimal-pad" style={{ ...propertyFormInputStyle, minHeight: 52, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, borderColor: colors.border, backgroundColor: colors.card, color: colors.foreground, textAlign: isRTL ? 'right' : 'left' }} />}
+      : <TextInput value={raw} onChangeText={input => change(field, input)} accessibilityLabel={label} testID={`warehouse-${field}`} keyboardType="decimal-pad" style={{ ...propertyFormInputStyle, minHeight: 52, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, borderColor: colors.border, backgroundColor: colors.card, color: colors.foreground, textAlign: isRTL ? 'right' : 'left' }} />}
     </View>;
   };
   const equipmentGroups: readonly (readonly PropertyDetailField[])[] = [

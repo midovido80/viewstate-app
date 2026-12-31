@@ -5,6 +5,7 @@ import type {
   PropertyType,
   Transaction,
 } from '@workspace/property-domain';
+import { parseNumericInput } from './numericInput';
 
 export interface DemoNumericField {
   readonly id: string;
@@ -291,13 +292,9 @@ export function applyDemoTransactionTransition(
 }
 
 export function parseDemoNumericInput(value: string, decimal = false): number | null {
-  const normalized = value
-    .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
-    .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
-    .replace(/[٫,]/g, '.');
-  if (!normalized || (decimal ? !/^(?:\d+\.?\d*|\.\d+)$/.test(normalized) : !/^\d+$/.test(normalized))) return null;
-  const number = Number(normalized);
-  return Number.isFinite(number) && number >= 0 ? number : null;
+  const number = parseNumericInput(value, { trailingDecimal: decimal });
+  if (number === undefined || number < 0 || (!decimal && !Number.isSafeInteger(number))) return null;
+  return number;
 }
 
 export function hasPopulatedCategoryCapture(values: Record<string, unknown>): boolean {

@@ -167,6 +167,7 @@ import {
   getStudioPersonSourceRole,
 } from "@/services/studioSave";
 import { transitionCaptureAreaValidation } from "@/services/captureAreaValidation";
+import { parseNumericInput } from '@/services/numericInput';
 import { openStudioWebMapsLocation } from "@/services/studioWebActions";
 import {
   reorderAttachments,
@@ -1307,9 +1308,21 @@ export default function CaptureWorkflow() {
                       : "Some Floor details do not match the selected use. Correct them before saving."
                     : error instanceof Error &&
                         error.message.startsWith("INVALID_CAPTURE_DETAILS:")
-                      ? language === "ar"
-                        ? "تحقق من أعداد الوحدات: يجب ألا يتجاوز مجموع الشقق والمحلات والمكاتب عدد الوحدات، ثم أعد المحاولة."
-                        : "Check the unit totals: apartments, shops, and offices together cannot exceed the unit count. Correct the details and try again."
+                      ? (() => {
+                          const field = error.message.slice("INVALID_CAPTURE_DETAILS:".length).split(",")[0];
+                          const labels: Record<string, [string, string]> = {
+                            availableFrom: ["تاريخ الإتاحة غير صحيح.", "The availability date is invalid."],
+                            areaSquareMeters: ["أدخل مساحة صحيحة.", "Enter a valid area."],
+                            monthlyIncome: ["أدخل دخلًا شهريًا صحيحًا.", "Enter a valid monthly income."],
+                            apartmentCount: ["تحقق من عدد الشقق.", "Check the apartment count."],
+                            shopCount: ["تحقق من عدد المحلات.", "Check the shop count."],
+                            officeCount: ["تحقق من عدد المكاتب.", "Check the office count."],
+                          };
+                          return labels[field]?.[language === "ar" ? 0 : 1]
+                            ?? (language === "ar"
+                              ? "تحقق من بيانات العقار غير الصحيحة ثم أعد المحاولة."
+                              : "Check the invalid property details and try again.");
+                        })()
                       : t("errors.storage_save");
       setSaveError(message);
       if (Platform.OS !== "web")
@@ -1927,25 +1940,13 @@ export default function CaptureWorkflow() {
                             {language === "ar" ? "المساحة (م²)" : "Area (m²)"}
                           </Text>
                           <TextInput
-                            value={metadataValue(
-                              captureDetails.areaSquareMeters,
-                            )}
+                            value={captureDetails.areaSquareMetersInput ?? metadataValue(captureDetails.areaSquareMeters)}
                             onChangeText={(value) => {
-                              const normalized = value
-                                .replace(/[٠-٩]/g, (digit) =>
-                                  String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)),
-                                )
-                                .replace(/[۰-۹]/g, (digit) =>
-                                  String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)),
-                                )
-                                .replace(/[٫,]/g, ".");
-                              const number = Number(normalized);
-                              if (normalized === "" || Number.isFinite(number))
-                                updateCaptureDetails({
-                                  areaSquareMeters:
-                                    normalized === "" ? undefined : number,
-                                  areaUnit: "square_meter",
-                                });
+                              updateCaptureDetails({
+                                areaSquareMetersInput: value,
+                                areaSquareMeters: value.trim() === '' ? undefined : parseNumericInput(value, { trailingDecimal: true }),
+                                areaUnit: "square_meter",
+                              });
                             }}
                             keyboardType="decimal-pad"
                             placeholder={

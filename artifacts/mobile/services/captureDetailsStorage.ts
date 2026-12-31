@@ -14,6 +14,7 @@ export type CaptureDetailValues = Partial<Record<PropertyDetailField, string>> &
   nearbyServices?: string;
   demoMetadata?: PropertyDemoCaptureMetadata;
   areaSquareMeters?: number;
+  areaSquareMetersInput?: string;
   areaUnit?: 'square_meter' | 'square_foot';
   manualLocationText?: string;
   mapsLink?: string;

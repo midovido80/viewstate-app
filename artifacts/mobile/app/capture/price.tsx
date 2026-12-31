@@ -50,12 +50,13 @@ export default function PriceScreen() {
   const isSale = draft.transaction === "sale";
   const amount = capturePriceText(draft, captureDetails);
   const [priceAttempted, setPriceAttempted] = useState(false);
+  const [areaAttempted, setAreaAttempted] = useState(false);
   const priceChange = capturePriceChange(draft.transaction, amount);
   const numAmount = (
     isSale ? priceChange.draft.salePrice : priceChange.draft.rentalPrice
   )?.amount;
   const priceError = priceAttempted && numAmount === undefined;
-  const areaError = priceAttempted && !draft.locationAreaId;
+  const areaError = areaAttempted && !draft.locationAreaId;
   const isOther = draft.propertyType === "other_built_property";
   const clarificationValid = otherClarificationValid(
     draft.propertyType,
@@ -79,6 +80,7 @@ export default function PriceScreen() {
 
   const handleNext = () => {
     setPriceAttempted(true);
+    setAreaAttempted(true);
     const missing = requiredForm.validate();
     if (
       !isReady ||

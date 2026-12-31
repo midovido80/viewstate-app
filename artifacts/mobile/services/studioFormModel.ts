@@ -34,6 +34,7 @@ export interface StudioFormValues {
   readonly mode: StudioFormMode;
   readonly transaction: Transaction;
   readonly locationAreaId: string;
+  readonly block?: string;
   readonly preferredAreaMode: RequirementAreaMode;
   readonly preferredAreaIds: readonly string[];
   readonly mapsLink: string;
@@ -104,6 +105,7 @@ export function createStudioFormValues(
     mode,
     transaction,
     locationAreaId: '',
+    block: '',
     preferredAreaMode: 'specific_areas',
     preferredAreaIds: [],
     mapsLink: '',
@@ -134,14 +136,9 @@ function formError(
 }
 
 function parseNumericInput(value: string): number | null {
-  const normalized = value
-    .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
-    .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
-    .replace(/[٫,]/g, '.')
-    .trim();
-  if (!normalized || (!/^(?:\d+\.?\d*|\.\d+)$/.test(normalized) && normalized !== '-1')) return null;
-  const number = Number(normalized);
-  return Number.isFinite(number) ? number : null;
+  if (value.trim() === '-1') return -1;
+  const number = parseAmount(value, { trailingDecimal: true });
+  return number === undefined ? null : number;
 }
 
 function parseIntegerInput(value: string): number | null {
@@ -344,6 +341,7 @@ export function buildStudioProperty(
     id,
     propertyType: 'apartment' as const,
     locationArea: { id: values.locationAreaId },
+    ...(values.block?.trim() ? { block: values.block.trim() } : {}),
     ...(values.description !== ''
       ? { description: createLiteralText(values.description, PRIVACY_NORMAL) }
       : {}),
@@ -506,6 +504,7 @@ export function readStudioProperty(property: Property): StudioFormValues {
   return {
     ...createStudioFormValues('offered', transaction),
     locationAreaId: property.core.locationArea.id,
+    block: property.core.block ?? '',
     mapsLink: property.locationEnrichment?.mapsLink?.value ?? '',
     privateNotes: property.core.privateNotes?.value ?? '',
     ...(details.kitchens !== undefined ? { kitchens:details.kitchens.map(item=>({...item})) } : {}),
