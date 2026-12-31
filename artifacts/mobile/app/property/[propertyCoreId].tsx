@@ -1642,11 +1642,11 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
       </View>}
               <Text style={{fontFamily:fonts.bold,color:colors.foreground,fontSize:17,textAlign:isRTL?'right':'left'}}>{language==='ar'?'مصدر العرض':'Offer source'}</Text>
               <View testID="property-compact-source" style={{ backgroundColor: '#FFFFFF', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: '#E2E8F0', direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
-                <Feather name="user" size={19} color="#203568" />
-                <Text style={{ color: '#203568', fontFamily: fonts.semiBold, fontSize: 13, maxWidth: '28%', textAlign: isRTL ? 'right' : 'left' }}>{t('source.title')}</Text>
+                <Feather name="user" size={19} color="#183A3D" />
+                <Text style={{ color: '#183A3D', fontFamily: fonts.semiBold, fontSize: 13, maxWidth: '28%', textAlign: isRTL ? 'right' : 'left' }}>{t('source.title')}</Text>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   {sourcePerson ? <>
-                    <Text testID="property-source-person" style={{ color: '#203568', fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, textAlign: isRTL ? 'right' : 'left' }}>{sourcePerson.name}</Text>
+                    <Text testID="property-source-person" style={{ color: '#183A3D', fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, textAlign: isRTL ? 'right' : 'left' }}>{sourcePerson.name}</Text>
                     <Text style={{ color: '#64748B', fontFamily: fonts.regular, fontSize: 11, textAlign: isRTL ? 'right' : 'left' }}>{t(`source.role.${source?.role}` as any)}</Text>
                   </> : <Text style={{ color: '#64748B', fontFamily: fonts.regular, fontSize: 13, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'غير مرتبط' : 'Not linked'}</Text>}
                 </View>
@@ -1716,7 +1716,7 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
               </View>
 
               {(availableFeatures.length > 0 || featureSummaryDetails.length > 0) && <View style={{ backgroundColor: '#FFFFFF', borderRadius: 14, padding: 9, borderWidth: 1, borderColor: '#E2E8F0', gap: 7 }}>
-                <Text style={{ color: '#203568', fontFamily: fonts.bold, fontSize: 15, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'خدمات العقار' : 'Property services'}</Text>
+                <Text style={{ color: '#183A3D', fontFamily: fonts.bold, fontSize: 15, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'خدمات العقار' : 'Property services'}</Text>
                 <NextReadChips fillRows values={availableFeatures.map(label => ({ label }))} />
                 {featureSummaryDetails.length > 0 && <View testID="property-feature-details" style={{ gap: 6 }}>
                   {featureSummaryDetails.map(item => <Text key={item.field} style={{ color: '#334155', fontFamily: fonts.medium, fontSize: 12, textAlign: isRTL ? 'right' : 'left' }}>{item.label}</Text>)}
@@ -1724,7 +1724,7 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
               </View>}
 
               {property.core.propertyType !== 'warehouse' && nearbyServicesTextList.length > 0 && <View style={{ backgroundColor: '#FFFFFF', borderRadius: 14, padding: 9, borderWidth: 1, borderColor: '#E2E8F0', gap: 7 }}>
-                <Text style={{ color: '#203568', fontFamily: fonts.bold, fontSize: 15, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'الخدمات القريبة' : 'Nearby services'}</Text>
+                <Text style={{ color: '#183A3D', fontFamily: fonts.bold, fontSize: 15, textAlign: isRTL ? 'right' : 'left' }}>{language === 'ar' ? 'الخدمات القريبة' : 'Nearby services'}</Text>
                 <NextReadChips fillRows values={nearbyServicesTextList.map(label => ({ label }))} />
               </View>}
 

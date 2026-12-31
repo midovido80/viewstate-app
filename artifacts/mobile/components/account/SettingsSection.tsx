@@ -194,7 +194,7 @@ export function NotificationsSection() {
               style={{
                 minHeight: 48,
                 borderWidth: 1,
-                borderColor: "#C8D9EF",
+                borderColor: "#D5DEDA",
                 borderRadius: 10,
                 padding: 12,
                 writingDirection: "ltr",
@@ -210,7 +210,7 @@ export function NotificationsSection() {
               style={{
                 minHeight: 48,
                 borderWidth: 1,
-                borderColor: "#C8D9EF",
+                borderColor: "#D5DEDA",
                 borderRadius: 10,
                 padding: 12,
                 writingDirection: "ltr",

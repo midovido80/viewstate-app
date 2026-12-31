@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
   save: {
     minHeight: 54,
     borderRadius: 12,
-    backgroundColor: "#2474D6",
+    backgroundColor: "#155E63",
     alignItems: "center",
     justifyContent: "center",
     gap: 10,

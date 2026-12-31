@@ -435,7 +435,7 @@ export default function MatchingScreen() {
         {!loading && resultGroups && savedResults && <View style={styles.resultsSection} testID="matching-results">
           <View style={[styles.resultsHeader, { direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
             <Text style={{ color: '#155E63', fontFamily: fonts.bold, fontSize: 19 }}>{t('matching.results.title')}</Text>
-            <TouchableOpacity onPress={clearRun} testID="matching-clear" accessibilityRole="button"><Text style={{ color: '#2563EB', fontFamily: fonts.semiBold }}>{t('matching.clear')}</Text></TouchableOpacity>
+            <TouchableOpacity onPress={clearRun} testID="matching-clear" accessibilityRole="button"><Text style={{ color: '#155E63', fontFamily: fonts.semiBold }}>{t('matching.clear')}</Text></TouchableOpacity>
           </View>
           <MatchingResultsGroups groups={resultGroups} properties={properties} layout={resultsLayout} onLayoutChange={setResultsLayout} policies={policies} busy={loading}
             onRefine={refine} onReplace={replaceSuggestion} onOpenProperty={id => void openMatchedProperty(id)}

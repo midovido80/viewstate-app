@@ -138,7 +138,7 @@ export function ChoiceTile({
           borderColor: selected
             ? colors.pilot2
               ? colors.primary
-              : "#2474D6"
+              : "#155E63"
             : colors.border,
         },
       ]}
@@ -171,12 +171,12 @@ export function ChoiceTile({
             backgroundColor: selected
               ? colors.pilot2
                 ? colors.primary
-                : "#2474D6"
+                : "#155E63"
               : "transparent",
             borderColor: selected
               ? colors.pilot2
                 ? colors.primary
-                : "#2474D6"
+                : "#155E63"
               : "#94A3B8",
           },
           compact && (isRTL ? styles.leftIndicator : styles.rightIndicator),

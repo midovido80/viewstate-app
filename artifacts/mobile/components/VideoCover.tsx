@@ -151,7 +151,7 @@ export function VideoCover({
   return (
     <View
       testID="saved-property-cover"
-      style={[{ backgroundColor: "#EAF0F8", overflow: "hidden" }, style]}
+      style={[{ backgroundColor: "#E7F0EE", overflow: "hidden" }, style]}
     >
       {poster?.key === key ? (
         <Image
