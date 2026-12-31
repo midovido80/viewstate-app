@@ -1,7 +1,7 @@
 /** Shared high-contrast navigation controls; readable on light and blue headers. */
 export const navigationButtonStyle = {
-  backgroundColor: '#173F78',
-  borderColor: '#173F78',
+  backgroundColor: '#155E63',
+  borderColor: '#155E63',
   borderWidth: 1,
   borderRadius: 10,
   minHeight: 44,

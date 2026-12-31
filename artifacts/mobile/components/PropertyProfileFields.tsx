@@ -29,7 +29,7 @@ export function PropertyProfileFields({ propertyType, transaction, values, onCha
   const ar = language === 'ar';
   const profile = getPropertyFormProfile(propertyType, transaction, values);
   if (!profile) return null;
-  const labelStyle = { color: '#173F78', fontFamily: fonts.semiBold, textAlign: isRTL ? 'right' as const : 'left' as const };
+  const labelStyle = { color: '#155E63', fontFamily: fonts.semiBold, textAlign: isRTL ? 'right' as const : 'left' as const };
   const inputStyle = [propertyFormInputStyle, { borderColor: colors.border, color: colors.foreground, backgroundColor: colors.card, textAlign: isRTL ? 'right' as const : 'left' as const }];
   const fieldLabel = (field: PropertyDetailField) => {
     if (propertyType === 'whole_building') {

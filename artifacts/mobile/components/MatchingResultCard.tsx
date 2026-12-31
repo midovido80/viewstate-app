@@ -245,7 +245,7 @@ export function MatchingResultCard({
             style={{
               ...text,
               flex: 1,
-              color: personHeading ? "#B45309" : "#173F78",
+              color: personHeading ? "#B45309" : "#155E63",
               fontFamily: fonts.bold,
               fontSize: 15,
               lineHeight: 23,
@@ -269,7 +269,7 @@ export function MatchingResultCard({
                 paddingHorizontal: 8,
                 paddingVertical: 10,
                 borderRadius: 8,
-                backgroundColor: "#EFF6FF",
+                backgroundColor: "#E7F0EE",
               }}
             >
               {expanded
@@ -289,7 +289,7 @@ export function MatchingResultCard({
               direction: "ltr",
               flexDirection: rowDirection,
               borderWidth: 1,
-              borderColor: "#E3EAF5",
+        borderColor: "#D5DEDA",
               borderRadius: 13,
               overflow: "hidden",
             }}
@@ -325,7 +325,7 @@ export function MatchingResultCard({
                 padding: 10,
                 gap: 7,
                 borderStartWidth: 1,
-                borderColor: "#E3EAF5",
+                borderColor: "#D5DEDA",
               }}
             >
               <View
@@ -512,7 +512,7 @@ export function MatchingResultCard({
                 style={{
                   direction: "ltr",
                   flexDirection: rowDirection,
-                  backgroundColor: index % 2 ? "#EFF6FF" : "#FFFFFF",
+                  backgroundColor: index % 2 ? "#E7F0EE" : "#FFFFFF",
                   alignItems: "center",
                   minHeight: 38,
                 }}

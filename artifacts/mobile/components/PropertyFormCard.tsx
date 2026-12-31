@@ -9,8 +9,8 @@ import { pilot2Theme } from '@/constants/pilot2Theme';
 
 export const propertyFormInputStyle = {
   minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14,
-  paddingVertical: 8, backgroundColor: '#FFFFFF', borderColor: '#DFE5EF',
-  color: '#18355C', fontSize: 16,
+  paddingVertical: 8, backgroundColor: '#FFFFFF', borderColor: '#D5DEDA',
+  color: '#183A3D', fontSize: 16,
 } as const;
 
 /** Presentation only: callers retain field applicability, validation and persistence. */
@@ -22,7 +22,7 @@ export function PropertyFormCard({ title, children, testID, icon = 'file-text', 
   return <PropertyPageSection page={page}><View testID={testID} style={[styles.card, colors.pilot2 ? { borderWidth: 0, borderRadius: pilot2Theme.radius.card } : undefined]}>
     <View style={{ direction: 'ltr', flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
 
-      <Text accessibilityRole="header" style={{ flex: 1, color: colors.pilot2 ? colors.foreground : '#18355C', fontFamily: fonts.bold, fontSize: 18, lineHeight: 26, textAlign: isRTL ? 'right' : 'left' }}>{title}</Text>
+      <Text accessibilityRole="header" style={{ flex: 1, color: colors.foreground, fontFamily: fonts.bold, fontSize: 18, lineHeight: 26, textAlign: isRTL ? 'right' : 'left' }}>{title}</Text>
     </View>
     {children}
   </View></PropertyPageSection>;
@@ -40,5 +40,5 @@ export function PropertyAreaBlockRow({ area, block }: { area: ReactNode; block?:
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CFDAEE', borderRadius: 16, padding: 16, gap: 16, minWidth: 0 },
+  card: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D5DEDA', borderRadius: 16, padding: 16, gap: 16, minWidth: 0 },
 });

@@ -167,7 +167,7 @@ export function KitchenFields({
             style={{
               textAlign: isRTL ? "right" : "left",
               fontFamily: fonts.semiBold,
-              color: "#18355C",
+              color: "#183A3D",
             }}
           >
             {ar ? `المطبخ ${index + 1}` : `Kitchen ${index + 1}`}

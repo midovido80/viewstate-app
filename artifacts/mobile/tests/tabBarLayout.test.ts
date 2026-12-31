@@ -57,7 +57,7 @@ test("browser fallback is narrow-screen only and never reduces measured safe are
 });
 
 test("ordinary data uses navy while invalid required amounts retain error styling", () => {
-  assert.equal(palette.light.accent, "#18355C");
+  assert.equal(palette.light.accent, "#155E63");
   assert.equal(palette.light.destructive, "#D73C4A");
   for (const value of [undefined, null, "", " ", 0, -1, NaN, Infinity, "bad"])
     assert.equal(isMissingPositiveAmount(value), true);

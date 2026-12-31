@@ -37,7 +37,7 @@ export function MatchingRefinements({
         disabled={busy}
         style={{
           minHeight: 44,
-          borderColor: "#D5DFED",
+          borderColor: "#D5DEDA",
           backgroundColor: "#F8FAFC",
         }}
         textStyle={{ fontSize: 12 }}

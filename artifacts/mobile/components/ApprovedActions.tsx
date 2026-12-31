@@ -25,9 +25,9 @@ export const approvedNavigationStyle = {
   paddingHorizontal: 8,
   paddingVertical: 0,
   borderRadius: 12,
-  backgroundColor: "#173F78",
+    backgroundColor: "#155E63",
   borderWidth: 1,
-  borderColor: "#173F78",
+    borderColor: "#155E63",
   alignItems: "center",
   justifyContent: "center",
 } as const;

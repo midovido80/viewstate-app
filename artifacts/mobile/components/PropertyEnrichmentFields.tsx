@@ -187,7 +187,7 @@ export function PropertyEnrichmentFields({
         <PropertyFieldGrid items={ordered.flatMap<PropertyGridField>(definition => {
           const numeric = definition.control === 'numeric_quick_pick' && (isPropertyNumericQuickPickSurface(propertyType, floorUse) || definition.field === 'masterBedroomCount' || definition.field === 'bedroomCount');
           const control = <RequiredField id={definition.field}>
-            {!numeric && <Text style={[styles.label, { color: '#18355C', fontFamily: fonts.semiBold, fontSize: 14, lineHeight: 21, textAlign: isRTL ? 'right' : 'left' }]}>{propertyDetailLabels[definition.field][language === 'ar' ? 1 : 0]}</Text>}
+            {!numeric && <Text style={[styles.label, { color: '#183A3D', fontFamily: fonts.semiBold, fontSize: 14, lineHeight: 21, textAlign: isRTL ? 'right' : 'left' }]}>{propertyDetailLabels[definition.field][language === 'ar' ? 1 : 0]}</Text>}
             {renderFieldContent(definition)}
           </RequiredField>;
           return definition.field === 'bathroomCount' && kitchenCount
@@ -200,7 +200,7 @@ export function PropertyEnrichmentFields({
         <PropertyFormCard page={1} title={language === 'ar' ? 'خدمات العقار' : 'Property services'} icon="check-square">
           <OrderedPropertyAmenities extra={amenityRenderExtra} entries={applicableDefinitions.filter(definition => definition.group === 'amenity' && definition.field !== 'parkingSpaceCount').map(definition => {
               const { field } = definition;
-              if (field === 'parkingSpaceCount') return { field, details: true, content: <View>{definition.control !== 'numeric_quick_pick' && <Text style={[styles.label, { color: '#173F78', fontFamily: fonts.semiBold, textAlign: isRTL ? 'right' : 'left' }]}>{propertyDetailLabels[field][language === 'ar' ? 1 : 0]}</Text>}{renderFieldContent(definition)}</View> };
+              if (field === 'parkingSpaceCount') return { field, details: true, content: <View>{definition.control !== 'numeric_quick_pick' && <Text style={[styles.label, { color: '#155E63', fontFamily: fonts.semiBold, textAlign: isRTL ? 'right' : 'left' }]}>{propertyDetailLabels[field][language === 'ar' ? 1 : 0]}</Text>}{renderFieldContent(definition)}</View> };
               const value = values[field];
               const isTrue = value === 'true';
               const isFalse = value === 'false';

@@ -13,6 +13,8 @@ export const KeyboardAwareScrollViewCompat = forwardRef<ScrollView, Props>(
       keyboardDismissMode = 'none',
       keyboardShouldPersistTaps = 'handled',
       nestedScrollEnabled = true,
+      contentInsetAdjustmentBehavior = 'automatic',
+      automaticallyAdjustKeyboardInsets = true,
       style,
       removeClippedSubviews = false,
       ...props
@@ -26,6 +28,8 @@ export const KeyboardAwareScrollViewCompat = forwardRef<ScrollView, Props>(
       keyboardDismissMode,
       keyboardShouldPersistTaps,
       nestedScrollEnabled,
+      contentInsetAdjustmentBehavior,
+      automaticallyAdjustKeyboardInsets,
     };
 
     if (Platform.OS === 'web') {

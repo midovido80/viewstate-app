@@ -368,7 +368,7 @@ function useReviewPalette() {
         accent: colors.primary,
         soft: colors.secondary,
       }
-    : { ink: "#173F78", muted: "#64748B", accent: "#2474D6", soft: "#EFF6FF" };
+    : { ink: "#183A3D", muted: "#59686A", accent: "#155E63", soft: "#E7F0EE" };
 }
 
 const styles = StyleSheet.create({
@@ -383,7 +383,7 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 14,
-    backgroundColor: "#EFF6FF",
+    backgroundColor: "#E7F0EE",
     alignItems: "center",
     justifyContent: "center",
   },

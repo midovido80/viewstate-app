@@ -21,8 +21,8 @@ export function NavigationIcon({
   size?: number;
 }) {
   const id = useId().replace(/:/g, '');
-  const blue = selected ? '#0755F5' : '#5076A8',
-    navy = selected ? '#173F78' : '#536D90';
+  const blue = selected ? '#155E63' : '#59686A',
+    navy = selected ? '#155E63' : '#59686A';
   return (
     <Svg
       width={size}
@@ -34,7 +34,7 @@ export function NavigationIcon({
     >
       {destination === 'circle' ? (
         <>
-          <Circle cx="20" cy="20" r="18" fill="#18355C" />
+          <Circle cx="20" cy="20" r="18" fill="#183A3D" />
           <Circle
             cx="20"
             cy="13"

@@ -13,7 +13,7 @@ import { Button } from './Button';
 function uniqueClients(pairs:readonly QuickClientMatch[]){const map=new Map<string,QuickClientMatch>();for(const pair of pairs)if(!map.has(pair.person.id))map.set(pair.person.id,pair);return [...map.values()];}
 export function QuickMatchingResults({results,layout,onLayoutChange,onOpenProperty,onOpenPerson,onOpenRequest}: {results:readonly QuickPropertyMatch[];layout:MatchingResultsLayout;onLayoutChange:(layout:MatchingResultsLayout)=>void;onOpenProperty:(id:string)=>void;onOpenPerson:(id:string)=>void;onOpenRequest:(id:string)=>void}) {
  const {language,isRTL,fonts,t}=useI18n();const ar=language==='ar';const [visible,setVisible]=useState(()=>Math.max(20,layout.quickVisible??20)),[showPending,setShowPending]=useState<string[]>([]),[clientLimits,setClientLimits]=useState<Record<string,number>>({});
- const text={color:'#173F78',fontFamily:fonts.medium,textAlign:isRTL?'right' as const:'left' as const};
+ const text={color:'#155E63',fontFamily:fonts.medium,textAlign:isRTL?'right' as const:'left' as const};
  return <View style={{gap:12}} testID="quick-matching-results"><Text style={{...text,fontFamily:fonts.bold}}>{ar?`${results.length} عقارات ضمن نطاق البحث`:`${results.length} properties in this search`}</Text>{!results.length && <Text style={text}>{ar?'لا توجد عقارات ضمن نطاق البحث الحالي. جرّب تخفيف أحدها.':'No properties fit these filters. Try relaxing one.'}</Text>}
  {results.slice(0,visible).map((item,index)=>{
   const property=item.candidate.property,id=property.core.id,offer=property.activeOffer;
