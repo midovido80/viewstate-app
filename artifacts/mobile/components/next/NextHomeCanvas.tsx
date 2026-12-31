@@ -297,7 +297,7 @@ export function NextHomeCanvas({
                 router.push("/capture/transaction?mode=wanted" as never),
               )}
               {action(
-                ar ? "استورد من واتساب" : "Import from WhatsApp",
+                ar ? "استيراد" : "Import from WhatsApp",
                 "download",
                 () => onQuickAction("import"),
               )}
