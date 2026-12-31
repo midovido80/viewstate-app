@@ -282,14 +282,17 @@ test('Requirement return navigation guards destructive click-through on Person d
   sourceMatch(person, /StyleSheet\.absoluteFillObject/);
 });
 
-test('Requirement wizard keeps navigation outside scroll content and inside the safe keyboard-aware area', async () => {
+test('Requirement wizard keeps navigation inside the keyboard-aware scroll content', async () => {
   const source = await readFile('app/requirement/[requirementId].tsx', 'utf8');
-  const scrollEnd = source.indexOf('</KeyboardAwareScrollViewCompat>');
-   const footerStart = sourceIndex(source, '<View style={[styles.footer');
+  const scrollStart = source.lastIndexOf('<KeyboardAwareScrollViewCompat');
+  const scrollEnd = source.lastIndexOf('</KeyboardAwareScrollViewCompat>');
 
   sourceMatch(source, /paddingTop:\s*insets\.top/);
-  sourceMatch(source, /<KeyboardAvoidingView behavior="padding" style=\{styles\.body\}>/);
-  assert.ok(scrollEnd >= 0 && footerStart > scrollEnd);
+  assert.ok(
+    scrollStart >= 0 &&
+      scrollEnd > scrollStart &&
+      source.slice(scrollStart, scrollEnd).includes('styles.footer'),
+  );
    sourceMatch(source, /paddingTop:\s*insets\.top/);
   sourceMatch(source, /footer:\s*\{[^}]*borderTopWidth:\s*StyleSheet\.hairlineWidth/);
 });

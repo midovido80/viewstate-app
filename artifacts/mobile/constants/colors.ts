@@ -6,27 +6,27 @@
 
 const colors = {
   light: {
-    text: '#1B2940',
-    tint: '#2454ED',
+    text: '#183A3D',
+    tint: '#155E63',
 
-    background: '#F5F7FC',
-    foreground: '#1B2940',
+    background: '#F6F7F4',
+    foreground: '#183A3D',
 
     card: '#FFFFFF',
-    cardForeground: '#1B2940',
+    cardForeground: '#183A3D',
 
-    primary: '#2454ED',
+    primary: '#155E63',
     primaryForeground: '#FFFFFF',
 
-    turquoise: '#18B5A6',
+    turquoise: '#155E63',
 
-    secondary: '#E5E7EB',
-    secondaryForeground: '#1B2940',
+    secondary: '#E7F0EE',
+    secondaryForeground: '#155E63',
 
-    muted: '#E5E7EB',
-    mutedForeground: '#607086',
+    muted: '#E7F0EE',
+    mutedForeground: '#59686A',
 
-    accent: '#18355C',
+    accent: '#155E63',
     accentForeground: '#FFFFFF',
 
     destructive: '#D73C4A',
@@ -43,7 +43,7 @@ const colors = {
     whatsappForeground: '#FFFFFF',
     warning: '#FFB84D',
 
-    border: '#DFE5EF',
+    border: '#D5DEDA',
     input: '#FFFFFF',
   },
 

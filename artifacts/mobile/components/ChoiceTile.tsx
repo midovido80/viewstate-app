@@ -112,7 +112,7 @@ export function ChoiceTile({
     : selected
       ? colors.pilot2
         ? colors.primary
-        : "#173F78"
+        : "#155E63"
       : colors.foreground;
   return (
     <TouchableOpacity
@@ -133,7 +133,7 @@ export function ChoiceTile({
           backgroundColor: selected
             ? colors.pilot2
               ? colors.secondary
-              : "#EFF6FF"
+              : "#E7F0EE"
             : colors.card,
           borderColor: selected
             ? colors.pilot2
@@ -234,7 +234,7 @@ export function ChoiceFact({
       <Feather
         name={choiceIcon(label, optionId)}
         size={21}
-        color="#173F78"
+      color="#155E63"
         accessible={false}
       />
       <Text
@@ -243,7 +243,7 @@ export function ChoiceFact({
           compact && { fontSize: 13, lineHeight: 19 },
           vertical && { flex: 0, textAlign: "center" },
           {
-            color: "#173F78",
+            color: "#155E63",
             fontFamily: fonts.medium,
             textAlign: vertical ? "center" : isRTL ? "right" : "left",
             writingDirection: isRTL ? "rtl" : "ltr",
@@ -301,5 +301,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  fact: { backgroundColor: "#EFF6FF", borderColor: "#BFDBFE" },
+  fact: { backgroundColor: "#E7F0EE", borderColor: "#D5DEDA" },
 });

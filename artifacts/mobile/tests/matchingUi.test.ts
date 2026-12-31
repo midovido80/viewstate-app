@@ -467,7 +467,7 @@ test('cards and refinements handle repeated taps in both languages without chang
       assert.match(ring.find(item => item.props.testID === 'matching-score-ring').props.accessibilityLabel, new RegExp(`${Math.round(result.score)}%`));
       const rows = card.filter(item => String(item.props.testID ?? '').startsWith('matching-compare-'));
       assert.equal(rows[0].props.style.backgroundColor, '#FFFFFF');
-      assert.equal(rows[1].props.style.backgroundColor, '#EFF6FF');
+      assert.equal(rows[1].props.style.backgroundColor, '#E7F0EE');
       assert.equal(rows[0].props.style.flexDirection, ar ? 'row-reverse' : 'row');
       assert.equal(elements(MatchingResultCard({ ...pairCard.props, expanded: false })).some(item => item.props.testID === 'matching-comparison-table'), false);
 

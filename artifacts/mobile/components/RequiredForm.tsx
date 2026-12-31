@@ -138,7 +138,7 @@ export function RequiredField({
       {label && (
         <Text
           style={{
-            color: "#173F78",
+            color: "#155E63",
             fontFamily: fonts.semiBold,
             textAlign: isRTL ? "right" : "left",
           }}

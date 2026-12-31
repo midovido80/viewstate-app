@@ -35,7 +35,7 @@ export function RaisedFilterButton({
         styles.button,
         {
           backgroundColor: selected ? colors.primary : colors.card,
-          borderColor: selected ? colors.primary : "#D8E1EF",
+          borderColor: selected ? colors.primary : "#D5DEDA",
         },
         colors.pilot2 && {
           height: 40,
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     borderWidth: 1,
     borderBottomWidth: 2,
-    shadowColor: "#173F78",
+    shadowColor: "#155E63",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.06,
     shadowRadius: 1.5,

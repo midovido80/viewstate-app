@@ -10,14 +10,14 @@ import type { QuickMatchingFilters } from '@/services/quickMatching';
 
 export function QuickFilterSelect({label,value,options,onChange,testID}: {label:string;value:string;options:readonly {id:string;label:string}[];onChange:(id:string)=>void;testID:string}) {
   const [open,setOpen]=useState(false);const {isRTL,language,fonts}=useI18n();
-  const text={fontFamily:fonts.medium,color:'#173F78',textAlign:isRTL?'right' as const:'left' as const};
+  const text={fontFamily:fonts.medium,color:'#155E63',textAlign:isRTL?'right' as const:'left' as const};
   return <View style={{flex:1,gap:6,minWidth:0}}><Text style={text}>{label}</Text><FieldSelect active={open} accessibilityLabel={label} testID={testID} onPress={()=>setOpen(true)} style={{flexDirection:'row',alignItems:'center',gap:8,minHeight:50}}><Text style={{...text,flex:1}}>{options.find(o=>o.id===value)?.label ?? options[0]?.label}</Text><Feather name="chevron-down" size={18} color="#64748B" /></FieldSelect>
     <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}><View style={{flex:1,backgroundColor:'#00000066',justifyContent:'center',padding:24}}><View style={{backgroundColor:'white',borderRadius:16,padding:16,maxHeight:'80%'}}><Text style={{...text,fontSize:18,marginBottom:10}}>{label}</Text><ScrollView keyboardShouldPersistTaps="handled">{options.map(o=><TouchableOpacity key={o.id} testID={`${testID}-option-${o.id||'any'}`} accessibilityRole="radio" accessibilityState={{checked:value===o.id}} onPress={()=>{onChange(o.id);setOpen(false);}} style={{padding:14,minHeight:48,backgroundColor:value===o.id?'#E4EBF4':'white',borderRadius:8}}><Text style={text}>{o.label}</Text></TouchableOpacity>)}</ScrollView><TouchableOpacity accessibilityRole="button" onPress={()=>setOpen(false)} style={{padding:14}} testID={`${testID}-cancel`}><Text style={{...text,color:'#DC2626'}}>{language==='ar'?'إلغاء':'Cancel'}</Text></TouchableOpacity></View></View></Modal>
   </View>;
 }
 export function QuickMatchingForm({filters,onChange,budgetText,onBudgetChange}: {filters:QuickMatchingFilters;onChange:(f:QuickMatchingFilters)=>void;budgetText:{minimum:string;maximum:string};onBudgetChange:(key:'minimum'|'maximum',value:string)=>void}) {
  const {language,isRTL,fonts,t}=useI18n();const ar=language==='ar';const L=(a:string,b:string)=>ar?a:b;
- const text={fontFamily:fonts.semiBold,color:'#173F78',textAlign:isRTL?'right' as const:'left' as const};
+ const text={fontFamily:fonts.semiBold,color:'#155E63',textAlign:isRTL?'right' as const:'left' as const};
  const update=(patch:Partial<QuickMatchingFilters>)=>onChange({...filters,...patch});
  const typeId=filters.apartmentSubtype??filters.propertyType??'';
  const types=[{id:'',label:L('كل الأنواع','All types')},...getPropertyTypeChoices(filters.sector).filter(c=>!['residential_floor','commercial_floor','duplex'].includes(c)).map(choice=>({id:choice,label:getPropertyTypeChoiceLabel(choice,language,t(`propertyType.${canonicalPropertyTypeChoice(choice).propertyType}`))})),...(['studio','standard_apartment','duplex'] as const).filter(()=>filters.sector!=='commercial').map(id=>({id,label:t(`enrich.apartment_subtype.${id}`)}))];

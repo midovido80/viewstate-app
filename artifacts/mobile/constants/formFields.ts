@@ -2,8 +2,8 @@ import { pilot2Theme } from './pilot2Theme';
 
 /** Approved field states. These tokens deliberately do not recolor cards or action buttons. */
 export const formFieldColors = {
-  background: '#FFFFFF', border: '#ADBFDF', text: '#18355C', placeholder: '#66758A',
-  activeBackground: '#F3F6FF', activeBorder: '#2454ED',
+    background: '#FFFFFF', border: '#81928F', text: '#183A3D', placeholder: '#59686A',
+    activeBackground: '#E7F0EE', activeBorder: '#155E63',
   errorBackground: '#FFF1F0', errorBorder: '#D92D20',
   disabledBackground: '#EEF1F5', disabledBorder: '#A4ADBA',
 } as const;

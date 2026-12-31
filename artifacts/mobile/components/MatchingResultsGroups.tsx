@@ -337,7 +337,7 @@ export function MatchingResultsGroups({
                   <Feather
                     name={open ? "chevron-up" : "chevron-down"}
                     size={20}
-                    color="#173F78"
+                    color="#155E63"
                     accessible={false}
                   />
                 </TouchableOpacity>
@@ -408,7 +408,7 @@ export function MatchingResultsGroups({
                 style={{
                   gap: 10,
                   borderWidth: 1,
-                  borderColor: "#D5DFED",
+                  borderColor: "#D5DEDA",
                   borderRadius: 14,
                   padding: 10,
                   backgroundColor: "#FFFFFF",
@@ -431,7 +431,7 @@ export function MatchingResultsGroups({
                     <Text
                       style={{
                         ...text,
-                        color: "#173F78",
+                        color: "#155E63",
                         fontFamily: fonts.bold,
                         fontSize: 16,
                       }}
@@ -470,7 +470,7 @@ export function MatchingResultsGroups({
                   <Feather
                     name={open ? "chevron-up" : "chevron-down"}
                     size={20}
-                    color="#173F78"
+                  color="#155E63"
                     accessible={false}
                   />
                 </TouchableOpacity>

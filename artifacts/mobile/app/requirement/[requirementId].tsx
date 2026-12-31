@@ -71,7 +71,6 @@ import {
 } from "@/services/propertySectorSelection";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useScreenInsets } from "@/hooks/useScreenInsets";
-import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import {
   PROPERTY_TYPES,
   type CatalogPreference,
@@ -2306,7 +2305,7 @@ function RequirementForm() {
           </Text>
         </View>
       )}
-      <KeyboardAvoidingView behavior="padding" style={styles.body}>
+      <View style={styles.body}>
         <RequiredFormProvider value={requiredForm}>
           <View
             ref={requiredForm.viewportRef}
@@ -3261,64 +3260,64 @@ function RequirementForm() {
                     <Text accessibilityRole="alert">{result.message}</Text>
                   );
                 })()}
+              <View
+                style={[
+                  styles.footer,
+                  { paddingBottom: Math.max(insets.bottom, 16) },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.actions,
+                    { flexDirection: isRTL ? "row-reverse" : "row" },
+                  ]}
+                >
+                  <Button
+                    title={t("capture.back")}
+                    onPress={formBack}
+                    variant="outline"
+                    style={styles.flex}
+                  />
+                  {step === 3 ? (
+                    <Button
+                      title={label("Next: review", "التالي: المراجعة")}
+                      onPress={review}
+                      style={styles.flex}
+                      testID="requirement-next"
+                    />
+                  ) : step === 5 ? (
+                    <Button
+                      title={label("Save request", "حفظ الطلب")}
+                      onPress={() => void saveWithImport()}
+                      disabled={
+                        saving ||
+                        !!confirmedRequirement.current ||
+                        !!uncertainRequirement.current ||
+                        !!editConflictRequirement.current ||
+                        kitchenDraftInvalid
+                      }
+                      loading={saving}
+                      style={styles.flex}
+                      testID="requirement-save"
+                    />
+                  ) : (
+                    <Button
+                      title={
+                        step === 4
+                          ? label("Next: specifications", "التالي: المواصفات")
+                          : t("capture.next")
+                      }
+                      onPress={nextStep}
+                      style={styles.flex}
+                      testID="requirement-next"
+                    />
+                  )}
+                </View>
+              </View>
             </KeyboardAwareScrollViewCompat>
           </View>
         </RequiredFormProvider>
-        <View
-          style={[
-            styles.footer,
-            { paddingBottom: Math.max(insets.bottom, 16) },
-          ]}
-        >
-          <View
-            style={[
-              styles.actions,
-              { flexDirection: isRTL ? "row-reverse" : "row" },
-            ]}
-          >
-            <Button
-              title={t("capture.back")}
-              onPress={formBack}
-              variant="outline"
-              style={styles.flex}
-            />
-            {step === 3 ? (
-              <Button
-                title={label("Next: review", "التالي: المراجعة")}
-                onPress={review}
-                style={styles.flex}
-                testID="requirement-next"
-              />
-            ) : step === 5 ? (
-              <Button
-                title={label("Save request", "حفظ الطلب")}
-                onPress={() => void saveWithImport()}
-                disabled={
-                  saving ||
-                  !!confirmedRequirement.current ||
-                  !!uncertainRequirement.current ||
-                  !!editConflictRequirement.current ||
-                  kitchenDraftInvalid
-                }
-                loading={saving}
-                style={styles.flex}
-                testID="requirement-save"
-              />
-            ) : (
-              <Button
-                title={
-                  step === 4
-                    ? label("Next: specifications", "التالي: المواصفات")
-                    : t("capture.next")
-                }
-                onPress={nextStep}
-                style={styles.flex}
-                testID="requirement-next"
-              />
-            )}
-          </View>
-        </View>
-      </KeyboardAvoidingView>
+      </View>
     </View>
   );
 }

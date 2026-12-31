@@ -1,8 +1,8 @@
 import { Platform, StyleSheet } from 'react-native';
 /** Presentation-only tokens: the approved demo can be restyled without replacing its state/commands. */
 export const assistantTone = {
-  background: '#F5F7FC', paper: '#FFFFFF', ink: '#1B2940', navy: '#18355C', blue: '#2454ED',
-  muted: '#607086', line: '#DFE5EF', pale: '#EDF2FF', person: '#A65014',
+  background: '#F6F7F4', paper: '#FFFFFF', ink: '#183A3D', navy: '#183A3D', blue: '#155E63',
+  muted: '#59686A', line: '#D5DEDA', pale: '#E7F0EE', person: '#A65014',
   red: '#D73C4A', redBg: '#FFF0F1', green: '#087F5B', greenBg: '#EAF6EF', neutral: '#EDF1F5',
 };
 const c = assistantTone;
