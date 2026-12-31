@@ -161,6 +161,8 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'unreadable'>('loading');
   const [error, setError] = useState('');
   const [priceAttempted, setPriceAttempted] = useState(false);
+  const [priceText, setPriceText] = useState('');
+  const [areaText, setAreaText] = useState('');
   const [pendingPropertyTransition, setPendingPropertyTransition] = useState<{
     proposal: PropertyTransitionProposal;
     title: string;
@@ -450,6 +452,8 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
       }
       setDraft(next);
       draftRef.current = next;
+      setPriceText(next.choices.priceAmount === undefined ? '' : String(next.choices.priceAmount));
+      setAreaText(next.choices.areaSquareMeters === undefined ? '' : String(next.choices.areaSquareMeters));
       pendingText.current = {};
       setEditorText(pendingText.current);
       cleanChoicesRef.current = standardApartment ? createEditDraft(property).choices : null;
@@ -985,10 +989,16 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
 
   const requiredForm = useRequiredForm(propertyCompletionFields({ type: draft?.baseline.core.propertyType ?? '', area: draft?.choices.locationAreaId, price: draft?.choices.priceAmount, size: draft?.choices.areaSquareMeters, values: draft?.choices.canonicalDetails ?? {} }));
   const validateWizard = usePropertyWizardValidation(requiredForm, formPage, setFormPage);
+  const hasInvalidNumericEdit = (priceText.trim() !== '' && parseDemoNumericInput(priceText, true) === null)
+    || (areaText.trim() !== '' && parseDemoNumericInput(areaText, true) === null);
 
   const save = async () => {
     setPriceAttempted(true);
     if (!draft || saving || saveFlight.current) return;
+    if (hasInvalidNumericEdit) {
+      setError(language === 'ar' ? 'راجع صيغة السعر والمساحة قبل الحفظ.' : 'Review the price and area format before saving.');
+      return;
+    }
     saveFlight.current = true;
     setSaving(true);
     setError('');
@@ -1837,8 +1847,9 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
             </Text>
             <TextInput
               onBlur={() => setPriceAttempted(true)}
-              value={shownPrice === undefined ? '' : String(shownPrice)}
+              value={priceText}
               onChangeText={value => {
+                setPriceText(value);
                 const parsed = value.trim() === '' ? undefined : parseDemoNumericInput(value, true);
                 if (parsed === undefined || parsed !== null) updateChoices({ priceAmount: parsed ?? undefined });
               }}
@@ -1850,8 +1861,9 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
 </RequiredField>
 <RequiredField id="areaSquareMeters">            <Text style={[styles.label, { color: colors.foreground, fontFamily: fonts.semiBold }]}>{language === 'ar' ? 'المساحة (م²)' : 'Area (m²)'}</Text>
             <TextInput
-              value={choices.areaSquareMeters === undefined ? '' : String(choices.areaSquareMeters)}
+              value={areaText}
               onChangeText={value => {
+                setAreaText(value);
                 const parsed = value.trim() === '' ? undefined : parseDemoNumericInput(value, true);
                  if (parsed === undefined || parsed !== null) updateChoices({ areaSquareMeters: parsed ?? undefined, areaUnit: 'square_meter' });
               }}
@@ -1996,7 +2008,7 @@ export function PropertyDetailScreen({ forceEdit = false }: { forceEdit?: boolea
           </>
         ) : null}
       </ScrollView></View></RequiredFormProvider></PropertyPageContext.Provider>
-      {mode==='edit' && <PropertyWizardFooter page={formPage} previous={leaveEditor} busy={saving} message={error || (requiredForm.attempted ? propertyCompletionNotice(missingCompletionFields(requiredForm.fields), language) : undefined)} next={()=>{if(formPage===2){void save();return;} void flushEditorText().then(ok=>{if(!ok){setError(t('edit.draft_conflict'));return;}const latest=draftRef.current;if(!latest)return;if(formPage===0 && validateWizard(propertyCompletionFields({type:latest.baseline.core.propertyType,area:latest.choices.locationAreaId,price:latest.choices.priceAmount,size:latest.choices.areaSquareMeters,values:latest.choices.canonicalDetails??{}})).length)return;setFormPage((formPage+1) as PropertyPage);requiredForm.scrollRef.current?.scrollTo({y:0,animated:false});});}} />}
+      {mode==='edit' && <PropertyWizardFooter page={formPage} previous={leaveEditor} busy={saving} message={error || (requiredForm.attempted ? propertyCompletionNotice(missingCompletionFields(requiredForm.fields), language) : undefined)} next={()=>{if(formPage===2){void save();return;} if (formPage === 0 && hasInvalidNumericEdit) { setPriceAttempted(true); setError(language === 'ar' ? 'راجع صيغة السعر والمساحة قبل المتابعة.' : 'Review the price and area format before continuing.'); return; } void flushEditorText().then(ok=>{if(!ok){setError(t('edit.draft_conflict'));return;}const latest=draftRef.current;if(!latest)return;if(formPage===0 && validateWizard(propertyCompletionFields({type:latest.baseline.core.propertyType,area:latest.choices.locationAreaId,price:latest.choices.priceAmount,size:latest.choices.areaSquareMeters,values:latest.choices.canonicalDetails??{}})).length)return;setFormPage((formPage+1) as PropertyPage);requiredForm.scrollRef.current?.scrollTo({y:0,animated:false});});}} />}
 
       <Modal visible={areaOpen} animationType="slide" onRequestClose={() => setAreaOpen(false)}>
         <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
