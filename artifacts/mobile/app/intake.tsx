@@ -7,8 +7,8 @@ import { AttachmentStatus } from "@/components/MotionFeedback";
 import { navigateHome } from "@/services/homeNavigation";
 import { Text } from "@/components/AppText";
 import { useImportAutosave } from "@/hooks/useImportAutosave";
-import { useCallback, useMemo, useRef, useState } from "react";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
@@ -38,6 +38,7 @@ import { QuickImportList } from "@/components/QuickImportList";
 import { BatchContactImportModal } from "@/components/BatchContactImportModal";
 import { inferPhoneCountry } from "@/services/phoneEntry";
 import type { ReviewedContactImportEntry } from "@/services/contactBatchImport";
+import { CsvPersonImportModal } from "@/components/CsvPersonImportModal";
 
 const emptyPerson = (): QuickPersonValues => ({
   name: "",
@@ -51,6 +52,7 @@ export default function ImportInbox() {
   const { storage, media } = useUserData(),
     { language, fonts, isRTL } = useI18n(),
     router = useRouter();
+  const params = useLocalSearchParams<{ source?: string }>();
   const copy = (ar: string, en: string) => (language === "ar" ? ar : en);
   const inbox = useMemo(() => createImportInbox(storage), [storage]);
   const [text, setText] = useState(""),
@@ -68,8 +70,16 @@ export default function ImportInbox() {
   );
   const [personValues, setPersonValues] = useState(emptyPerson);
   const [contactsOpen, setContactsOpen] = useState(false);
+  const [csvOpen, setCsvOpen] = useState(false);
   const saveFlight = useRef(false);
   const contactDraftIds = useRef(new Map<string, string>());
+  const openedCsv = useRef(false);
+  useEffect(() => {
+    if (params.source === "csv" && !openedCsv.current) {
+      openedCsv.current = true;
+      setCsvOpen(true);
+    }
+  }, [params.source]);
   const persist = useLocalFormDraft({
     identity: "message-import-compose",
     value: { id, text, files },
@@ -590,6 +600,13 @@ export default function ImportInbox() {
               onPress={() => void addPackage()}
             />
             <Button
+              variant="outline"
+              disabled={busy || !ready}
+              title={copy("استيراد أشخاص من CSV", "Import people from CSV")}
+              testID="import-people-csv"
+              onPress={() => setCsvOpen(true)}
+            />
+            <Button
               title={copy("مراجعة الآن", "Review now")}
               variant="outline"
               disabled={busy || !ready || (!text.trim() && !files.length)}
@@ -637,6 +654,7 @@ export default function ImportInbox() {
         onImported={() => {}}
         onSaveDrafts={keepContacts}
       />
+      <CsvPersonImportModal visible={csvOpen} onClose={() => setCsvOpen(false)} />
     </ImportWizardPage>
   );
 }
