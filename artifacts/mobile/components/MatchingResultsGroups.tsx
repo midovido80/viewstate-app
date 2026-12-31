@@ -209,7 +209,7 @@ export function MatchingResultsGroups({
         style={{
           direction: "ltr",
           flexDirection: direction,
-          backgroundColor: "#EAF0F8",
+          backgroundColor: "#E7F0EE",
           borderRadius: 12,
           padding: 4,
           gap: 4,
@@ -229,7 +229,7 @@ export function MatchingResultsGroups({
               alignItems: "center",
               justifyContent: "center",
               borderRadius: 9,
-              backgroundColor: layout.view === view ? "#2563EB" : "transparent",
+              backgroundColor: layout.view === view ? "#155E63" : "transparent",
             }}
           >
             <Text
@@ -446,7 +446,7 @@ export function MatchingResultsGroups({
                       <Text
                         style={{
                           ...text,
-                          color: "#2563EB",
+                          color: "#155E63",
                           fontFamily: fonts.bold,
                         }}
                       >

@@ -126,7 +126,7 @@ export function PropertyCover({
   );
 }
 const s = StyleSheet.create({
-  cover: { backgroundColor: "#EAF0F8", overflow: "hidden" },
+  cover: { backgroundColor: "#E7F0EE", overflow: "hidden" },
   empty: {
     flex: 1,
     minHeight: 76,

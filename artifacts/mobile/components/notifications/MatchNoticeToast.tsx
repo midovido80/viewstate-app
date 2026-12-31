@@ -37,4 +37,4 @@ export function MatchNoticeToast({ notice, match, property, count, busy, allowMo
     </Animated.View>
   </View>;
 }
-const styles = StyleSheet.create({ card: { position: 'absolute', alignSelf: 'center', padding: 14, gap: 8, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#C8D9EF', elevation: 8 }, row: { flexDirection: 'row', alignItems: 'center', gap: 8 }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, close: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' } });
+const styles = StyleSheet.create({ card: { position: 'absolute', alignSelf: 'center', padding: 14, gap: 8, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D5DEDA', elevation: 8 }, row: { flexDirection: 'row', alignItems: 'center', gap: 8 }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, close: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' } });

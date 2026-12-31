@@ -132,10 +132,10 @@ export function PropertyWizardProgress({ page }: { page: PropertyPage }) {
         justifyContent: 'space-between',
       }}
     >
-      <Text style={{ fontFamily: fonts.semiBold, color: '#203568' }}>
+      <Text style={{ fontFamily: fonts.semiBold, color: '#183A3D' }}>
         {page + 1} / 3
       </Text>
-      <Text style={{ fontFamily: fonts.semiBold, color: '#203568' }}>
+      <Text style={{ fontFamily: fonts.semiBold, color: '#183A3D' }}>
         {
           (ar
             ? ['تفاصيل العقار', 'الخدمات', 'الموقع والمرفقات']

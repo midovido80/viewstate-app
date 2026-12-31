@@ -261,7 +261,7 @@ export function MatchingResultCard({
           {onToggle && (
             <Text
               style={{
-                color: "#2563EB",
+                color: "#155E63",
                 fontFamily: fonts.semiBold,
                 fontSize: 12,
                 textAlign: "center",
@@ -360,7 +360,7 @@ export function MatchingResultCard({
           <Text
             style={{
               ...text,
-              color: "#2563EB",
+              color: "#155E63",
               fontFamily: fonts.bold,
               fontSize: 14,
             }}
